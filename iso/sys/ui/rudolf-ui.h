@@ -41,6 +41,9 @@ void rui_on_settings(void (*cb)(void *d), void *d);   /* called after the settin
 void rui_on_settings_w(GtkWidget *w, void (*cb)(void *d), void *d);   /* the same for one widget's own: forgotten when it is destroyed (a page built again) */
 double rui_px(double css_px);                          /* a page's CSS pixel on this screen (the display scaling) */
 const char *rui_tr(const char *en);                    /* the page's translation of an English text, or the text */
+typedef const char *const (*RuiTr)[9];                 /* rows of: the English, then es pt fr de ru zh ja ko; in strcmp's order */
+PangoLanguage *rui_language(void);                     /* (1.6.5) the account's language for writing: which font a Chinese character is taken from, as <html lang> has it */
+void rui_tr_more(RuiTr t, size_t n);                   /* (1.6.5) an app's own rows, for what the page's own tables have not */
 const char *rui_version(void);                         /* the page's RVER (1.6.2) */
 const char *rui_version_date(void);                    /* the page's RVERDATE */
 
@@ -115,9 +118,11 @@ void rui_table_cell_bold(RuiTable *t, int row, int col);
 void rui_table_set_button(RuiTable *t, int row, int col, const char *label, void (*cb)(long id, int col, void *d), void *d);   /* a button in a cell ("Switch to") */
 
 /* ---- the right-click menu (the page's cmenu) */
-typedef struct { const char *label, *icon, *key; int off, sep; } RuiMenuItem;
+typedef struct { const char *label, *icon, *key; int off, sep, raw; } RuiMenuItem;   /* raw: a name (a file's), never translated */
 void rui_menu(GtkWidget *rel, double x, double y, const char *title, const RuiMenuItem *items, int n, void (*cb)(int i, void *d), void *d);
+void rui_menu_first(void);                              /* (1.6.5) its first row chosen already, as the page's menus opened for the keyboard (cmenu's kbd) */
 GtkWidget *rui_menu_window(void);                       /* the menu open now (the tests) */
+const RuiMenuItem *rui_menu_rows(int *n, const char **title);   /* (...and what it says) */
 
 /* ---- dialogs */
 /* the page's sdlg over the window's body: a title, a text, buttons (the last one pri when pri); cb(i), -1 when closed with Esc */

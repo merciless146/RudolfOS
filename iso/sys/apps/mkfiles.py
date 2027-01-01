@@ -108,6 +108,7 @@ nums('XLC', r'XLC_MIN=(\d+),XLC_MAX=(\d+)', xl, "a column's least and greatest w
 nums('XLC_H', r'\.xp25 \.xcolh\{position:absolute;right:0;top:0;bottom:0;width:(\d+)px', rd('styles25.css'), "a column's edge"); nums('XCUR', r'\.xcur\{outline:(\d+)px dotted var\(--fg,currentColor\);outline-offset:-(\d+)px', rd('styles25.css'), 'the frame of the row the keys are at')
 for w in ("Math.abs(d)<3", "w[k]=Math.round(Math.min(XLC_MAX,Math.max(XLC_MIN,w0+d)))", "o[k]=Math.max(XLC_MIN,ths[i].offsetWidth)", "let m=wide(th)+14", "parseFloat(s.paddingLeft)+parseFloat(s.paddingRight)+2"):
     if w not in xl: die('a column is sized otherwise: ' + w)
+nums('XV_MIN', r'const XV_MIN=(\d+);', rd('xbig165.js'), 'from how many rows on they are of one height')
 # ---- the keys (xkeys165.js): what each does is written again in files.c; these are the page's rules it goes by
 nums('XK', r'const XK_WAIT=(\d+);', xk, 'how long the letters typed belong together')
 for w in ("k=='Home'?0:k=='End'?n-1:", "put(pn,L,j,sh?(c?'add':'to'):c?'see':'')", "[...xkLow(buf)].every((x,j,a)=>x==a[0])", "if(c&&pn.sel.has(x))pn.sel.delete(x);else pn.sel.add(x)", "if(!was||was.at===now||pn.special||pn.sel.size)return"):
@@ -153,6 +154,11 @@ for w in ("if(k=='Tab')A.tab(sh?-1:1)", "else if(l=='t'&&!sh)A.newTab();else if(
     if w not in xk: die('a key of the tabs does otherwise: ' + w)
 if "[['Open',()=>d.click(),true,{icon:'📂'}],x.p&&!pick?['Open in new tab',()=>A.newTab(x.p)]:null,...(x.p&&!pick&&USER?['-',[isFav(x.p)?'Remove from favourites':'Add to favourites',()=>favToggle(x.p),x.p.length>1,{icon:'⭐'}],['Properties',()=>fileProps(x.p),true]]:[])],{title:x.n}" not in xs: die("xside165.js's menu of a place is otherwise")
 if '.xpanes.split .xc{border:2px solid transparent}.xpanes.split .xc.act{border-color:var(--ac)}.xpanes.split .xc+.xc{border-left:1px solid var(--bd)}' not in rd('styles25.css') or not re.search(r'\.xtabs\{[^}]*overflow-x:auto\}', rd('styles25.css')): die('the tabs, or the halves of a split window, are drawn otherwise')
+# ---- what the other things say under the pointer: Back, Forward and Up, the two sorting controls, a button's own words (XB_TIP), the icons' size, a column's edge, what is past the folders listed
+TIPS = [(k, find(r"<button class='%s' title='([^']*)'" % k, fx, "the words of the button " + k)) for k in ('bk', 'fw', 'up')] + [('so', find(r"<select class='so'[^>]*title='([^']*)'", fx, 'the words of Sort by'))] + list(zip(('sod1', 'sod0'), re.search(r"sod\.title=pn\.sd>0\?'([^']*)':'([^']*)'", fx).groups()))
+TIPS += re.findall(r"(\w+):'([^']*)'", find(r"XB_TIP=\{(.*?)\}", xb, "xbar165.js's XB_TIP")) + [('size', find(r"const t=T_\('(Icon size [^']*)'\)", xz, "the icons' size's words")), ('colh', find(r"h\.title=T_\('([^']*)'\)", xl, "a column's edge's words"))]
+WHY('MORE_TIP', r"c\.title=xlT\('(Open \{a\}[^']*)',\{a:x\.n\}\)", xs, "the words of what is past the folders listed")
+keys('TIPS', TIPS)
 # ---- the menu of an empty place (files25.js ctx): its rows, in order
 for w in ("['New folder',()=>create(1)", "['New file',()=>create(0)", "['Paste',doPaste,", "['View as details',", "['View as icons',", "['View as thumbnails',", "['Sort by '+l.toLowerCase()", "'Descending order':'Ascending order'", "['Folders first',", "['Use this order for all folders',", "['Refresh',", "['Find duplicates…',", "['Folder properties',", "'Folders you have not sorted yourself use this order now (Downloads still opens newest first unless you sort it).'"):
     if w not in fx: die("the menu of an empty place no longer has " + w)
@@ -236,6 +242,29 @@ def crgba(v):
     return '{0, 0, 0, -%g}' % (1 + int(m.group(1)) / 100) if m else mkui.crgba(v)
 out.append('static const FLook LOOK[2] = {\n' + ',\n'.join('\t{ ' + ', '.join('.%s = %s' % (k, crgba(colour(*C[k], d))) for k in C) + ' }' for d in (False, True)) + '\n};')
 out.append('static const struct { double %s; } N = { %s };' % (', '.join('%s[%d]' % (k, len(v)) for k, v in vals.items()), ', '.join('.%s = {%s}' % (k, ', '.join('%g' % x for x in v)) for k, v in vals.items())))
+# ---------------------------------------------------------------- an account's language: the words the page's later modules bring themselves (XL_ROWS and the like: a table of rows
+# "English|es|pt|fr|de|ru|zh|ja|ko", each added to the page's own when it has none), which mkui.py, reading base_v24.html alone, does not have. Of them, those rudolf-files says: a whole
+# string of its source, or of what is made here. In the order the page loads its modules, the first to bring one counting
+b19 = [l for l in rd('build19.py').split('\n') if re.match(r"mods(=\[|\.insert\(mods\.index\('[\w.]+'\)(\+1)?,'[\w.]+'\))", l)]; ns = {}; exec('\n'.join(b19), {'__builtins__': {}}, ns)
+if len(ns.get('mods', [])) < 100: die("build19.py's list of modules was not read")
+LT = '|'.join((r'"(?:[^"\\\n]|\\.)*"', r"'(?:[^'\\\n]|\\.)+'", r'/\*.*?\*/')); HERE_C = [os.path.join(HERE, f) for f in sorted(os.listdir(HERE)) if re.fullmatch(r'files(_\w+)?\.c', f)] + [os.path.join(ISO, 'sys', 'ui', 'rudolf-ui.c')]
+ESC = {b'n': b'\n', b't': b'\t', b'"': b'"', b'\\': b'\\', b"'": b"'"}
+def said(src):   # (every string of a C source, as its bytes read)
+    for m in re.findall(LT, src, re.S):
+        if m[0] == '"': yield re.sub(rb'\\([0-7]{1,3}|.)', lambda e: bytes([int(e.group(1), 8)]) if e.group(1)[:1].isdigit() else ESC.get(e.group(1), e.group(1)), m[1:-1].encode()).decode('utf-8', 'replace')
+USED = {x for f in HERE_C for x in said(open(f, encoding='utf-8').read())} | {x for x in said('\n'.join(out + finds))} | {t for _, t in GBY + GSZ + GDT}; USED |= {t.split(' ', 1)[1] for _, t in CMD if ' ' in t}
+MORE = {}; tables = 0
+for n in ns['mods']:
+    for m in re.finditer(r'`([^`]+)`', rd(n)):
+        rows = [r.split('|') for r in m.group(1).split('\n')]
+        if any(len(r) != 9 for r in rows): continue
+        tables += 1
+        for r in rows:
+            if r[0] in USED and r[0] not in mkui.TR and r[0] not in MORE:
+                if '\\' in ''.join(r) or '${' in ''.join(r): die("the words of %s are written otherwise: %s" % (n, r[0]))
+                MORE[r[0]] = r[1:]
+if tables < 15 or not {'This computer', '{n} items', 'Split', 'Group by', 'Show hidden files', 'Copy the address'} <= set(MORE): die("the later modules' words were not found (%d tables, %d words)" % (tables, len(MORE)))
+out.append('static const char *const FILES_TR[][9] = {\n' + '\n'.join('\t{ %s },' % ', '.join(map(cstr, [k] + MORE[k])) for k in sorted(MORE, key=lambda k: k.encode())) + '\n};')
 grp = ['static const struct { const char *k, *t; } GR_BY[] = { %s };' % ', '.join('{ %s, %s }' % (cstr(a), cstr(b)) for a, b in GBY), 'static const struct { double most; const char *t; } GR_SIZES[] = { %s };' % ', '.join('{ %s, %s }' % (a, cstr(b)) for a, b in GSZ),
     'static const struct { const char *k, *t; } GR_DATES[] = { %s };' % ', '.join('{ %s, %s }' % (cstr(a), cstr(b)) for a, b in GDT)]
 open(sys.argv[1], 'w', encoding='utf-8').write('\n'.join(out[:1] + ['#ifdef FILES_GROUPS'] + grp + ['#elif defined FILES_FIND'] + finds + ['#else'] + out[1:] + ['#endif']) + '\n')

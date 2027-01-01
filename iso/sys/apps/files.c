@@ -168,6 +168,14 @@ static int folder_take(Take *k)
 }
 /* a folder shown in part, in the page's words (home56.js hdPartSaid): how many of how many */
 static char *thou(int n) { char b[16]; int l = snprintf(b, sizeof b, "%d", n); GString *g = g_string_new(NULL); for (int i = 0; i < l; i++) { if (i && !((l - i) % 3)) g_string_append_c(g, ','); g_string_append_c(g, b[i]); } return g_string_free(g, FALSE); }
+/* (a number as the account's language writes one: the page's toLocaleString(S.lang)) */
+static char *thou_in(int n)
+{
+	const char *s = !strcmp(RUI.lang, "fr") ? "\342\200\257" : !strcmp(RUI.lang, "ru") ? "\302\240" : !strcmp(RUI.lang, "de") || !strcmp(RUI.lang, "pt") || !strcmp(RUI.lang, "es") ? "." : ","; if (n < 10000 && !strcmp(RUI.lang, "es")) return g_strdup_printf("%d", n);   /* (Spanish: four figures are written together) */
+	char *t = thou(n), **v = g_strsplit(t, ",", -1), *r = g_strjoinv(s, v); g_strfreev(v); g_free(t); return r;
+}
+/* (...and said with one: {n}) */
+static char *words_n(const char *en, int n) { char b[16]; snprintf(b, sizeof b, "%d", n); return words(en, "n", b, NULL); }
 static char *part_said(int n, int all)
 {
 	char *a = thou(n), *b = thou(all), *r = all > n ? g_strdup_printf("This folder is too large to be shown whole: %s of its %s items are listed. The others are on the disk, unchanged.", a, b)
@@ -280,6 +288,7 @@ typedef struct {
 	int KEEPQ, KEEPSAY; char *HSEL;      /* (KEEPQ, a job's keepq: what is searched for stays: Back, Forward and Refresh; any other folder that is opened ends it; what was said stays over the next folder; a name to choose once the hidden files are listed) */
 	Path *UNDER;                         /* (the folder Recent, or a place on the disk, was opened from: Up goes back to it, as the page, and a new tab opens it) */
 	guint HGEN; int HWAIT, KBUSY;        /* (the hidden files asked for, not there yet; how much is in its folders asked for) */
+	GArray *RX;   /* how much taller than a plain row those before each are together: see rx() */
 	double COLW[4], HEADH, ROWH, LROWH, LTOP, GHH, ALLH,   /* (LROWH: a shortcut's row; LTOP: all of theirs, above the files'; GHH: a group's heading) */ PX, PY, PW, PH, GW, TOPH, LWT, LWG;   /* (LWT, LWG: how wide the table, or the icons, were when they were measured) */
 	int GCOLS; GArray *GY, *GLN;         /* (the icon view: where each of its lines begins, as far as they are measured; the lines: GLine) */
 	guint MORE;                          /* (the rows out of view measured while there is nothing else to do; the bar then drawn again) */
@@ -337,6 +346,7 @@ static double left_of(const Pane *p) { return p->PX; }   /* (another pane's, wit
 #define COLW (PP->COLW)
 #define HEADH (PP->HEADH)
 #define ROWH (PP->ROWH)
+#define RX (PP->RX)
 #define LROWH (PP->LROWH)
 #define LTOP (PP->LTOP)
 #define GHH (PP->GHH)
@@ -482,7 +492,7 @@ static void lnk_fit(void)   /* (the shortcuts that fit what was typed) */
 }
 static void arrange(void)
 {
-	if (!F) return; g_ptr_array_unref(F->v); if (GL) g_ptr_array_unref(GL); GL = NULL; if (FLT) g_ptr_array_unref(FLT); FLT = NULL; lnk_fit(); GPtrArray *e = F->e;
+	if (!F) return; if (RX) g_array_set_size(RX, 0); g_ptr_array_unref(F->v); if (GL) g_ptr_array_unref(GL); GL = NULL; if (FLT) g_ptr_array_unref(FLT); FLT = NULL; lnk_fit(); GPtrArray *e = F->e;
 	if (deep()) { F->v = g_ptr_array_ref(FOUND); return; }
 	if (finding()) { char *low = find_low(SA); e = FLT = g_ptr_array_new(); GHashTable *in = g_hash_table_new(g_str_hash, g_str_equal); for (guint i = 0; i < F->e->len; i++) { Ent *x = g_ptr_array_index(F->e, i); if (find_name(x->n, low)) { g_ptr_array_add(e, x); g_hash_table_add(in, x->n); } }
 		sel_only(in); g_hash_table_unref(in); g_free(low); }
@@ -513,7 +523,7 @@ static void hid_move(Folder *from, Folder *to)   /* (the hidden files of one lis
 }
 /* (hid165.js put) what the folder's rows would move for is not drawn within a double click: its second press would be on another file */
 static gint64 DOWN; static int pressing(void) { return DOWN && g_get_monotonic_time() - DOWN < 450000; }
-static void title_set(void) { Path *p = here(); if (!p || !is_act()) return; char *t = p_show(p), *s = shown(t), *ti = g_strdup_printf("%s - %s", rui_tr("File Explorer"), s); gtk_window_set_title(GTK_WINDOW(W->win), ti); g_free(t); g_free(s); g_free(ti); }
+static void title_set(void) { Path *p = here(); if (!p || !is_act()) return; char *t = p_show(p), *s = shown(t), *ti = g_strdup_printf("File Explorer - %s", s);   /* (English in every language, as the page's) */ gtk_window_set_title(GTK_WINDOW(W->win), ti); g_free(t); g_free(s); g_free(ti); }
 static void job_drop(gpointer d) { Job *j = d; folder_free(j->f); g_ptr_array_unref(j->p); g_free(j->sel); g_free(j); }
 static void job_drop_path(Job *j) { g_ptr_array_unref(j->p); g_free(j->sel); g_free(j); }   /* (its folder is the pane's now, or was let go) */
 static gboolean job_done(gpointer d);
@@ -678,7 +688,7 @@ static void hid_open(Ent *e)
 }
 static char *hid_leads(Ent *e)   /* ("Leads to Home/Documents/Letters") */
 {
-	char *own = home_disk(""), *to = PL_HOME && disk_in(e->to, PL_HOME) ? g_strconcat(own, e->to + strlen(PL_HOME), NULL) : g_strdup(e->to), *w = disk_in(to, own) ? g_strconcat("Home", to + strlen(own), NULL) : g_strdup(to), *a = shown(w), **v = g_strsplit(rui_tr("Leads to {p}"), "{p}", 2), *r = g_strconcat(v[0], a, v[0] ? v[1] : NULL, NULL); g_strfreev(v); g_free(a); g_free(w); g_free(to); g_free(own); return r;
+	char *own = home_disk(""), *to = PL_HOME && disk_in(e->to, PL_HOME) ? g_strconcat(own, e->to + strlen(PL_HOME), NULL) : g_strdup(e->to), *w = disk_in(to, own) ? g_strconcat("Home", to + strlen(own), NULL) : g_strdup(to), *a = shown(w), *r = words("Leads to {p}", "p", a, NULL); g_free(a); g_free(w); g_free(to); g_free(own); return r;
 }
 
 /* ---- what the native shell sends by itself: "desk {...}", the desktop's shortcuts, at the start and whenever they change (rudolf-native.c
@@ -728,9 +738,10 @@ static double B(void) { return fmax(1, floor(RUI.z)); }   /* (a 1 px border, as 
 static PangoContext *PC; static GHashTable *FM, *CW;
 static PangoContext *pctx(void)
 {
-	if (!PC) PC = pango_font_map_create_context(pango_cairo_font_map_get_default());
+	if (!PC) { PC = pango_font_map_create_context(pango_cairo_font_map_get_default()); pango_context_set_base_dir(PC, PANGO_DIRECTION_LTR); }
 	static cairo_font_options_t *was; const cairo_font_options_t *so = gdk_screen_get_font_options(gdk_screen_get_default());
 	if (so && !(was && cairo_font_options_equal(so, was))) { if (was) cairo_font_options_destroy(was); was = cairo_font_options_copy(so); pango_cairo_context_set_font_options(PC, so); pango_context_set_round_glyph_positions(PC, FALSE); }   /* (only when they change: set again, every font is looked for again) */
+	if (pango_context_get_language(PC) != rui_language()) pango_context_set_language(PC, rui_language());   /* (which font a Chinese character is taken from: the page's <html lang>) */
 	return PC;
 }
 /* a line's layout, and its box as Chromium has it: of every font its writing uses the largest ascent and descent, each rounded */
@@ -747,7 +758,7 @@ static void font_ad(PangoFont *f, double *a, double *d)
 static PangoLayout *layout(const char *t, double px, int wt, int italic)
 {
 	PangoLayout *l = pango_layout_new(pctx()); PangoFontDescription *f = pango_font_description_from_string(RUI.family); pango_font_description_set_absolute_size(f, Z(px) * PANGO_SCALE); pango_font_description_set_weight(f, wt);
-	if (italic) pango_font_description_set_style(f, PANGO_STYLE_ITALIC); pango_layout_set_font_description(l, f); pango_font_description_free(f); pango_layout_set_single_paragraph_mode(l, TRUE); pango_layout_set_text(l, t, -1); return l;
+	if (italic) pango_font_description_set_style(f, PANGO_STYLE_ITALIC); pango_layout_set_font_description(l, f); pango_font_description_free(f); pango_layout_set_single_paragraph_mode(l, TRUE); pango_layout_set_auto_dir(l, FALSE); pango_layout_set_text(l, t, -1); return l;   /* (left to right whatever a name begins with, as the page: an Arabic or Hebrew one keeps its picture before it and its ending after it) */
 }
 static void line_ad(PangoLayoutLine *n, double *a, double *d) { for (GSList *r = n->runs; r; r = r->next) { double x, y; font_ad(((PangoGlyphItem *)r->data)->item->analysis.font, &x, &y); *a = fmax(*a, x); *d = fmax(*d, y); } }
 static void base_ad(double px, int wt, double *a, double *d) { PangoLayout *l = layout("x", px, wt, 0); *a = *d = 0; line_ad(pango_layout_get_line_readonly(l, 0), a, d); g_object_unref(l); }
@@ -758,6 +769,10 @@ static Line line_ls(const char *t, double px, int wt, double ls)
 	int w, h; pango_layout_get_size(n.l, &w, &h); n.w = w / (double)PANGO_SCALE; base_ad(px, wt, &n.a, &n.d); line_ad(pango_layout_get_line_readonly(n.l, 0), &n.a, &n.d); return n;
 }
 static Line line(const char *t, double px, int wt) { return line_ls(t, px, wt, 0); }
+/* (how tall a line with T in it is: one in Chinese, Japanese or Korean is taller than the font's own, and the page's row with it) */
+static double line_box(const char *t, double px, int wt) { Line n = line(t, px, wt); g_object_unref(n.l); return n.a + n.d; }
+/* (a line whose box is as tall as the font's own whatever is in it: one with a line-height of its own) */
+static void plain_box(Line *n, double px, int wt) { n->a = n->d = 0; base_ad(px, wt, &n->a, &n->d); }
 static double tw(const char *t, double px, int wt) { Line n = line(t, px, wt); g_object_unref(n.l); return n.w; }
 /* drawn in a box X wide W with its top at Y, cut with … when it is longer; al: 0 left, 1 right, 2 middle */
 static void put(cairo_t *cr, Line *n, double x, double y, double w, int al)
@@ -815,9 +830,15 @@ static void list_box(cairo_t *cr, Flex *f, const char *t, double a)
 {
 	framed(cr, f->x, f->y, f->w, f->h, Z(N.btn_r[0]), LK->sel_bg, LK->sel_bd, a); setc(cr, LK->sel_fg, a);
 	double cx = round(f->x + f->w) - Z(9.5), cy = round(f->y) + f->h / 2; cairo_set_line_width(cr, Z(1.6)); cairo_move_to(cr, cx - Z(4), cy - Z(2)); cairo_line_to(cr, cx, cy + Z(2)); cairo_line_to(cr, cx + Z(4), cy - Z(2)); cairo_stroke(cr);
-	text(cr, t, f->x + B() + Z(N.sel_pad[3]), f->y + B() + Z(N.sel_pad[0]) + B(), FFS, 400, f->w - Z(21 + N.sel_pad[3]), 0);
+	Line n = line(t, FFS, 400); const double over = n.a + n.d - lh(FFS, 400); put(cr, &n, f->x + B() + Z(N.sel_pad[3]), f->y + B() + Z(N.sel_pad[0]) + B() - over / 2, f->w - Z(21 + N.sel_pad[3]), 0);   /* (a taller line stays in its middle) */
 }
 static double list_w(const FKey *k, int n, const char *pre) { double w = 0; for (int i = 0; i < n; i++) { char *t = g_strconcat(pre, rui_tr(k[i].t), NULL); w = fmax(w, tw(t, FFS, 400)); g_free(t); } return 2 * B() + Z(N.sel_pad[1] + N.sel_pad[3]) + ceil(w) + Z(20); }   /* (Chromium: its longest choice, and 20 px for the arrow) */
+/* the "Sort by" list: once its words are translated Chromium measures its lower half too, the groups, each 16 px further in */
+static double sort_w(void)
+{
+	double w = list_w(SORTS, 4, "⇅ "); if (!strcmp(RUI.lang, "en")) return w;
+	for (int i = 0; i < GR_ALL; i++) { const FKey k = { "", gr_label(i) }; w = fmax(w, list_w(&k, 1, i == gby() ? "✓ " : "\342\200\203 ") + Z(16)); } return w;
+}
 /* a scroll bar as Chromium draws one (librudolf-ui's sb_draw): the track, two arrows, a grey rounded thumb */
 #define SBW 15.0   /* (screen pixels, whatever the display scaling: the page's zoom does not reach the browser's own scroll bars) */
 static double thumb(double H, double view, double all, double at, double *len) { double tl = H - 2 * SBW; *len = fmax(25, tl * view / all); return SBW + (all > view ? (tl - *len) * at / (all - view) : 0); }
@@ -847,7 +868,7 @@ static const double XSX[] = { 15, 11.5, 3.1, 2.6 };   /* (the search box's ×: i
 /* ---- the sidebar: the page's sections, in its order; what it opens. (1.6.5 Part 18, item 2, xside165.js) A section folds by its heading (the account's
    bd95xside: the folded ones), and ▸ beside a folder opens its folders under it, read when it is opened; a folder known to have none has no ▸ */
 enum { S_SEC, S_GO, S_DRIVE, S_OFF, S_FILE, S_GONE, S_NOTE, S_MORE };   /* S_FILE: a favourite file; S_GONE: a favourite that is not there any more; S_NOTE: a small line; S_MORE: what is past the 200 listed */
-typedef struct { int k; const char *icon; char *t; Path *p; int off, eject, fav; const char *arg, *sec; int deep, tw; char *nk; } SItem;   /* tw: its ▸: 0 none, 1 closed, 2 open; nk: its name among NODES */
+typedef struct { int k; const char *icon; char *t; Path *p; int off, eject, fav; const char *arg, *sec; int deep, tw; char *nk; double lh; } SItem;   /* lh: how tall its writing is (0: not known yet); tw: its ▸: 0 none, 1 closed, 2 open; nk: its name among NODES */
 typedef struct { char *n; Path *p; int dirs; } Kid;                              /* a folder under another; dirs: it has folders of its own, or it is not known */
 typedef struct { Path *p; GPtrArray *l; int open, busy; guint gen; } Node;       /* one that was opened; l: its Kids (NULL: not read yet) */
 static GHashTable *SHUT, *NODES;   /* (and HASD) */ /* the folded sections; by nk; a place's path: 1 no folder in it, 2 some, 3 it is not there */
@@ -861,7 +882,7 @@ static void kids_add(SItem *s)
 {
 	Node *n = g_hash_table_lookup(NODES, s->nk); if (!s->tw || !n || !n->open) return; s->tw = 2; if (!n->l) { if (n->busy == 2) si(S_NOTE, "", g_strdup(rui_tr("Reading…")), NULL)->deep = s->deep + 1; return; }
 	for (guint i = 0; i < n->l->len && i < (guint)XS_MAX[0]; i++) { Kid *k = g_ptr_array_index(n->l, i); SItem *c = si(S_GO, "📁", g_strdup(k->n), path_dup(k->p)); c->deep = s->deep + 1; c->nk = g_strconcat(s->nk, "/", PN(k->p, k->p->len - 1), NULL);   /* (its own name: two may be shown alike) */ char *w = path_join(k->p, "\\"); int d = GPOINTER_TO_INT(g_hash_table_lookup(HASD, w)); g_free(w); c->tw = d ? d == 2 : k->dirs; kids_add(c); }
-	if (n->l->len > XS_MAX[0]) { char *a = thou((int)(n->l->len - XS_MAX[0])); si(S_MORE, "", g_strdup_printf("%s more…", a), path_dup(s->p))->deep = s->deep + 1; g_free(a); }
+	if (n->l->len > XS_MAX[0]) { char *a = thou_in((int)(n->l->len - XS_MAX[0])); si(S_MORE, "", words("{n} more…", "n", a, NULL), path_dup(s->p))->deep = s->deep + 1; g_free(a); }
 }
 /* a place that is a folder: with its ▸ and what is open under it. NULL: it is not there, so it has no row */
 static SItem *place_add(const char *icon, char *t, Path *p, int must)
@@ -915,8 +936,8 @@ static gboolean node_done(gpointer d)
 {
 	NJob *j = d; Node *n = g_hash_table_lookup(NODES, j->nk);
 	if (n && n->gen == j->gen && n->open) { char *nm = shown(p_name(j->p)); n->busy = 0;
-		if (!j->l) { if (!n->l) { n->open = 0; say(1, "“%s” could not be read.%s%s", nm, *j->err ? " " : "", j->err); } }
-		else if (!j->l->len) { if (!n->l) say(0, "There are no folders in “%s”.", nm); n->open = 0; if (n->l) { g_ptr_array_unref(n->l); n->l = NULL; } g_hash_table_insert(HASD, path_join(j->p, "\\"), GINT_TO_POINTER(1)); }
+		if (!j->l) { if (!n->l) { n->open = 0; char *w = words("“{a}” could not be read.", "a", nm, NULL); say(1, "%s%s%s", w, *j->err ? " " : "", j->err); g_free(w); } }
+		else if (!j->l->len) { if (!n->l) { char *w = words("There are no folders in “{a}”.", "a", nm, NULL); say(0, "%s", w); g_free(w); } n->open = 0; if (n->l) { g_ptr_array_unref(n->l); n->l = NULL; } g_hash_table_insert(HASD, path_join(j->p, "\\"), GINT_TO_POINTER(1)); }
 		else { if (n->l) g_ptr_array_unref(n->l); n->l = j->l; j->l = NULL; }
 		g_free(nm); side_make(); redraw(); }
 	if (j->l) g_ptr_array_unref(j->l); g_free(j->err); g_free(j->nk); g_ptr_array_unref(j->p); g_free(j); return G_SOURCE_REMOVE;
@@ -941,7 +962,7 @@ static void sec_turn(const char *t)   /* (a heading pressed: folded, or not any 
 	TURNS++; if (!g_hash_table_remove(SHUT, t)) g_hash_table_add(SHUT, g_strdup(t)); GString *v = g_string_new("["); GHashTableIter it; gpointer k; g_hash_table_iter_init(&it, SHUT); while (g_hash_table_iter_next(&it, &k, NULL)) { if (v->len > 1) g_string_append_c(v, ','); jesc(v, k); } g_string_append_c(v, ']');
 	int c = ls_put("bd95xside", v->str); note("section %s %s kept %d", t, g_hash_table_contains(SHUT, t) ? "folded" : "open", c); g_string_free(v, TRUE); side_make(); redraw();
 }
-static double si_h(const SItem *s) { return s->k == S_SEC ? Z(XS_SH[1] + XS_SH[3] + XS_SH[5]) + lh(N.sh_fs[0], 400) : s->k == S_NOTE ? Z(XS_N[1] + XS_N[3]) + lh(XS_N[4], 400) : Z(N.si_pad[0] + N.si_pad[2]) + lh(N.si_fs[0], 400); }
+static double si_h(SItem *s) { if (!s->lh) s->lh = line_box(s->t, s->k == S_SEC ? N.sh_fs[0] : s->k == S_NOTE ? XS_N[4] : N.si_fs[0], 400); return s->lh + (s->k == S_SEC ? Z(XS_SH[1] + XS_SH[3] + XS_SH[5]) : s->k == S_NOTE ? Z(XS_N[1] + XS_N[3]) : Z(N.si_pad[0] + N.si_pad[2])); }
 static double side_h(void) { double h = Z(N.side_pad[0] + N.side_pad[2]); for (guint i = 0; i < SI->len; i++) h += si_h(g_ptr_array_index(SI, i)); return h; }
 /* the ▸ (a corner of two lines, turned: the page's ::before), its middle at X Y */
 static void tw_draw(cairo_t *cr, double x, double y, int open, double size)
@@ -959,19 +980,19 @@ static void side_draw(cairo_t *cr, double x, double y, double H)
 {
 	double w = Z(N.side_w[0]), b = B(); SIDE_H = side_h(); SIDE_V = H; SIDE_Y = y; int bar = SIDE_H > H + .5; SSY = fmax(0, fmin(SSY, SIDE_H - H)); double iw = w - (bar ? SBW : 0);
 	setc(cr, LK->side_bg, 1); box(cr, x, y, w, H); setc(cr, LK->side_bd, 1); cairo_rectangle(cr, round(x + w + b) - b, round(y), b, round(y + H) - round(y)); cairo_fill(cr);
-	cairo_save(cr); cairo_rectangle(cr, x, y, w, H); cairo_clip(cr); double cy = y - round(SSY) + Z(N.side_pad[0]), th = lh(N.si_fs[0], 400), sh = lh(N.sh_fs[0], 400); const int foc = FOC == FO_SIDE ? si_at() : -1;
+	cairo_save(cr); cairo_rectangle(cr, x, y, w, H); cairo_clip(cr); double cy = y - round(SSY) + Z(N.side_pad[0]), th = lh(N.si_fs[0], 400); const int foc = FOC == FO_SIDE ? si_at() : -1;
 	for (guint i = 0; i < SI->len; i++) { SItem *s = g_ptr_array_index(SI, i);
-		if (s->k == S_SEC) { double hx = x + Z(XS_SH[2]), hy = cy + Z(XS_SH[1]), hw = iw - 2 * Z(XS_SH[2]), hh = Z(XS_SH[3] + XS_SH[5]) + sh; cy += Z(XS_SH[1]) + hh; if (hy + hh <= y || hy >= y + H) continue;
+		if (s->k == S_SEC) { double hx = x + Z(XS_SH[2]), hy = cy + Z(XS_SH[1]), hw = iw - 2 * Z(XS_SH[2]), hh = si_h(s) - Z(XS_SH[1]); cy += Z(XS_SH[1]) + hh; if (hy + hh <= y || hy >= y + H) continue;
 			if (HK == H_SEC && HI == (int)i) { cairo_set_source_rgba(cr, 0, 0, 0, 13 / 255.0); rr(cr, round(hx), round(hy), round(hx + hw) - round(hx), round(hy + hh) - round(hy), Z(N.si_r[0])); cairo_fill(cr); }
 			setc(cr, LK->sh_fg, 1); tw_draw(cr, hx + Z(XS_SH[6] + XS_TW[0] / 2), hy + hh / 2, s->tw == 2, XS_TW[0]); Line n = line_ls(s->t, N.sh_fs[0], 400, N.sh_ls[0]); double at = Z(XS_SH[6] + XS_TW[0] + XS_SH[0]); setc(cr, LK->sh_fg, 1); put(cr, &n, hx + at, hy + Z(XS_SH[3]), hw - at - Z(XS_SH[4]), 0); if (foc == (int)i) ring(cr, hx, hy, hw, hh, Z(N.si_r[0]) - B(), "ac");
 			double top = fmax(hy, y); hit(H_SEC, i, hx, top, hw, fmin(hy + hh, y + H) - top, 0); continue; }
 		const double xd = s->deep ? Z(fmin(XS_PAD[0], s->deep) * XS_PAD[1]) : 0, sp = Z(XS_SP[0]);
 		if (s->k == S_NOTE) { double h = si_h(s); if (cy + h > y && cy < y + H) { setc(cr, LK->sh_fg, 1); text(cr, s->t, x + Z(XS_N[0]) + xd + sp, cy + Z(XS_N[1]), XS_N[4], 400, iw - Z(2 * XS_N[0] + XS_N[2]) - xd - sp, 0); } cy += h; continue; }
-		double ih = Z(N.si_pad[0] + N.si_pad[2]) + th, ix = x + Z(N.si_m[3]), ww = iw - Z(N.si_m[1] + N.si_m[3]);
+		double ih = si_h(s), ix = x + Z(N.si_m[3]), ww = iw - Z(N.si_m[1] + N.si_m[3]);
 		if (cy + ih > y && cy < y + H) { int on = s->k == S_GO && F && path_eq(s->p, F->path), hot = (HK == H_SIDE || HK == H_TW) && HI == (int)i && s->k != S_OFF; double a = s->k == S_OFF || s->k == S_GONE ? .5 : 1;
 			if (on || hot) { if (on) rui_color(cr, "ac", 1); else setc(cr, LK->hov, a); double y0 = round(cy); rr(cr, round(ix), y0, round(ix + ww) - round(ix), round(cy + ih) - y0, Z(N.si_r[0])); cairo_fill(cr); }
 			Line ic = line(s->icon, N.si_fs[0], 400), n = line(s->t, N.si_fs[0], 400); double tx = ix + xd + sp, av = ww - Z(N.si_pad[1] + N.si_gap[0]) - xd - sp - (s->eject ? Z(24) : 0), iwd = Z(N.si_i[0]); if (s->k == S_MORE) { iwd = -Z(N.si_gap[0]); av += Z(N.si_gap[0]); } else if (iwd + n.w > av) iwd = fmax(ic.w, iwd * av / (iwd + n.w));
-			if (a < 1) cairo_push_group(cr); rui_color(cr, on ? "acfg" : "fg", 1); if (s->k == S_MORE) g_object_unref(ic.l); else put(cr, &ic, tx, cy + Z(N.si_pad[0]), iwd, ic.w <= iwd ? 2 : 0); rui_color(cr, on ? "acfg" : "fg", 1); put(cr, &n, tx + iwd + Z(N.si_gap[0]), cy + Z(N.si_pad[0]), av - iwd, 0); if (a < 1) faded(cr, a); if (foc == (int)i) ring(cr, ix, cy, ww, ih, Z(N.si_r[0]) - B(), on ? "acfg" : "ac");
+			if (a < 1) cairo_push_group(cr); rui_color(cr, on ? "acfg" : "fg", 1); if (s->k == S_MORE) g_object_unref(ic.l); else put(cr, &ic, tx, cy + (ih - th) / 2, iwd, ic.w <= iwd ? 2 : 0); rui_color(cr, on ? "acfg" : "fg", 1); put(cr, &n, tx + iwd + Z(N.si_gap[0]), cy + Z(N.si_pad[0]), av - iwd, 0); if (a < 1) faded(cr, a); if (foc == (int)i) ring(cr, ix, cy, ww, ih, Z(N.si_r[0]) - B(), on ? "acfg" : "ac");
 			double top = fmax(cy, y); hit(H_SIDE, i, ix, top, ww, fmin(cy + ih, y + H) - top, s->k == S_OFF);
 			if (s->tw) { rui_color(cr, on ? "acfg" : "fg", HK == H_TW && HI == (int)i ? 1 : XS_TWO[0]); tw_draw(cr, ix + xd + sp / 2, cy + ih / 2, s->tw == 2, XS_TW[0]); hit(H_TW, i, ix + xd, top, sp, fmin(cy + ih, y + H) - top, 0); } }
 		cy += ih; }
@@ -987,7 +1008,7 @@ static double g_pic(void) { return ICO == 100 ? N.gb_fs[0] : round(.3 * ICO); }
 typedef struct { int i, n, g; } GLine;   /* a row of icons: its first and how many (the shortcuts, then the files); or the heading of group g (-1: none) */
 /* (what the pointer could press is forgotten until it is drawn again, so a press between a folder's coming and its drawing never lands on
    what has moved, or on a row that is no longer there) */
-static void view_reset(void) { COLS_OK = 0; if (GY) g_array_set_size(GY, 0); if (GLN) g_array_set_size(GLN, 0); if (HITS) g_array_set_size(HITS, 0); }
+static void view_reset(void) { COLS_OK = 0; if (RX) g_array_set_size(RX, 0); if (GY) g_array_set_size(GY, 0); if (GLN) g_array_set_size(GLN, 0); if (HITS) g_array_set_size(HITS, 0); }
 static char *fmt_b(double b) { if (b < 0) return g_strdup(""); if (b < 1024) return g_strdup_printf("%.0f B", b); if (b < 1048576) return g_strdup_printf("%.1f KB", b / 1024); return b < 1073741824 ? g_strdup_printf("%.2f MB", b / 1048576) : g_strdup_printf("%.1f GB", b / 1073741824); }
 static char *cell(Ent *e, int c)
 {
@@ -1034,7 +1055,7 @@ static void grp_draw(cairo_t *cr, double x, double y, double w, int i, double to
 {
 	Grp *g = g_ptr_array_index(GL, i); double cx = x + Z(XG_H[2]), my = y + Z(XG_H[1] + XG_H[6] / 2), end = x + w - Z(XG_H[2]); if (y + GHH <= top || y >= foot) return;
 	rui_color(cr, "fg", 1); tw_draw(cr, cx + Z(XG_TW[2] + XG_TW[0] / 2), my, !g->shut, XG_TW[0]); cx += Z(XG_TW[2] + XG_TW[0] + XG_TW[1] + XG_H[0]);
-	char *v = shown(g->name), *c = thou(g->n); Line n = line(v, XG_H[4], (int)XG_H[5]), k = line(c, XG_H[4], 400); g_free(v); g_free(c); double kw = k.w, room = fmax(0, end - cx - kw - Z(2 * XG_H[0] + XG_LN[0])), nw = fmin(n.w, room);
+	char *v = shown(g->name), *c = thou(g->n); Line n = line(v, XG_H[4], (int)XG_H[5]), k = line(c, XG_H[4], 400); g_free(v); g_free(c); plain_box(&n, XG_H[4], (int)XG_H[5]); double kw = k.w, room = fmax(0, end - cx - kw - Z(2 * XG_H[0] + XG_LN[0])), nw = fmin(n.w, room);
 	rui_color(cr, "fg", 1); put(cr, &n, cx, my - (n.a + n.d) / 2, nw, 0); cx += nw + Z(XG_H[0]); rui_color(cr, "fg", XG_C[0]); put(cr, &k, cx, my - (k.a + k.d) / 2, 0, 0); cx += kw + Z(XG_H[0] + XG_LN[0]);
 	if (end > cx) { double b = B(); setc(cr, LK->stat_bd, 1); cairo_rectangle(cr, round(cx), round(my - b / 2), round(end) - round(cx), b); cairo_fill(cr); }
 	if (FOC == FO_HEAD && is_act() && GFOC && !strcmp(GFOC, g->id)) ring(cr, x, y, w, GHH, Z(4) - B(), "ac"); double t = fmax(y, top); hit(H_GRP, i, x, t, w, fmin(y + GHH, foot) - t, 0);
@@ -1059,11 +1080,11 @@ static double said_draw(cairo_t *cr, const char *t, double x, double y, double w
 static char *found_said(void); static const char *found_btn(void);
 static double found_draw(cairo_t *cr, double x, double y, double w)
 {
-	char *t = found_said(); const char *bt = found_btn(); const double px = XSR[3], pad = Z(XSR[1]); double bw = 0, bh = 0; if (bt) { Line n = line(rui_tr(bt), px, 400); bw = 2 * B() + Z(N.btn_pad[1] + N.btn_pad[3]) + n.w; bh = 2 * B() + Z(N.btn_pad[0] + N.btn_pad[2]) + n.a + n.d; g_object_unref(n.l); }
+	char *t = found_said(); const char *bt = found_btn(); const double px = XSR[3], pad = Z(XSR[1]); double bw = 0, bh = 0; if (bt) { Line n = line(bt, px, 400); bw = 2 * B() + Z(N.btn_pad[1] + N.btn_pad[3]) + n.w; bh = 2 * B() + Z(N.btn_pad[0] + N.btn_pad[2]) + n.a + n.d; g_object_unref(n.l); }
 	const double tw0 = fmax(1, w - 2 * Z(XSR[2]) - (bt ? bw + Z(XSR[0]) : 0)); PangoLayout *l = layout(t, px, 400, 0); pango_layout_set_width(l, floor(tw0 * PANGO_SCALE)); pango_layout_set_wrap(l, PANGO_WRAP_WORD_CHAR);
 	const int n = pango_layout_get_line_count(l); double th = 0; for (int k = cr ? 0 : 1; k < 2; k++) { double at = y + pad + (fmax(th, bh) - th) / 2, h = 0; for (int i = 0; i < n; i++) { PangoLayoutLine *q = pango_layout_get_line_readonly(l, i); double a, d; base_ad(px, 400, &a, &d); line_ad(q, &a, &d); if (cr && k) { rui_color(cr, "fg", 1); cairo_move_to(cr, x + Z(XSR[2]), round(at + h + a)); pango_cairo_show_layout_line(cr, q); } h += a + d; } th = h; }   /* (measured, then written) */
 	const double h = 2 * pad + fmax(th, bh); if (cr) { cairo_set_source_rgba(cr, 0, 0, 0, 1 / 15.0); box(cr, x, y + h, w, B());
-		if (bt) { const double bx = x + w - Z(XSR[2]) - bw, by = y + pad + (fmax(th, bh) - bh) / 2, top = fmax(by, PY), foot = fmin(by + bh, PY + PH); framed(cr, bx, by, bw, bh, Z(N.btn_r[0]), HK == H_SRCH ? LK->btn_hov : LK->btn_bg, LK->btn_bd, 1); rui_color(cr, "fg", 1); text(cr, rui_tr(bt), bx + B() + Z(N.btn_pad[3]), round(by) + B() + Z(N.btn_pad[0]), px, 400, 0, 0); if (foot > top) hit(H_SRCH, 0, bx, top, bw, foot - top, 0); } }
+		if (bt) { const double bx = x + w - Z(XSR[2]) - bw, by = y + pad + (fmax(th, bh) - bh) / 2, top = fmax(by, PY), foot = fmin(by + bh, PY + PH); framed(cr, bx, by, bw, bh, Z(N.btn_r[0]), HK == H_SRCH ? LK->btn_hov : LK->btn_bg, LK->btn_bd, 1); rui_color(cr, "fg", 1); text(cr, bt, bx + B() + Z(N.btn_pad[3]), round(by) + B() + Z(N.btn_pad[0]), px, 400, 0, 0); if (foot > top) hit(H_SRCH, 0, bx, top, bw, foot - top, 0); } }
 	g_object_unref(l); g_free(t); return h + B();
 }
 static double top_draw(cairo_t *cr, double x, double y, double w)
@@ -1073,25 +1094,35 @@ static double top_draw(cairo_t *cr, double x, double y, double w)
 		if (cr) { setc(cr, LK->side_bd, 1); box(cr, x, y + h, w, B()); for (int i = 0; i < nb; i++) { const int k = i ? H_COPY : H_UP; button(cr, &f[i], RB[i], !i && HK == k, i ? XB_OFF[0] : 1); double t = fmax(f[i].y, PY), z = fmin(f[i].y + f[i].h, PY + PH); if (z > t) hit(k, i, f[i].x, t, f[i].w, z - t, i); } }   /* (Copy selected into Rudolf OS comes with step 2, the others with step 3) */
 		h += B(); if (is_hidp(F->path)) h += said_draw(cr, rui_tr(HID_BAR), x, y + h, w); return h; }
 	if (F->more && !is_recent(F->path) && !deep()) { char *a = part_said(F->e->len - hid_in(F), F->more), *t = g_strconcat("⚠️ ", a, NULL); h += said_draw(cr, t, x, y, w); g_free(a); g_free(t); }
-	if (F->herr) { char **v = g_strsplit(rui_tr("The hidden files of this folder could not be listed: {w}"), "{w}", 2), *e = shown(F->herr), *t = g_strconcat("⚠️ ", v[0], e, v[0] ? v[1] : NULL, NULL); h += said_draw(cr, t, x, y + h, w); g_free(t); g_free(e); g_strfreev(v); }
+	if (F->herr) { char *e = shown(F->herr), *v = words("The hidden files of this folder could not be listed: {w}", "w", e, NULL), *t = g_strconcat("⚠️ ", v, NULL); h += said_draw(cr, t, x, y + h, w); g_free(t); g_free(e); g_free(v); }
 	if (deep()) h += found_draw(cr, x, y + h, w);
 	return h;
 }
 /* where the I-th row is below the shortcuts: the headings before it are GHH each */
 static int grp_of(int i) { int g = 0; while (GL && g + 1 < (int)GL->len && ((Grp *)g_ptr_array_index(GL, g + 1))->s <= i) g++; return g; }
-static double row_y(int i) { return i * ROWH + (GL ? (grp_of(i) + 1) * GHH : 0); }
+/* (is there a letter in it that the window's own font has not, as a rule: from U+0580 on, and the small pictures. Its line is measured then) */
+static int far_font(const char *t) { for (; *t; t++) if ((guchar)*t >= 0xd6) return 1; return 0; }
+/* a row with Chinese, Japanese or Korean in its name is taller, as in the page: how much all those before the I-th are, together (past XV_MIN rows the page has one height for all, and so they have here) */
+static double rx(int i)
+{
+	if (RN > XV_MIN[0]) return 0; if (!RX) RX = g_array_new(FALSE, FALSE, sizeof(double));
+	if ((int)RX->len != RN + 1) { g_array_set_size(RX, 0); double t = 0; const double own = lh(N.tb_fs[0], 400); g_array_append_val(RX, t); for (int k = 0; k < RN; k++) { const Ent *e = RE(k); if (far_font(e->v) || (e->sub && far_font(e->sub))) { Line n = name_line(RE(k)), m = line(e->icon, N.tb_fs[0], 400); t += fmax(0, n.a + n.d - fmax(own, m.a + m.d)); g_object_unref(n.l); g_object_unref(m.l); } g_array_append_val(RX, t); } }
+	return g_array_index(RX, double, CLAMP(i, 0, RN));
+}
+static double row_h(int i) { return ROWH + rx(i + 1) - rx(i); }
+static double row_y(int i) { return i * ROWH + rx(i) + (GL ? (grp_of(i) + 1) * GHH : 0); }
 static void rows_draw(cairo_t *cr, double x, double w, double see, double oy, int from, int to, double top, double foot)   /* (the rows FROM to TO, the first of them at OY; those between TOP and FOOT) */
 {
-	int a = from + MAX(0, (int)floor((top - oy) / ROWH)), z = MIN(to, from + (int)ceil((foot - oy) / ROWH)); if (a < z) kids_want(a, z);
-	for (int i = a; i < z; i++) { Ent *e = RE(i); double ry = oy + (i - from) * ROWH, cx = x; int on = sel_has(e->n), hot = !on && HK == H_ROW && HI == i; const double fade = fade_of(e, on); if (fade < 1) { if (on && e->hid) { rui_color(cr, "ac", 1); box(cr, x, ry, WIDE, ROWH); } cairo_push_group(cr); }   /* (a chosen one's writing is dimmed, its ground is not) */
-		if (on || hot) { if (on) rui_color(cr, "ac", 1); else setc(cr, LK->hov, 1); box(cr, x, ry, WIDE, ROWH); }
-		for (int c = 0; c < 4; c++) { if (no_col(c)) continue; rui_color(cr, on ? "acfg" : "fg", 1); double tx = cx + Z(N.td_pad[3]), ty = ry + Z(N.td_pad[0]), w1 = COLW[c] - Z(N.td_pad[1] + N.td_pad[3]); if (c == 0) { Line n = name_line(e); put(cr, &n, tx, ty, w1, 0); } else { char *t = cell(e, c); text(cr, t, tx, ty, N.tb_fs[0], 400, w1, c == 3 ? 1 : 0); g_free(t); } cx += COLW[c]; }
-		if (fade < 1) faded(cr, fade); if (framed_at(e)) frame(cr, x, ry, WIDE, ROWH);
-		double t = fmax(ry, top); hit(H_ROW, i, w, t, see, fmin(ry + ROWH, foot) - t, 0); }
+	int a = from, z = to; const double r0 = rx(from); if (rx(RN) > 0) { while (a < to && oy + (a + 1 - from) * ROWH + rx(a + 1) - r0 <= top) a++; z = a; while (z < to && oy + (z - from) * ROWH + rx(z) - r0 < foot) z++; } else { a += MAX(0, (int)floor((top - oy) / ROWH)); z = MIN(to, from + (int)ceil((foot - oy) / ROWH)); } if (a < z) kids_want(a, z);
+	for (int i = a; i < z; i++) { Ent *e = RE(i); double ry = oy + (i - from) * ROWH + rx(i) - r0, rh = row_h(i), cx = x; int on = sel_has(e->n), hot = !on && HK == H_ROW && HI == i; const double fade = fade_of(e, on); if (fade < 1) { if (on && e->hid) { rui_color(cr, "ac", 1); box(cr, x, ry, WIDE, rh); } cairo_push_group(cr); }   /* (a chosen one's writing is dimmed, its ground is not) */
+		if (on || hot) { if (on) rui_color(cr, "ac", 1); else setc(cr, LK->hov, 1); box(cr, x, ry, WIDE, rh); }
+		for (int c = 0; c < 4; c++) { if (no_col(c)) continue; rui_color(cr, on ? "acfg" : "fg", 1); double tx = cx + Z(N.td_pad[3]), ty = ry + Z(N.td_pad[0]) + (rh - ROWH) / 2, w1 = COLW[c] - Z(N.td_pad[1] + N.td_pad[3]); if (c == 0) { Line n = name_line(e); put(cr, &n, tx, ry + (rh - n.a - n.d) / 2, w1, 0); } else { char *t = cell(e, c); text(cr, t, tx, ty, N.tb_fs[0], 400, w1, c == 3 ? 1 : 0); g_free(t); } cx += COLW[c]; }
+		if (fade < 1) faded(cr, fade); if (framed_at(e)) frame(cr, x, ry, WIDE, rh);
+		double t = fmax(ry, top); hit(H_ROW, i, w, t, see, fmin(ry + rh, foot) - t, 0); }
 }
 static void table_draw(cairo_t *cr, double x, double y, double w, double H)
 {
-	double th = lh(N.tb_fs[0], 400), hh = lh(N.tb_fs[0], (int)N.th_w[0]), b = B(); HEADH = Z(N.th_pad[0] + N.th_pad[2]) + hh + b; ROWH = Z(N.td_pad[0] + N.td_pad[2]) + th; GHH = Z(XG_H[1] + XG_H[6] + XG_H[3]); double la, ld, lt; lnk_ad(&la, &ld, &lt); LROWH = Z(N.td_pad[0] + N.td_pad[2]) + la + ld; const int nl = nlnk(); LTOP = nl * LROWH; const double list = HEADH + LTOP + ROWH * RN + (GL ? GL->len * GHH : 0);
+	double th = lh(N.tb_fs[0], 400), hh = lh(N.tb_fs[0], (int)N.th_w[0]), b = B(); HEADH = Z(N.th_pad[0] + N.th_pad[2]) + hh + b; ROWH = Z(N.td_pad[0] + N.td_pad[2]) + th; GHH = Z(XG_H[1] + XG_H[6] + XG_H[3]); double la, ld, lt; lnk_ad(&la, &ld, &lt); LROWH = Z(N.td_pad[0] + N.td_pad[2]) + la + ld; const int nl = nlnk(); LTOP = nl * LROWH; const double list = HEADH + LTOP + ROWH * RN + rx(RN) + (GL ? GL->len * GHH : 0);
 	/* (a bar takes room, and may so make the other one needed) */
 	const double full = w, H0 = H; TOPH = top_draw(NULL, x, y, w); ALLH = TOPH + list; int bar = ALLH > H + .5, low = 0; for (int k = 0; k < 2; k++) { w = full - (bar ? SBW : 0); if (!COLS_OK || LWT != w) { cols(w); LWT = w; } TOPH = top_draw(NULL, x, y, w); ALLH = TOPH + list; low = WIDE > w + .5; H = H0 - (low ? SBW : 0); if (bar || ALLH <= H + .5) break; bar = 1; }
 	PH = H; PW = w; SY = fmax(0, fmin(SY, ALLH - H)); SX = low ? fmax(0, fmin(SX, WIDE - w)) : 0; const double px0 = x, y0 = y, hy = y + fmax(0, TOPH - round(SY)), top = hy + HEADH, foot = y + H, see = fmin(w, WIDE - round(SX)); x -= round(SX); double oy = y + TOPH + HEADH - round(SY) + LTOP;   /* (hy: the headings go up with the list as far as the top, and stay there) */
@@ -1102,7 +1133,7 @@ static void table_draw(cairo_t *cr, double x, double y, double w, double H)
 		rui_color(cr, fg, 1); put(cr, &n, px + bw, at - n.a, fmax(1, COLW[0] - Z(N.td_pad[1] + N.td_pad[3]) - bw), 0); cx += COLW[0] + COLW[1]; text(cr, l->e.type, cx + Z(N.td_pad[3]), ry + (LROWH - th) / 2, N.tb_fs[0], 400, COLW[2] - Z(N.td_pad[1] + N.td_pad[3]), 0);
 		double t = fmax(ry, top); hit(H_LNK, i, px0, t, see, fmin(ry + LROWH, foot) - t, 0); }
 	if (!GL) rows_draw(cr, x, px0, see, oy, 0, RN, top, foot);
-	else for (guint g = 0; g < GL->len; g++) { Grp *q = g_ptr_array_index(GL, g); double gy = oy + g * GHH + q->s * ROWH, gh = GHH + (q->shut ? 0 : q->n * ROWH); if (gy >= foot) break; if (gy + gh <= top) continue; grp_draw(cr, x, gy, WIDE, g, top, foot); if (!q->shut) rows_draw(cr, x, px0, see, gy + GHH, q->s, q->s + q->n, top, foot); }
+	else for (guint g = 0; g < GL->len; g++) { Grp *q = g_ptr_array_index(GL, g); double gy = oy + g * GHH + q->s * ROWH + rx(q->s), gh = GHH + (q->shut ? 0 : q->n * ROWH + rx(q->s + q->n) - rx(q->s)); if (gy >= foot) break; if (gy + gh <= top) continue; grp_draw(cr, x, gy, WIDE, g, top, foot); if (!q->shut) rows_draw(cr, x, px0, see, gy + GHH, q->s, q->s + q->n, top, foot); }
 	setc(cr, LK->th_bg, 1); box(cr, x, y, WIDE, HEADH - b); setc(cr, LK->th_bd, 1); box(cr, x, y + HEADH - b, WIDE, b); double cx = x;
 	for (int c = 0; c < 4; c++) { if (no_col(c)) continue; char *t = head(c); rui_color(cr, "fg", 1); text(cr, t, cx + Z(N.th_pad[3]), y + Z(N.th_pad[0]), N.tb_fs[0], (int)N.th_w[0], COLW[c] - Z(N.th_pad[1] + N.th_pad[3]), c == 3 ? 1 : 0); g_free(t);
 		if (FOC == FO_TH && is_act() && THI == c) ring(cr, cx, y, COLW[c], HEADH - b, 0, "ac");
@@ -1114,7 +1145,11 @@ static void table_draw(cairo_t *cr, double x, double y, double w, double H)
 }
 static PangoLayout *icon_name(Ent *e) { char *t = g_strconcat(e->v, e->mark, NULL); PangoLayout *l = layout(t, N.gi_fs[0], 400, 0); g_free(t); pango_layout_set_width(l, floor(Z(g_wid()) * PANGO_SCALE)); pango_layout_set_wrap(l, PANGO_WRAP_WORD_CHAR); pango_layout_set_alignment(l, PANGO_ALIGN_CENTER);
 	PangoAttrList *al = pango_attr_list_new(); pango_attr_list_insert(al, pango_attr_insert_hyphens_new(FALSE)); pango_layout_set_attributes(l, al); pango_attr_list_unref(al); return l; }   /* (a name cut where it must be takes no hyphen that is not in it) */
-static int icon_lines(Ent *e) { if (!e->mark && fastw(e->v, N.gi_fs[0]) < Z(g_wid()) - 2) return 1; PangoLayout *l = icon_name(e); int n = pango_layout_get_line_count(l); g_object_unref(l); return n; }
+static double icon_h(Ent *e, double nl)   /* (how tall its name is, NL a plain line; one in Chinese, Japanese or Korean is taller) */
+{
+	const int far = far_font(e->v); if (!far && !e->mark && fastw(e->v, N.gi_fs[0]) < Z(g_wid()) - 2) return nl;
+	PangoLayout *l = icon_name(e); const int n = pango_layout_get_line_count(l); double h = n * nl; if (far) { h = 0; for (int i = 0; i < n; i++) { double a, d; base_ad(N.gi_fs[0], 400, &a, &d); line_ad(pango_layout_get_line_readonly(l, i), &a, &d); h += a + d; } } g_object_unref(l); return h;
+}
 /* (the shortcuts first, then the files: the icon view's I-th; its picture's line: a shortcut's picture is 1.25 of the writing's size, a quarter of it below the line) */
 static Ent *grid_at(int i, Lnk **l) { int nl = nlnk(); *l = i < nl ? LN(i) : NULL; return *l ? &(*l)->e : RE(i - nl); }
 /* the lines of the icon view at GCOLS a row: the shortcuts, and the files after them; or each group's heading and then its files */
@@ -1136,7 +1171,7 @@ static int grid_measure(double want)
 {
 	if (!GLN->len) lines_make(); int rows = GLN->len, heads = GL ? (int)GL->len : 0, did = 0; double nl = lh(N.gi_fs[0], 400), bh = lh(g_pic(), 400), pad = Z(N.gi_pad[0] + N.gi_pad[2]), gap = Z(N.g_gap[0]); gint64 t0 = g_get_monotonic_time(); GHH = Z(XG_H[1] + XG_H[6] + XG_H[3]);
 	if (!GY->len) { double z = Z(N.g_pad[0]); g_array_append_val(GY, z); }
-	while ((int)GY->len <= rows) { int r = GY->len - 1; double y = g_array_index(GY, double, r); if (y > want && g_get_monotonic_time() - t0 > 4000) break; GLine *l = &g_array_index(GLN, GLine, r); double most = 0; if (l->g >= 0) y += GHH + gap; else { for (int i = l->i; i < l->i + l->n; i++) { Lnk *k; Ent *e = grid_at(i, &k); most = fmax(most, grid_bh(k) + icon_lines(e) * nl); } y += pad + most + gap; } g_array_append_val(GY, y); }
+	while ((int)GY->len <= rows) { int r = GY->len - 1; double y = g_array_index(GY, double, r); if (y > want && g_get_monotonic_time() - t0 > 4000) break; GLine *l = &g_array_index(GLN, GLine, r); double most = 0; if (l->g >= 0) y += GHH + gap; else { for (int i = l->i; i < l->i + l->n; i++) { Lnk *k; Ent *e = grid_at(i, &k); most = fmax(most, grid_bh(k) + icon_h(e, nl)); } y += pad + most + gap; } g_array_append_val(GY, y); }
 	int done = GY->len - 1; double end = g_array_index(GY, double, done); if (GL && done < rows) for (int i = 0; i < done; i++) did += g_array_index(GLN, GLine, i).g >= 0;
 	const int ic = done - did, left = rows - done - (heads - did); ALLH = end + (done < rows ? left * (ic ? (end - Z(N.g_pad[0]) - did * (GHH + gap)) / ic : pad + bh + nl + gap) + (heads - did) * (GHH + gap) : 0) - gap + Z(N.g_pad[2]) + TOPH; return done >= rows;
 }
@@ -1154,21 +1189,23 @@ static void grid_draw(cairo_t *cr, double x, double y, double w, double H)
 			if (on || hot) { if (on) rui_color(cr, "ac", 1); else setc(cr, LK->hov, 1); double x0 = round(ix), y0 = round(ry); rr(cr, x0, y0, round(ix + iw) - x0, round(ry + rh) - y0, Z(N.gi_r[0])); cairo_fill(cr); }
 			double tx = ix + Z(N.gi_pad[3]), ty = ry + Z(N.gi_pad[0]); rui_color(cr, on ? "acfg" : "fg", 1);
 			if (ln && ln->pix) { double a, d, sz = Z(g_pic()) * N.ico[0]; base_ad(g_pic(), 400, &a, &d); lnk_pic(cr, ln, tx + (Z(g_wid()) - sz) / 2, ty + fmax(a, Z(g_pic()) * (N.ico[0] - N.ico[1])) - Z(g_pic()) * (N.ico[0] - N.ico[1]), sz); rui_color(cr, on ? "acfg" : "fg", 1); } else text(cr, e->icon, tx, ty, g_pic(), 400, Z(g_wid()), 2);
-			ty += ln ? grid_bh(ln) : bh; double foot = ty; PangoLayout *l = icon_name(e); double a, d; base_ad(N.gi_fs[0], 400, &a, &d); int k = 0;
-			PangoLayoutIter *it = pango_layout_get_iter(l); do { PangoRectangle lg; pango_layout_iter_get_line_extents(it, NULL, &lg); cairo_move_to(cr, tx + lg.x / (double)PANGO_SCALE, round(ty + k++ * nl + a)); pango_cairo_show_layout_line(cr, pango_layout_iter_get_line_readonly(it)); } while (pango_layout_iter_next_line(it)); pango_layout_iter_free(it); g_object_unref(l);
+			ty += ln ? grid_bh(ln) : bh; double foot = ty; PangoLayout *l = icon_name(e); double a, d; base_ad(N.gi_fs[0], 400, &a, &d); double ly = ty;
+			PangoLayoutIter *it = pango_layout_get_iter(l); do { PangoRectangle lg; pango_layout_iter_get_line_extents(it, NULL, &lg); double la = a, ld = nl - a; if (far_font(e->v)) { ld = d; line_ad(pango_layout_iter_get_line_readonly(it), &la, &ld); } cairo_move_to(cr, tx + lg.x / (double)PANGO_SCALE, round(ly + la)); ly += la + ld; pango_cairo_show_layout_line(cr, pango_layout_iter_get_line_readonly(it)); } while (pango_layout_iter_next_line(it)); pango_layout_iter_free(it); g_object_unref(l);
 			if (ln) { Line ar = line("↗", N.la_fs[0], 400); double b = B(), w1 = 2 * b + Z(N.la_pad[1] + N.la_pad[3]) + ar.w, h1 = 2 * b + Z(N.la_fs[0]), ax = tx - Z(N.la_at[0]), ay = foot + Z(N.la_at[1]) - h1; double o = (Z(N.la_fs[0]) - ar.a - ar.d) / 2;   /* (its arrow, over the name; its line as tall as its writing: line-height 1) */
 				framed(cr, ax, ay, w1, h1, Z(N.la_r[0]), LK->la_bg, LK->la_bd, 1); setc(cr, LK->la_fg, 1); put(cr, &ar, ax + b + Z(N.la_pad[3]), ay + b + o, 0, 0); }
 			if (!ln && framed_at(e)) frame(cr, ix, ry, iw, rh); if (fade < 1) faded(cr, fade); double top = fmax(ry, y); hit(hk, i, ix, top, iw, fmin(ry + rh, y + H) - top, 0); } }
 	if (ALLH > H + .5) { sbar(cr, x + w, y, H, H, ALLH, SY); hit(H_SBAR, 0, x + w, y, SBW, H, 0); }
 	if (!all && !MORE) MORE = g_idle_add_full(G_PRIORITY_LOW, grid_more, GUINT_TO_POINTER(PP->ID), NULL);
 }
+/* (what the page's list itself says is in English in every language: its pane is not translated, so that no file's name is) */
+static const char *empty_said(void) { return listed() || nlnk() || (F->more && !deep()) ? NULL : SA && *SA && !is_disk(F->path) ? "No matches." : is_recent(F->path) ? "Files you open show up here." : "This folder is empty."; }
 static void pane_draw(cairo_t *cr, double x, double y, double w, double H)
 {
 	PX = x; PY = y; PW = w; PH = H; hit(H_PANE, 0, x, y, w, H, 0); cairo_save(cr); cairo_rectangle(cr, round(x), y, w, H); cairo_clip(cr); const char *msg = NULL;
-	if (F && BUSY != 2 && is_disk(F->path) && F->err) { char *e = shown(F->err), *t = g_strconcat(rui_tr("Could not read the drive: "), e, NULL); ALLH = TOPH = SY = 0; setc(cr, LK->empty_fg, 1); text(cr, t, x + Z(N.empty_pad[3]), y + Z(N.empty_pad[0]), RUI.fs, 400, w - Z(N.empty_pad[1] + N.empty_pad[3]), 2); g_free(t); g_free(e); }
+	if (F && BUSY != 2 && is_disk(F->path) && F->err) { char *e = shown(F->err), *t = g_strconcat("Could not read the drive: ", e, NULL); ALLH = TOPH = SY = 0; setc(cr, LK->empty_fg, 1); text(cr, t, x + Z(N.empty_pad[3]), y + Z(N.empty_pad[0]), RUI.fs, 400, w - Z(N.empty_pad[1] + N.empty_pad[3]), 2); g_free(t); g_free(e); }
 	else if (BUSY == 2 || !F) msg = BUSY == 2 ? "Loading…" : "";
-	else { if (VIEW == 0) table_draw(cr, x, y, w, H); else if (RN || GL || nlnk()) grid_draw(cr, x, y, w, H); else TOPH = top_draw(cr, x, y, w); if (!listed() && !nlnk() && (!F->more || deep())) msg = SA && *SA && !is_disk(F->path) ? "No matches." : is_recent(F->path) ? "Files you open show up here." : "This folder is empty."; }
-	if (msg && *msg) { setc(cr, LK->empty_fg, 1); text(cr, rui_tr(msg), x + Z(N.empty_pad[3]), y + (F && BUSY != 2 ? TOPH + (VIEW == 0 ? HEADH : 0) - round(SY) : 0) + Z(N.empty_pad[0]), RUI.fs, 400, w - Z(N.empty_pad[1] + N.empty_pad[3]), 2); }
+	else { if (VIEW == 0) table_draw(cr, x, y, w, H); else if (RN || GL || nlnk()) grid_draw(cr, x, y, w, H); else TOPH = top_draw(cr, x, y, w); msg = empty_said(); }
+	if (msg && *msg) { setc(cr, LK->empty_fg, 1); text(cr, msg, x + Z(N.empty_pad[3]), y + (F && BUSY != 2 ? TOPH + (VIEW == 0 ? HEADH : 0) - round(SY) : 0) + Z(N.empty_pad[0]), RUI.fs, 400, w - Z(N.empty_pad[1] + N.empty_pad[3]), 2); }
 	cairo_restore(cr);
 }
 
@@ -1194,7 +1231,7 @@ static void crumbs_draw(cairo_t *cr, double x, double y, double w, double h)
 	double cx = x + in + Z(XC_BOX[2]), top = y + in, bh = h - 2 * in, l = lh(fs, 400), ty = top + (bh - l) / 2, end = x + w - in - Z(XC_BOX[1]);
 	#define ON(K, I) if (HK == K && HI == (I)) { cairo_set_source_rgba(cr, 0, 0, 0, 0); rui_color(cr, "fg", .14); rr(cr, round(cx), round(top), round(cx + bw) - round(cx), round(top + bh) - round(top), Z(4)); cairo_fill(cr); }
 	if (WCUT) { double bw = dw; ON(H_DOTS, 0) rui_color(cr, "fg", XC_A[2]); text(cr, "…", cx, ty, fs, 400, bw, 2); hit(H_DOTS, 0, cx, top, bw, bh, 0); cx += bw; }
-	for (int i = k; i <= last; i++) { char *q = shown(crumb_name(from + i)); double bw = nw[i], tail = tot[i] - nw[i]; if (i == last) bw = fmax(0, fmin(bw, end - cx - tail)); ON(H_CRUMB, from + i) rui_color(cr, "fg", 1); text(cr, q, cx + pb, ty, fs, i == last ? (int)XC_B[2] : 400, fmax(1, bw - 2 * pb), 0); g_free(q); hit(H_CRUMB, from + i, cx, top, bw, bh, 0); cx += bw;
+	for (int i = k; i <= last; i++) { char *q = shown(crumb_name(from + i)); double bw = nw[i], tail = tot[i] - nw[i]; if (i == last) bw = fmax(0, fmin(bw, end - cx - tail)); ON(H_CRUMB, from + i) rui_color(cr, "fg", 1); text(cr, q, cx + pb, ty - (line_box(q, fs, i == last ? (int)XC_B[2] : 400) - l) / 2, fs, i == last ? (int)XC_B[2] : 400, fmax(1, bw - 2 * pb), 0); g_free(q); hit(H_CRUMB, from + i, cx, top, bw, bh, 0); cx += bw;
 		if (tail > 0) { bw = aw; ON(H_CHEV, from + i) rui_color(cr, "fg", XC_A[2]); text(cr, "›", cx, ty, fs, 400, bw, 2); hit(H_CHEV, from + i, cx, top, bw, bh, 0); cx += bw; } }
 	#undef ON
 }
@@ -1210,7 +1247,7 @@ static int bar_make(Btn *b, double wide)
 {
 	int n = 0; double sh = 2 * B() + Z(N.sel_pad[0] + N.sel_pad[2]) + lh(FFS, 400) + 2 * B(), gap = N.bar_gap[0], room = wide / RUI.z - N.bar_pad[1] - N.bar_pad[3];
 	for (int i = 0; i < (int)G_N_ELEMENTS(CMDS); i++) { const char *k = CMDS[i].k; if (!strcmp(k, "ul") || !strcmp(k, "dn")) continue; const int dir = !strcmp(k, "sod");
-		if (dir) { b[n++] = (Btn){ .id = B_SPAN }; double w = list_w(SORTS, 4, "⇅ "); b[n++] = (Btn){ .id = B_SORT, .full = w, .bare = w, .h = sh }; }
+		if (dir) { b[n++] = (Btn){ .id = B_SPAN }; double w = sort_w(); b[n++] = (Btn){ .id = B_SORT, .full = w, .bare = w, .h = sh }; }
 		Btn *q = &b[n++]; *q = (Btn){ .id = i }; char *t = dir ? g_strdup(SD > 0 ? "↑" : "↓") : tr_btn(CMDS[i].t), *sp = dir ? NULL : strchr(t, ' ');
 		if (!sp) { q->icon = t; q->full = q->bare = btn_w(t); } else { q->icon = g_strndup(t, sp - t); q->word = g_strdup(sp + 1); g_free(t); double iw = tw(q->icon, RUI.fs, 400); q->full = 2 * B() + Z(N.btn_pad[1] + N.btn_pad[3]) + iw + Z(XB_GAP[0] * RUI.fs) + tw(q->word, RUI.fs, 400); q->bare = fmax(Z(XB_NOW[2]), 2 * B() + Z(XB_NOW[0] + XB_NOW[1]) + iw); }
 		q->h = btn_h(q->icon); if (dir) { double w = list_w(VIEWS, 3, ""); b[n++] = (Btn){ .id = B_VIEW, .full = w, .bare = w, .h = sh }; } }
@@ -1218,6 +1255,7 @@ static int bar_make(Btn *b, double wide)
 	for (int step = 0; ; step++) { double t = 0; int c = 0; for (int i = 0; i < n; i++) if (!b[i].stow) { if (b[i].id != B_SPAN) t += css(b[i].now ? b[i].bare : b[i].full); c++; } if (t + gap * (c - 1) <= room) break;
 		int g = 0; while (BWORDS[g]) g++; if (step < g) { for (int i = 0; i < n; i++) if (b[i].word && in_words(BWORDS[step], btn_k(b[i].id))) b[i].now = 1; continue; }
 		const char *k = BSTOW[step - g]; if (!k) break; for (int i = 0; i < n; i++) if (b[i].id != B_SPAN && b[i].id != B_MORE && !strcmp(btn_k(b[i].id), k)) b[i].stow = 1; }
+	for (int i = 0; i < n; i++) if (b[i].word && !b[i].now) { Line p = line(b[i].icon, RUI.fs, 400), q = line(b[i].word, RUI.fs, 400); b[i].h = 2 * B() + Z(N.btn_pad[0] + N.btn_pad[2]) + fmax(p.a, q.a) + fmax(p.d, q.d); g_object_unref(p.l); g_object_unref(q.l); }   /* (its word may be taller than its picture) */
 	double all = 0; int c = 0; for (int i = 0; i < n; i++) if (!b[i].stow) { b[i].w = b[i].id == B_SPAN ? 0 : b[i].now ? b[i].bare : b[i].full; all += b[i].w; c++; }
 	double x = Z(N.bar_pad[3]), rest = fmax(0, wide - Z(N.bar_pad[1] + N.bar_pad[3]) - all - Z(gap) * (c - 1)); for (int i = 0; i < n; i++) if (!b[i].stow) { if (b[i].id == B_SPAN) b[i].w = rest; b[i].x = x; x += b[i].w + Z(gap); }
 	return n;
@@ -1225,7 +1263,7 @@ static int bar_make(Btn *b, double wide)
 static void btn_draw(cairo_t *cr, const Btn *q, double y, int hot, double a)
 {
 	cairo_push_group(cr); framed(cr, q->x, y, q->w, q->h, Z(N.btn_r[0]), hot ? LK->btn_hov : LK->btn_bg, LK->btn_bd, 1); Line ic = line(q->icon, RUI.fs, 400); double iw = ic.w, cw = iw, ty = round(y) + B() + Z(N.btn_pad[0]); const int word = q->word && !q->now; Line wd = { 0 };
-	if (word) { wd = line(q->word, RUI.fs, 400); cw += Z(XB_GAP[0] * RUI.fs) + wd.w; } double x = q->x + (q->w - cw) / 2, a0 = ic.a; rui_color(cr, "fg", 1); put(cr, &ic, x, ty, 0, 0); if (word) put(cr, &wd, x + iw + Z(XB_GAP[0] * RUI.fs), ty + a0 - wd.a, 0, 0); faded(cr, a);
+	if (word) { wd = line(q->word, RUI.fs, 400); cw += Z(XB_GAP[0] * RUI.fs) + wd.w; } double x = q->x + (q->w - cw) / 2, a0 = word ? fmax(ic.a, wd.a) : ic.a; rui_color(cr, "fg", 1); put(cr, &ic, x, ty + a0 - ic.a, 0, 0); if (word) put(cr, &wd, x + iw + Z(XB_GAP[0] * RUI.fs), ty + a0 - wd.a, 0, 0); faded(cr, a);
 }
 static int cmd_off(const char *k) { return strcmp(k, "sod") && strcmp(k, "spl"); }   /* (the direction's button and Split are native yet: Track NF's step 2 has the rest) */
 /* the icons' size: the browser's own slider (its track, its round handle: colours sampled from Chromium's), over the status line's right end */
@@ -1248,16 +1286,16 @@ static gpointer space_run(gpointer d)
 static char *space_said(void)
 {
 	if (!SPC_Q && (!SPC_AT || g_get_monotonic_time() - SPC_AT >= 20 * G_USEC_PER_SEC)) { SPC_Q = 1; g_thread_unref(g_thread_new("space", space_run, NULL)); }
-	if (SPC.t <= 0) return g_strdup(""); char *a = fmt_b(SPC.f), *b = fmt_b(SPC.t), *r = g_strdup_printf(" · %s free of %s", a, b); g_free(a); g_free(b); return r;
+	if (SPC.t <= 0) return g_strdup(""); char *a = fmt_b(SPC.f), *b = fmt_b(SPC.t), *w = words("{f} free of {t}", "ft", a, b, NULL), *r = g_strconcat(" · ", w, NULL); g_free(w); g_free(a); g_free(b); return r;
 }
 /* ---- the tabs (files25.js draw, styles25.css .xtabs): each as wide as its name, 180 px at most, one line of them; more than fit scroll sideways, with the browser's own bar below them */
 static double TX, TXW, TXV;   /* (how far they are scrolled, how wide all of them are, how much is seen) */
-static char *tab_name(const Tab *t) { Pane *me = PP; PP = t->p[t->act]; Path *p = here(); char *n = shown(!p ? "Home" : is_recent(p) ? rui_tr("Recent") : is_disk(p) ? PN(p, 3) : p_name(p)); PP = me; return n; }
+static char *tab_name(const Tab *t) { Pane *me = PP; PP = t->p[t->act]; Path *p = here(); char *n = shown(!p ? "Home" : is_recent(p) ? rui_tr("Recent") : is_disk(p) ? PN(p, 3) : !OLDC && in_home(p) && (is_home(p) || (p->len == 4 && top_disk(PN(p, 3)) != PN(p, 3))) ? rui_tr(p_name(p)) : p_name(p)); PP = me; return n; }   /* (the home and its own folders by their names in the account's language, as in the page; a name someone gave is never translated) */
 static double tabs_draw(cairo_t *cr, double Wd)
 {
-	const double b = B(), fs = N.tab_fs[0], tl = lh(fs, (int)N.tab_w[0]), h = b + Z(N.tab_pad[0] + N.tab_pad[2]) + tl, ty = Z(N.tabs_pad[0]), gap = Z(N.tabs_gap[0]), r = Z(N.tab_r[0]), foot = ty + h; const int n = (int)TABS->len; double *w = g_new(double, n), all = Z(N.tabs_pad[3]); Line *l = g_new(Line, n);
-	for (int i = 0; i < n; i++) { char *t = tab_name(g_ptr_array_index(TABS, i)); const int wt = i == TI ? (int)N.tab_w[0] : 400; l[i] = line(t, fs, wt); g_free(t); w[i] = 2 * b + Z(N.tab_pad[1] + N.tab_pad[3]) + fmin(l[i].w + Z(N.tab_gap[0]) + Z(N.tabx_pad[1] + N.tabx_pad[3]) + tw("✕", N.tabx_fs[0], wt), Z(N.tab_max[0]) - 2 * b - Z(N.tab_pad[1] + N.tab_pad[3])); all += w[i] + gap; }
-	Line p = line("+", N.tabn_fs[0], 400); const double pw = p.w + Z(N.tabn_pad[1] + N.tabn_pad[3]), pl = p.a + p.d; TXV = Wd; TXW = all + pw + Z(N.tabs_pad[1]); const int bar = TXW > Wd + .5; TX = bar ? fmax(0, fmin(TX, TXW - Wd)) : 0;
+	const double b = B(), fs = N.tab_fs[0], ty = Z(N.tabs_pad[0]), gap = Z(N.tabs_gap[0]), r = Z(N.tab_r[0]); const int n = (int)TABS->len; double tl = lh(fs, (int)N.tab_w[0]), *w = g_new(double, n), all = Z(N.tabs_pad[3]); Line *l = g_new(Line, n);
+	for (int i = 0; i < n; i++) { char *t = tab_name(g_ptr_array_index(TABS, i)); const int wt = i == TI ? (int)N.tab_w[0] : 400; l[i] = line(t, fs, wt); tl = fmax(tl, l[i].a + l[i].d); g_free(t); w[i] = 2 * b + Z(N.tab_pad[1] + N.tab_pad[3]) + fmin(l[i].w + Z(N.tab_gap[0]) + Z(N.tabx_pad[1] + N.tabx_pad[3]) + tw("✕", N.tabx_fs[0], wt), Z(N.tab_max[0]) - 2 * b - Z(N.tab_pad[1] + N.tab_pad[3])); all += w[i] + gap; }
+	const double h = b + Z(N.tab_pad[0] + N.tab_pad[2]) + tl, foot = ty + h; Line p = line("+", N.tabn_fs[0], 400); const double pw = p.w + Z(N.tabn_pad[1] + N.tabn_pad[3]), pl = p.a + p.d; TXV = Wd; TXW = all + pw + Z(N.tabs_pad[1]); const int bar = TXW > Wd + .5; TX = bar ? fmax(0, fmin(TX, TXW - Wd)) : 0;
 	setc(cr, LK->tabs_bg, 1); box(cr, 0, 0, Wd, foot + (bar ? SBW : 0)); double x = Z(N.tabs_pad[3]) - round(TX); cairo_save(cr); cairo_rectangle(cr, 0, 0, Wd, round(foot)); cairo_clip(cr);
 	for (int i = 0; i < n; i++) { const int on = i == TI; const double x0 = round(x), x1 = round(x + w[i]), y1 = round(foot); if (x1 > 0 && x0 < Wd) { Line c = line("✕", N.tabx_fs[0], on ? (int)N.tab_w[0] : 400); const double bw = Z(N.tabx_pad[1] + N.tabx_pad[3]) + c.w, in = w[i] - 2 * b - Z(N.tab_pad[1] + N.tab_pad[3]);
 			cairo_save(cr); cairo_rectangle(cr, x0, ty, x1 - x0, y1 - ty); cairo_clip(cr); setc(cr, on ? LK->tab_bg : LK->tabs_bg, 1); rr(cr, x0, ty, x1 - x0, h + r * 2, r); cairo_fill(cr); setc(cr, LK->tab_bd, 1); cairo_set_line_width(cr, b); rr(cr, x0 + b / 2, ty + b / 2, x1 - x0 - b, h + r * 2, r - b / 2); cairo_stroke(cr); cairo_restore(cr);
@@ -1275,10 +1313,16 @@ static void panes_draw(cairo_t *cr, double x, double y, double w, double H)
 		if (SEE && F && !BUSY) { SEE = 0; const int q = key_at(); if (q >= 0) { const double was = SY; row_see(q); if (SY != was) redraw(); } } }
 	PP = me; HITP = -1; HK = hk;
 }
+/* the status line: what was said, or how many there are, how many are chosen and the free space */
+static char *stat_said(void)
+{
+	char *s = NULL; if (SAY) s = g_strdup(SAY); else if (F) { GString *g = g_string_new(NULL); const int all = listed(); char *c, n1[16], n2[16]; snprintf(n1, sizeof n1, "%d", all); snprintf(n2, sizeof n2, "%d", F->more); c = F->more > all && !deep() ? words("{n} of {m} items", "nm", n1, n2, NULL) : words(all == 1 ? "1 item" : "{n} items", "n", n1, NULL); g_string_assign(g, c); g_free(c); if (is_disk(F->path)) { char *w = shown(PN(F->path, 3)); g_string_append_printf(g, " — %s", w); g_free(w); } if (g_hash_table_size(SEL)) { c = words_n("{n} selected", g_hash_table_size(SEL)); g_string_append_printf(g, " · %s", c); g_free(c); } if (is_disk(F->path)) { if (F->total > 0 && F->free > 0) { char *a = fmt_b(F->free), *b2 = fmt_b(F->total); c = words("{f} free of {t}", "ft", a, b2, NULL); g_string_append_printf(g, " · %s", c); g_free(c); g_free(a); g_free(b2); } } else if (!is_recent(F->path) && !deep()) { char *w = space_said(); g_string_append(g, w); g_free(w); } s = g_string_free(g, FALSE); }
+	if (F && F->err && is_disk(F->path) && !SAY) g_clear_pointer(&s, g_free); return s;
+}
 static guint STATE_ID; static int UNDRAWN, STATE_LATE;   /* (asked to be drawn and not yet: what could be pressed is not known until then, so the state waits for it, 3 s at most) */
 static gboolean draw(GtkWidget *wd, cairo_t *cr, gpointer u)
 {
-	(void)u; gint64 t0 = g_get_monotonic_time(); double Wd = gtk_widget_get_allocated_width(wd), Hd = gtk_widget_get_allocated_height(wd), b = B(), y = 0; g_array_set_size(HITS, 0); static double z; static char fam[96]; if (z != RUI.z || strcmp(fam, RUI.family)) { z = RUI.z; snprintf(fam, sizeof fam, "%s", RUI.family); EACH_PANE(view_reset()); if (CW) g_hash_table_remove_all(CW); if (FM) g_hash_table_remove_all(FM); }
+	(void)u; gint64 t0 = g_get_monotonic_time(); double Wd = gtk_widget_get_allocated_width(wd), Hd = gtk_widget_get_allocated_height(wd), b = B(), y = 0; g_array_set_size(HITS, 0); static double z; static char fam[96], lng[8]; if (z != RUI.z || strcmp(fam, RUI.family) || strcmp(lng, RUI.lang)) { z = RUI.z; snprintf(fam, sizeof fam, "%s", RUI.family); snprintf(lng, sizeof lng, "%s", RUI.lang); EACH_PANE(view_reset()); if (CW) g_hash_table_remove_all(CW); if (FM) g_hash_table_remove_all(FM); }
 	y = tabs_draw(cr, Wd);
 	/* Back, Forward, Up, the address, the search field, Everywhere */
 	{ Flex f[8] = { 0 }; const int nf = DEEP ? 8 : 6; const double lsh = 2 * B() + Z(N.sel_pad[0] + N.sel_pad[2]) + ih0() + 2 * B(); double ih = lh(FFS, 400), lt = 1.35 * Z(RUI.fs), ck = Z(4 + N.in_minw[0] + 3); for (int i = 0; i < 3; i++) { f[i].w = btn_w(NAVB[i].t); f[i].h = btn_h(NAVB[i].t); }
@@ -1313,10 +1357,9 @@ static gboolean draw(GtkWidget *wd, cairo_t *cr, gpointer u)
 		g_free(k->icon); g_free(k->word); }
 	  y = end + b; }
 	/* the sidebar, the folder, the status line */
-	double sth = b + Z(N.stat_pad[0] + N.stat_pad[2]) + lh(N.stat_fs[0], 400), mh = Hd - Z(N.stat_mb[0]) - sth - y, sx = Z(N.side_w[0]) + b;
+	char *said = stat_said(); double sth = b + Z(N.stat_pad[0] + N.stat_pad[2]) + (said ? line_box(said, N.stat_fs[0], 400) : lh(N.stat_fs[0], 400)), mh = Hd - Z(N.stat_mb[0]) - sth - y, sx = Z(N.side_w[0]) + b;
 	side_draw(cr, 0, y, mh); panes_draw(cr, sx, y, Wd - sx, mh); y += mh; setc(cr, LK->stat_bg, 1); box(cr, 0, y, Wd, sth); setc(cr, LK->stat_bd, 1); box(cr, 0, y, Wd, b);
-	{ char *s = NULL; if (SAY) s = g_strdup(SAY); else if (F) { GString *g = g_string_new(NULL); const int all = listed(); if (F->more > all && !deep()) g_string_printf(g, "%d of %d items", all, F->more); else g_string_printf(g, all == 1 ? "1 item" : "%d items", all); if (is_disk(F->path)) { char *w = shown(PN(F->path, 3)); g_string_append_printf(g, " — %s", w); g_free(w); } if (g_hash_table_size(SEL)) g_string_append_printf(g, " · %d selected", g_hash_table_size(SEL)); if (is_disk(F->path)) { if (F->total > 0 && F->free > 0) { char *a = fmt_b(F->free), *b2 = fmt_b(F->total); g_string_append_printf(g, " · %s free of %s", a, b2); g_free(a); g_free(b2); } } else if (!is_recent(F->path) && !deep()) { char *w = space_said(); g_string_append(g, w); g_free(w); } s = g_string_free(g, FALSE); }
-	  if (SAY && SAYBAD) cairo_set_source_rgb(cr, 0xb9 / 255.0, 0x1c / 255.0, 0x1c / 255.0); else if (RUI.dark) setc(cr, LK->sh_fg, 1); else rui_color(cr, "fg", 1); if (F && F->err && is_disk(F->path) && !SAY) g_clear_pointer(&s, g_free); if (s) text(cr, s, Z(N.stat_pad[3]), y + b + Z(N.stat_pad[0]), N.stat_fs[0], 400, Wd - Z((VIEW ? XZ_STAT[0] : N.stat_pad[1]) + N.stat_pad[3]), 0); g_free(s); }
+	if (SAY && SAYBAD) cairo_set_source_rgb(cr, 0xb9 / 255.0, 0x1c / 255.0, 0x1c / 255.0); else if (RUI.dark) setc(cr, LK->sh_fg, 1); else rui_color(cr, "fg", 1); if (said) text(cr, said, Z(N.stat_pad[3]), y + b + Z(N.stat_pad[0]), N.stat_fs[0], 400, Wd - Z((VIEW ? XZ_STAT[0] : N.stat_pad[1]) + N.stat_pad[3]), 0); g_free(said);
 	if (VIEW && F) size_draw(cr, Wd - Z(XZ_AT[0] + XZ_AT[2]), y + Z(XZ_AT[1]));
 	T_DRAW = (g_get_monotonic_time() - t0) / 1000.0; if (T_GO && !BUSY) { T_SHOWN = (g_get_monotonic_time() - T_GO) / 1000.0; T_GO = 0; }
 	UNDRAWN = 0; { static double w, h; if (w != Wd || h != Hd) { w = Wd; h = Hd; state_soon(); } }   /* (another size of the window: drawn without anyone asking) */
@@ -1324,6 +1367,7 @@ static gboolean draw(GtkWidget *wd, cairo_t *cr, gpointer u)
 }
 
 /* ------------------------------------------------------------------ the tests' state */
+static char *tip_of(const Hit *h);
 static gboolean state_go(gpointer d)
 {
 	(void)d; if (UNDRAWN && STATE_LATE++ < 25) return G_SOURCE_CONTINUE; STATE_LATE = 0; STATE_ID = 0; const char *f = getenv("RUDOLF_FILES_STATE"); if (!f || !gtk_widget_get_window(W->win)) return G_SOURCE_REMOVE;
@@ -1331,6 +1375,7 @@ static gboolean state_go(gpointer d)
 	g_string_append_printf(s, "path %s\nbusy %d\ncount %d\nmore %d\nsort %s %d\nview %s\nsel %d\nscroll %.0f %.0f\nsx %.0f\nhist %d %d\nsay %s\nrect body %d %d %d %d\n", p, BUSY, F ? listed() : -1, F ? F->more : 0, SORTS[SK].k, SD, VIEWS[XVIEW].k, g_hash_table_size(SEL), SY, SSY, SX, BACK->len, FWD->len, SAY ? SAY : "", ox, oy, al.width, al.height); g_free(p);
 	g_string_append_printf(s, "tabs %u %d %.0f\nsplit %d %d\n", TABS->len, TI, TX, TB->n, TB->act); for (guint i = 0; i < TABS->len; i++) { char *t = tab_name(g_ptr_array_index(TABS, i)); g_string_append_printf(s, "tab %s%s\n", (int)i == TI ? "* " : "", t); g_free(t); }
 	{ int q = 0; SEEN_PANES(char *w = here() ? p_show(here()) : g_strdup(""); g_string_append_printf(s, "pane %d %d %d %.0f %s %d %d %s\n", q++, F ? listed() : -1, g_hash_table_size(SEL), SY, VIEWS[XVIEW].k, BACK->len, FWD->len, w); g_free(w)); }
+	{ char *t = stat_said(); g_string_append_printf(s, "stat %s\nempty %s\n", t ? t : "", F && BUSY != 2 && empty_said() ? empty_said() : ""); g_free(t); }
 	{ char *t = g_strdup(gtk_window_get_title(GTK_WINDOW(W->win))); g_string_append_printf(s, "title %s\nms %.0f %.1f\n", t, T_SHOWN, T_DRAW); g_free(t); }
 	if (F && F->more) { char *w = part_said(F->e->len, F->more); g_string_append_printf(s, "part %s\n", w); g_free(w); }
 	g_string_append_printf(s, "at %s\nsided %d\nico %d\nstowed%s\nspace %.0f %.0f\n", F ? (p = p_show(F->path)) : (p = g_strdup("")), SIDED, ICO, STOWED ? STOWED : "", SPC.f, SPC.t); g_free(p);
@@ -1347,7 +1392,8 @@ static gboolean state_go(gpointer d)
 	g_string_append_printf(s, "groups %s\n", gr_key(GBY)); for (guint i = 0; GL && i < GL->len; i++) { Grp *g = g_ptr_array_index(GL, i); g_string_append_printf(s, "group %s|%s|%d|%d\n", g->id, g->name, g->n, g->shut); }
 	if (F) for (int i = 0; i < RN && i < 60; i++) { Ent *e = RE(i); g_string_append_printf(s, "ent %s", sel_has(e->n) ? "* " : ""); for (int c = 0; c < 4; c++) { char *t = cell(e, c); g_string_append_printf(s, "%s%s", c ? "|" : "", t); g_free(t); } g_string_append_c(s, '\n'); }
 	if (deep()) for (int i = 0; i < RN && i < 60; i++) g_string_append_printf(s, "sub %s\n", RE(i)->sub);
-	GtkWidget *m = rui_menu_window(); if (m && gtk_widget_get_mapped(m)) { int x, y; gdk_window_get_origin(gtk_widget_get_window(m), &x, &y); g_string_append_printf(s, "menu %d %d %d %d\n", x, y, gtk_widget_get_allocated_width(m), gtk_widget_get_allocated_height(m)); }
+	GtkWidget *m = rui_menu_window(); if (m && gtk_widget_get_mapped(m)) { int x, y; gdk_window_get_origin(gtk_widget_get_window(m), &x, &y); g_string_append_printf(s, "menu %d %d %d %d\n", x, y, gtk_widget_get_allocated_width(m), gtk_widget_get_allocated_height(m)); const char *mt; int mn; const RuiMenuItem *mi = rui_menu_rows(&mn, &mt); if (mt) g_string_append_printf(s, "menutitle %s\n", mt); for (int i = 0; i < mn; i++) if (!mi[i].sep) g_string_append_printf(s, "menurow %d %s\n", !mi[i].off, mi[i].label); }
+	for (guint i = 0; i < HITS->len; i++) { const Hit *h = &g_array_index(HITS, Hit, i); if (h->k == H_ROW) { Pane *me = PP; if (h->p >= 0) PP = TB->p[h->p]; const int dull = !F || h->i >= RN || (!RE(h->i)->bad && !RE(h->i)->to); PP = me; if (dull) continue; } char *t = tip_of(h); if (t) g_string_append_printf(s, "tip %s %d %s\n", K[h->k], h->i, t); g_free(t); }   /* (what each thing says under the pointer) */
 	if (NOTES) g_string_append(s, NOTES->str); char *t = g_strdup_printf("%s.t", f); g_file_set_contents(t, s->str, s->len, NULL); rename(t, f); g_free(t); g_string_free(s, TRUE); return G_SOURCE_REMOVE;
 }
 static void state_soon(void) { if (getenv("RUDOLF_FILES_STATE") && !STATE_ID) STATE_ID = g_timeout_add(120, state_go, NULL); }
@@ -1362,7 +1408,7 @@ static double line_y(int r, double *h)   /* (where the icon view's line R begins
 static void row_see(int i)
 {
 	if (!i && !nlnk()) { SY = 0; return; }   /* (a group's heading above the first is seen too) */
-	if (VIEW == 0) y_see(TOPH + LTOP + row_y(i), ROWH, PH - HEADH); else if (GCOLS) { double h, a = (grid_measure(0), line_y(line_of(i + nlnk()), &h)); if (a >= 0) y_see(TOPH + a, h, PH); }
+	if (VIEW == 0) y_see(TOPH + LTOP + row_y(i), row_h(i), PH - HEADH); else if (GCOLS) { double h, a = (grid_measure(0), line_y(line_of(i + nlnk()), &h)); if (a >= 0) y_see(TOPH + a, h, PH); }
 }
 static int ent_i(const char *n) { for (int i = 0; n && i < RN; i++) if (!strcmp(RE(i)->n, n)) return i; return -1; }
 static void keys_to(int i, int how) { set_s(&CUR, RE(i)->n); CURF = CURV = how ? SELV : 0; }   /* (how: they went there without choosing it) */
@@ -1397,7 +1443,7 @@ static int key_step(int i, int d, int far)
 static int key_walk(int i, int d) { const int s = d < 0 ? -1 : 1; int at = i >= 0 && i < RN && key_can(i) ? i : -1; for (int k = i + s, left = ABS(d); left && k >= 0 && k < RN; k += s) if (key_can(k)) { at = k; left--; } return at; }
 static int key_page(void)
 {
-	double h = ROWH, v = PH - HEADH; if (VIEW) { v = PH; grid_measure(0); h = 0; if (RN) line_y(line_of(nlnk()), &h); h = fmax(1, h + Z(N.g_gap[0])); }   /* (the first file's line, as the page measures one) */ return MAX(1, (int)floor(v / h) - 1);
+	double h = RN ? row_h(0) + (GL || nlnk() ? 0 : B() / 2) : ROWH, v = PH - HEADH;   /* (the page's first row, under the headings' line, is half of that line taller) */ if (VIEW) { v = PH; grid_measure(0); h = 0; if (RN) line_y(line_of(nlnk()), &h); h = fmax(1, h + Z(N.g_gap[0])); }   /* (the first file's line, as the page measures one) */ return MAX(1, (int)floor(v / h) - 1);
 }
 /* a name as it is compared with what is typed: whole first (Й is not И), then without its accents (e finds É) */
 static char *key_low(const char *s, int bare)
@@ -1444,7 +1490,7 @@ static int side_key(guint k)
 /* ---- the groups folded and unfolded, and the keyboard among their headings */
 static void head_see(int i)
 {
-	double a, h = GHH; if (VIEW == 0) a = TOPH + LTOP + i * GHH + ((Grp *)g_ptr_array_index(GL, i))->s * ROWH; else { int r = -1; grid_measure(0); for (guint k = 0; k < GLN->len; k++) if (g_array_index(GLN, GLine, k).g == i) r = k; a = r < 0 ? -1 : line_y(r, &h); if (a < 0) return; a += TOPH; } y_see(a, h, VIEW ? PH : PH - HEADH);
+	double a, h = GHH; if (VIEW == 0) a = TOPH + LTOP + i * GHH + ((Grp *)g_ptr_array_index(GL, i))->s * ROWH + rx(((Grp *)g_ptr_array_index(GL, i))->s); else { int r = -1; grid_measure(0); for (guint k = 0; k < GLN->len; k++) if (g_array_index(GLN, GLine, k).g == i) r = k; a = r < 0 ? -1 : line_y(r, &h); if (a < 0) return; a += TOPH; } y_see(a, h, VIEW ? PH : PH - HEADH);
 }
 static void head_to(int i) { if (!GL || i < 0 || i >= (int)GL->len) return; set_s(&GFOC, ((Grp *)g_ptr_array_index(GL, i))->id); FOC = FO_HEAD; head_see(i); }
 static void grp_fold(int only, int shut, int key)   /* (ONLY: that one, or all: -1. KEY: by the keyboard, which stays at the heading; else the list has it) */
@@ -1542,14 +1588,14 @@ static void crumb_pick(int i, void *d) { (void)d; if (CM_P && i >= 0 && i < (int
 static void crumb_menu(GPtrArray *l, const char *on, Path *more, const char *icon)   /* (l: of Kid) */
 {
 	RuiMenuItem m[CM_MAX + 1]; memset(m, 0, sizeof m); char *t = NULL; int n = 0; if (CM_P) g_ptr_array_unref(CM_P); CM_P = g_ptr_array_new_with_free_func((GDestroyNotify)g_ptr_array_unref);
-	for (guint i = 0; i < l->len && n < CM_MAX; i++) { Kid *k = g_ptr_array_index(l, i); m[n].label = k->n; m[n++].icon = on && !strcmp(PN(k->p, k->p->len - 1), on) ? "✓" : icon; g_ptr_array_add(CM_P, path_dup(k->p)); }
-	if (l->len > CM_MAX) { t = g_strdup_printf("%d more…", l->len - CM_MAX); m[n++].label = t; g_ptr_array_add(CM_P, path_dup(more)); }
+	for (guint i = 0; i < l->len && n < CM_MAX; i++) { Kid *k = g_ptr_array_index(l, i); m[n].label = k->n; m[n].raw = 1; m[n++].icon = on && !strcmp(PN(k->p, k->p->len - 1), on) ? "✓" : icon; g_ptr_array_add(CM_P, path_dup(k->p)); }
+	if (l->len > CM_MAX) { t = words_n("{n} more…", l->len - CM_MAX); m[n].raw = 1; m[n++].label = t; g_ptr_array_add(CM_P, path_dup(more)); }
 	int ox, oy; gdk_window_get_origin(gtk_widget_get_window(W->win), &ox, &oy); rui_menu(DA, ox + CM_X, oy + CM_Y, NULL, m, n, crumb_pick, NULL); g_free(t); redraw();
 }
 typedef struct { Path *p; char *on, *err; GPtrArray *l; guint gen; } CJob;
 static gboolean crumb_done(gpointer d)
 {
-	CJob *j = d; if (j->gen == CM_GEN) { char *nm = shown(p_name(j->p)); if (!j->l) say(1, "“%s” could not be read.%s%s", nm, *j->err ? " " : "", j->err); else if (!j->l->len) say(0, "There are no folders in “%s”.", nm); else crumb_menu(j->l, j->on, j->p, "📁"); g_free(nm); }
+	CJob *j = d; if (j->gen == CM_GEN) { char *nm = shown(p_name(j->p)); if (!j->l) { char *w = words("“{a}” could not be read.", "a", nm, NULL); say(1, "%s%s%s", w, *j->err ? " " : "", j->err); g_free(w); } else if (!j->l->len) { char *w = words("There are no folders in “{a}”.", "a", nm, NULL); say(0, "%s", w); g_free(w); } else crumb_menu(j->l, j->on, j->p, "📁"); g_free(nm); }
 	if (j->l) g_ptr_array_unref(j->l); g_ptr_array_unref(j->p); g_free(j->on); g_free(j->err); g_free(j); return G_SOURCE_REMOVE;
 }
 static gpointer crumb_run(gpointer d) { CJob *j = d; j->l = dirs_read(j->p, &j->err); g_idle_add(crumb_done, j); return NULL; }
@@ -1565,10 +1611,10 @@ static void grp_pick(int i, void *d) { (void)d; if (i >= 0 && i < GR_ALL) grp_by
 static void grp_menu(int x, int y)
 {
 	RuiMenuItem m[8] = { 0 }; int n = 0, open = 0, shut = 0; for (guint i = 0; GL && i < GL->len; i++) { if (((Grp *)g_ptr_array_index(GL, i))->shut) shut = 1; else open = 1; } for (int i = 0; i < GR_ALL; i++) { m[n].label = gr_label(i); m[n++].icon = i == gby() ? "✓" : ""; }
-	m[n++].sep = 1; m[n].label = "Fold all groups"; m[n++].off = !open; m[n].label = "Unfold all groups"; m[n++].off = !shut; rui_menu(DA, x, y, rui_tr("Group by"), m, n, grp_pick, NULL); redraw();
+	m[n++].sep = 1; m[n].label = "Fold all groups"; m[n++].off = !open; m[n].label = "Unfold all groups"; m[n++].off = !shut; rui_menu(DA, x, y, rui_tr("Group by"), m, n, grp_pick, NULL); rui_menu_first(); redraw();
 }
 static gboolean grp_menu_soon(gpointer d) { (void)d; grp_menu(GM_X, GM_Y); return G_SOURCE_REMOVE; }   /* (the menu it was chosen in is closed first) */
-static char *grp_said(void) { if (!gby()) return g_strdup(rui_tr("Group by…")); char **v = g_strsplit(rui_tr("Group by: {a}…"), "{a}", 2), *r = g_strconcat(v[0], rui_tr(gr_label(gby())), v[0] ? v[1] : NULL, NULL); g_strfreev(v); return r; }
+static char *grp_said(void) { if (!gby()) return g_strdup(rui_tr("Group by…")); return words("Group by: {a}…", "a", rui_tr(gr_label(gby())), NULL); }
 /* the menu of a hidden file that stays locked: why, and nothing to choose (hid165.js row) */
 static void why_menu(Ent *e, int x, int y) { RuiMenuItem m = { .label = HID_WHY[e->bad], .icon = "🔒", .off = 1 }; rui_menu(DA, x, y, e->v, &m, 1, NULL, NULL); redraw(); }
 /* the menu of an empty place (files25.js ctx): the page's rows in the page's order; what is not native yet is greyed (Track NF's steps 2 and 3) */
@@ -1607,7 +1653,7 @@ static void more_menu(Hit *h)
 	for (int g = 0; G[g]; g++) { char **v = g_strsplit(G[g], " ", -1); int had = n; for (int i = 0; v[i]; i++) for (guint c = 0; c < G_N_ELEMENTS(CMDS); c++) if (!strcmp(CMDS[c].k, v[i]) && in_words(STOWED, v[i])) { char *t = tr_btn(CMDS[c].t), *sp = strchr(t, ' '); if (sp) *sp = 0; own[no++] = t; m[n].icon = t; m[n].label = sp ? sp + 1 : t; for (guint q = 0; q < G_N_ELEMENTS(BKEYS); q++) if (!strcmp(BKEYS[q].k, v[i])) m[n].key = BKEYS[q].t; m[n++].off = 1; } if (n > had) m[n++].sep = 1; g_strfreev(v); }
 	m[n].icon = "📥"; m[n].label = "Copy in from…"; m[n++].off = 1; m[n].icon = "📂"; m[n].label = "Import a folder…"; m[n++].off = 1; m[n].icon = "📤"; m[n].label = "Copy out to…"; m[n++].off = 1; m[n].icon = "☁️"; m[n].label = "Add a cloud…"; m[n++].off = 1; m[n++].sep = 1;
 	if (in_words(STOWED, "vw")) { static const char *const V[] = { "Details", "Icons", "Thumbnails" }; for (int i = 0; i < 3; i++) { m[n].label = V[i]; m[n].icon = i == XVIEW ? "✓" : ""; m[n].off = i == 2; MM_DO[n++] = MM_VIEW + i; } m[n++].sep = 1; }
-	if (in_words(STOWED, "so")) { for (int i = 0; i < 4; i++) { own[no] = g_strdup_printf("Sort by: %s", rui_tr(SORTS[i].t)); m[n].label = own[no++]; m[n].icon = i == SK ? "✓" : ""; m[n].off = rc; MM_DO[n++] = MM_SORT + i; } m[n].label = "Descending order"; m[n].icon = SD < 0 ? "✓" : ""; m[n].off = rc; MM_DO[n++] = MM_DIR; own[no] = grp_said(); m[n].label = own[no++]; m[n].icon = "🗂️"; m[n].off = rc || deep(); MM_DO[n++] = MM_GROUP; m[n++].sep = 1; }
+	if (in_words(STOWED, "so")) { for (int i = 0; i < 4; i++) { own[no] = words("Sort by: {a}", "a", rui_tr(SORTS[i].t), NULL); m[n].label = own[no++]; m[n].icon = i == SK ? "✓" : ""; m[n].off = rc; MM_DO[n++] = MM_SORT + i; } m[n].label = "Descending order"; m[n].icon = SD < 0 ? "✓" : ""; m[n].off = rc; MM_DO[n++] = MM_DIR; own[no] = grp_said(); m[n].label = own[no++]; m[n].icon = "🗂️"; m[n].off = rc || deep(); MM_DO[n++] = MM_GROUP; m[n++].sep = 1; }
 	if (in_words(STOWED, "pv")) { m[n].label = "Preview"; m[n].key = "Alt+P"; m[n++].off = 1; } if (in_words(STOWED, "spl")) { m[n].label = "Split"; m[n].key = "F3"; m[n].icon = TB->n > 1 ? "✓" : ""; MM_DO[n++] = MM_SPLIT; }
 	if (hid_can()) { m[n].label = "Show hidden files"; m[n].icon = HIDDEN ? "✓" : ""; m[n].key = "Ctrl+H"; MM_DO[n++] = MM_HID; }
 	int ox, oy; gdk_window_get_origin(gtk_widget_get_window(W->win), &ox, &oy); GM_X = ox + h->x; GM_Y = oy + h->y + h->h + Z(2); rui_menu(DA, ox + h->x, oy + h->y + h->h + Z(2), NULL, m, n, more_pick, NULL); for (int i = 0; i < no; i++) g_free(own[i]); redraw();
@@ -1861,7 +1907,7 @@ static Pane *pane_new(void)
 static void pane_free(Pane *p)   /* (what is still asked for it finds no pane of its number) */
 {
 	Pane *me = PP; PP = p; find_stop(); if (MORE) g_source_remove(MORE); folder_free(F); g_ptr_array_unref(BACK); g_ptr_array_unref(FWD); g_hash_table_unref(SEL); g_hash_table_unref(GSHUT); g_ptr_array_unref(GSHUTL); g_ptr_array_unref(LV); g_ptr_array_unref(FOUND); if (FLT) g_ptr_array_unref(FLT); if (GL) g_ptr_array_unref(GL);
-	g_ptr_array_unref(FD.b); g_string_free(FD.drives, TRUE); g_free(FD.key); g_array_unref(GY); g_array_unref(GLN); g_free(ANCHOR); g_free(XKA); g_free(CUR); g_free(GFOC); g_free(SQ); g_free(SA); g_free(HSEL); if (WANT) g_ptr_array_unref(WANT); if (UNDER) g_ptr_array_unref(UNDER); g_ptr_array_remove(PANES, p); g_free(p); PP = me;
+	g_ptr_array_unref(FD.b); g_string_free(FD.drives, TRUE); g_free(FD.key); g_array_unref(GY); g_array_unref(GLN); if (RX) g_array_unref(RX); g_free(ANCHOR); g_free(XKA); g_free(CUR); g_free(GFOC); g_free(SQ); g_free(SA); g_free(HSEL); if (WANT) g_ptr_array_unref(WANT); if (UNDER) g_ptr_array_unref(UNDER); g_ptr_array_remove(PANES, p); g_free(p); PP = me;
 }
 static Folder *folder_copy(Folder *f)
 {
@@ -2105,10 +2151,16 @@ typedef struct { int mark, n; } OldC;
 static void oldc_item(const char *p, int d, double s, double m, void *x) { (void)d; (void)s; (void)m; OldC *o = x; const char *n = own_name(p, CFOLD, strlen(CFOLD)); if (!n) return; if (!strcmp(n, CFOLD_MARK)) o->mark = 1; else if (!hid(n)) o->n++; }
 static int oldc_is(void) { OldC o = { 0, 0 }; int more, code; char *t; int ok = list_read(CFOLD, 1, oldc_item, &o, &more, &code, &t); g_free(t); return ok && o.mark && o.n; }
 /* (a button without its word says it under the pointer) */
+static const char *tip_w(const char *k) { for (guint i = 0; i < G_N_ELEMENTS(TIPS); i++) if (!strcmp(TIPS[i].k, k)) return rui_tr(TIPS[i].t); return NULL; }
+static char *tip_of(const Hit *h)
+{
+	char *s = NULL; Pane *me = PP; if (h && h->p >= 0 && h->p < TB->n) PP = TB->p[h->p]; if (h && h->k == H_TABN) s = g_strdup(rui_tr(TAB_TIP)); else if (h && h->k == H_ROW && F && h->i < RN && RE(h->i)->bad) s = g_strdup(RE(h->i)->hid ? rui_tr(HID_WHY[RE(h->i)->bad]) : DISK_WHY[RE(h->i)->bad]); else if (h && h->k == H_ROW && F && h->i < RN && RE(h->i)->to && RE(h->i)->hid) s = hid_leads(RE(h->i)); else if (h && h->k == H_DEEP) s = g_strconcat(DEEP_TIP, OLDC ? "the rest of C:" : "the rest of your home", ", and plugged-in drives (by name, not inside files yet)", NULL); else if (h && h->k == H_FTY) s = g_strdup(rui_tr("Type")); else if (h && h->k == H_FWH) s = g_strdup(rui_tr("Modified")); else if (h && h->k == H_ADDR) s = g_strdup(rui_tr(AD_TIP)); else if (h && h->k == H_CRUMB) s = shown(crumb_name(h->i)); else if (h && h->k == H_DOTS) s = g_strdup(rui_tr(AD_WAY)); else if (h && h->k == H_CHEV) { char *n = shown(crumb_name(h->i)); s = words("Folders in “{a}”", "a", n, NULL); g_free(n); } else if (h && h->k == H_MORE) s = g_strdup(rui_tr("More commands")); else if (h && h->k == H_SIZE) s = g_strdup(tip_w("size")); else if (h && h->k == H_COLH) s = g_strdup(tip_w("colh")); else if (h && h->k == H_NAV) s = g_strdup(tip_w(NAVB[h->i].k)); else if (h && h->k == H_SORT) s = g_strdup(tip_w("so")); else if (h && h->k == H_SIDE && ((SItem *)g_ptr_array_index(SI, h->i))->k == S_MORE) { char *n = g_strdup(""); for (int i = h->i - 1; i >= 0 && !*n; i--) { const SItem *u = g_ptr_array_index(SI, i); if (u->deep < ((SItem *)g_ptr_array_index(SI, h->i))->deep) { g_free(n); n = g_strdup(u->t); } } s = words(MORE_TIP, "a", n, NULL); g_free(n); }
+	else if (h && h->k == H_CMD && !strcmp(CMDS[h->i].k, "sod")) s = g_strdup(tip_w(SD > 0 ? "sod1" : "sod0")); else if (h && h->k == H_CMD && tip_w(CMDS[h->i].k)) s = g_strdup(tip_w(CMDS[h->i].k)); else if (h && h->k == H_CMD) { char *b = tr_btn(CMDS[h->i].t), *sp = strchr(b, ' '); const char *key = NULL; for (guint q = 0; q < G_N_ELEMENTS(BKEYS); q++) if (!strcmp(BKEYS[q].k, CMDS[h->i].k)) key = BKEYS[q].t; s = key ? g_strdup_printf("%s (%s)", sp ? sp + 1 : b, key) : g_strdup(sp ? sp + 1 : b); g_free(b); }
+	PP = me; return s;
+}
 static gboolean tip(GtkWidget *w, gint x, gint y, gboolean kb, GtkTooltip *t, gpointer d)
 {
-	(void)w; (void)kb; (void)d; Hit *h = hit_at(x, y); char *s = NULL; Pane *me = PP; if (h && h->p >= 0 && h->p < TB->n) PP = TB->p[h->p]; if (h && h->k == H_TABN) s = g_strdup(rui_tr(TAB_TIP)); else if (h && h->k == H_ROW && F && h->i < RN && RE(h->i)->bad) s = g_strdup(rui_tr((RE(h->i)->hid ? HID_WHY : DISK_WHY)[RE(h->i)->bad])); else if (h && h->k == H_ROW && F && h->i < RN && RE(h->i)->to && RE(h->i)->hid) s = hid_leads(RE(h->i)); else if (h && h->k == H_DEEP) s = g_strconcat(DEEP_TIP, OLDC ? "the rest of C:" : "the rest of your home", ", and plugged-in drives (by name, not inside files yet)", NULL); else if (h && h->k == H_FTY) s = g_strdup(rui_tr("Type")); else if (h && h->k == H_FWH) s = g_strdup(rui_tr("Modified")); else if (h && h->k == H_ADDR) s = g_strdup(rui_tr(AD_TIP)); else if (h && h->k == H_CRUMB) s = shown(crumb_name(h->i)); else if (h && h->k == H_DOTS) s = g_strdup(rui_tr(AD_WAY)); else if (h && h->k == H_CHEV) { char *n = shown(crumb_name(h->i)); s = g_strdup_printf("Folders in “%s”", n); g_free(n); } else if (h && h->k == H_MORE) s = g_strdup(rui_tr("More commands")); else if (h && h->k == H_SIZE) s = g_strdup(rui_tr("Icon size")); else if (h && h->k == H_CMD && strcmp(CMDS[h->i].k, "sod")) { char *b = tr_btn(CMDS[h->i].t), *sp = strchr(b, ' '); const char *key = NULL; for (guint q = 0; q < G_N_ELEMENTS(BKEYS); q++) if (!strcmp(BKEYS[q].k, CMDS[h->i].k)) key = BKEYS[q].t; s = key ? g_strdup_printf("%s (%s)", sp ? sp + 1 : b, key) : g_strdup(sp ? sp + 1 : b); g_free(b); }
-	PP = me; if (!s) return FALSE; GdkRectangle r = { (int)h->x, (int)h->y, (int)h->w, (int)h->h }; gtk_tooltip_set_text(t, s); gtk_tooltip_set_tip_area(t, &r); g_free(s); return TRUE;
+	(void)w; (void)kb; (void)d; const Hit *h = hit_at(x, y); char *s = tip_of(h); if (!s) return FALSE; GdkRectangle r = { (int)h->x, (int)h->y, (int)h->w, (int)h->h }; gtk_tooltip_set_text(t, s); gtk_tooltip_set_tip_area(t, &r); g_free(s); return TRUE;
 }
 static gboolean focus_in(GtkWidget *w, GdkEventFocus *e, gpointer d) { (void)w; (void)e; (void)d; used(); return FALSE; }
 static void restyle(void *d) { (void)d; if (AD_ON || SR_ON) ad_style(); EACH_PANE(view_reset()); side_make(); redraw(); }
@@ -2119,7 +2171,7 @@ int main(int argc, char **argv)
 	   back when they are read: kept, they doubled what the window holds) */
 	mallopt(M_ARENA_MAX, 1); mallopt(M_MMAP_THRESHOLD, 256 * 1024);
 	const char *start = argc > 1 && argv[1][0] != '-' ? argv[1] : NULL; char *at = start ? g_strdup(start) : NULL;
-	if (!rui_init(&argc, &argv, "files")) return 1;
+	rui_tr_more(FILES_TR, G_N_ELEMENTS(FILES_TR)); if (!rui_init(&argc, &argv, "files")) return 1;
 	/* (the account: its id from the settings' answer, its name from the accounts' list, which holds no key; desktop/session is not asked, whose
 	   answer has them) */
 	{ RuiJ *s = rui_get("/api/desktop/settings"); const char *a = rui_jstr(s, "acct"); snprintf(ACCT, sizeof ACCT, "%s", a ? a : ""); GUEST = !strcmp(ACCT, "guest"); rui_jfree(s); RuiJ *l = rui_get("/api/desktop/accounts"), *v = rui_jprop(l, "accounts");

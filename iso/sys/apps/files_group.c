@@ -23,9 +23,10 @@ static void when_from(time_t now, double *from)
 	for (int i = 0; i < NDT - 1; i++) { struct tm t = { .tm_year = n.tm_year, .tm_mon = i == NDT - 2 ? 0 : n.tm_mon, .tm_mday = d[i], .tm_isdst = -1 }; from[i] = (double)mktime(&t) * 1000; }
 }
 static int by_size(double s) { if (!(s >= 0)) return -1; if (s < 1) return 0; for (int i = 0; i < NSZ; i++) if (s <= GR_SIZES[i].most) return i + 1; return NSZ + 1; }
-static char *put(const char *en, const char *a, const char *b)   /* (the page's xlT: {a} and {b} in a translated text) */
+char *words(const char *en, const char *k, ...)
 {
-	GString *g = g_string_new(NULL); for (const char *p = rui_tr(en); *p; ) { if (!strncmp(p, "{a}", 3)) { g_string_append(g, a); p += 3; } else if (b && !strncmp(p, "{b}", 3)) { g_string_append(g, b); p += 3; } else g_string_append_c(g, *p++); } return g_string_free(g, FALSE);
+	const char *v[8] = { NULL }; const size_t n = MIN(strlen(k), G_N_ELEMENTS(v)); va_list a; va_start(a, k); for (size_t i = 0; i < n; i++) if (!(v[i] = va_arg(a, const char *))) break; va_end(a);
+	GString *g = g_string_new(NULL); for (const char *p = rui_tr(en); *p; ) { const char *at = *p == '{' && p[1] && p[2] == '}' ? memchr(k, p[1], n) : NULL; if (at && v[at - k]) { g_string_append(g, v[at - k]); p += 3; } else g_string_append_c(g, *p++); } return g_string_free(g, FALSE);
 }
 /* a group while they are made: its place in the order, and its rows */
 typedef struct { Grp *g; int rank, at; char *fold; GPtrArray *r; } Mk;
@@ -52,7 +53,7 @@ GPtrArray *gr_make(GPtrArray *e, int by, int sk, int sd, int ff, GHashTable *fol
 			if (at == 0) { g->id = g_strdup("dir"); g->name = g_strdup(rui_tr("Folders")); if (by == GR_TYPE) k->fold = folded_name("Folder"); k->rank = ff || by == GR_SIZE ? ff ? -1 : 1 : 0; }
 			else if (at == 1) { g->id = g_strdup("none"); g->name = g_strdup(rui_tr("Not known")); k->rank = 2; }
 			else if (at > 1 && by == GR_DATE) { g->id = g_strdup(GR_DATES[at - 2].k); g->name = g_strdup(rui_tr(GR_DATES[at - 2].t)); k->at = -at; }   /* (the oldest first when it goes up) */
-			else if (at > 1) { const int q = at - 2; g->id = g_strdup_printf("s%d", q); k->at = q; g->name = !q ? g_strdup(rui_tr("Empty files")) : q == 1 ? put("Up to {a}", GR_SIZES[0].t, NULL) : q > NSZ ? put("Over {a}", GR_SIZES[NSZ - 1].t, NULL) : put("{a} to {b}", GR_SIZES[q - 2].t, GR_SIZES[q - 1].t); }
+			else if (at > 1) { const int q = at - 2; g->id = g_strdup_printf("s%d", q); k->at = q; g->name = !q ? g_strdup(rui_tr("Empty files")) : q == 1 ? words("Up to {a}", "a", GR_SIZES[0].t, NULL) : q > NSZ ? words("Over {a}", "a", GR_SIZES[NSZ - 1].t, NULL) : words("{a} to {b}", "ab", GR_SIZES[q - 2].t, GR_SIZES[q - 1].t, NULL); }
 			else { size_t n = strlen(t); if (n > DISKW && !strcmp(t + n - DISKW, " \302\267 on the disk")) n -= DISKW; char *w = g_strndup(t, n); Mk *had = NULL;   /* (a large picture is a picture) */
 				for (guint q = 0; q + 1 < L->len && !had; q++) { Mk *z = g_ptr_array_index(L, q); if (!strncmp(z->g->id, "t:", 2) && !strcmp(z->g->id + 2, w)) had = z; }
 				if (had) { g_free(k->g); g_ptr_array_set_size(L, L->len - 1); k = had; g_free(w); } else { g->id = g_strconcat("t:", w, NULL); g->name = w; k->fold = folded_name(w); } }
