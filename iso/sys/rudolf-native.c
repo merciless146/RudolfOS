@@ -9195,7 +9195,8 @@ static void toast_place(void)
    the window was (the window has gone by then). The light's brightness (Display Properties) dims the lines and makes the points
    smaller (no see-through without a compositor); at 0 there is no light, and the windows still fill, clear and drop on time.
    None with Reduce motion, on the lock screen, for a full-screen window and the shell's own unseen pages (do-*). This replaces
-   test finding N15's fade (a window of the shell's over the new one, drawn from the windows' pictures). */
+   test finding N15's fade (a window of the shell's over the new one, drawn from the windows' pictures).
+   (1.6.5 Part 11) While the desktop's compositor has the screen it draws all of them (lp_by): here only when each begins and ends, and the button lit. */
 typedef struct { int on, kind, back, sw, max_on; Client *c; gint64 t0; LPGeo g; GtkWidget *pw; int wx, wy, pclip; LPRect pcr; int nf; gint64 tl, gmax, work; int su, by; Window xw; unsigned no; } LPRun;   /* (su: its suite; by: the compositor draws it; xw, no: the X window drawn and the run's number, for the compositor) */   /* (nf, tl, gmax, work: its frames, the last one's time, the longest gap and the time drawing took, 1.6.3 Part 8 item 2) */   /* (sw: its new size given; max_on: maximized after; pw: a menu of the shell's own, its window at wx wy: Part 17b) */
 #define LP_RUNS 8
 #define LP_PL (LP_NL * 2)
