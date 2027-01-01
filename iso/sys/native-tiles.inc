@@ -303,7 +303,7 @@ static gboolean wsa_foc(GtkWidget *w, GdkEventFocus *e, gpointer d)   /* (the ke
 /* ---- a closed workspace's button (item 2: it has no preview): a plain tooltip that still says what it is */
 static void ws_tip_bar(int n)
 {
-	static GtkWidget *was; GtkWidget *a = ws_bar_area(MONK_CUR); if (n && ws_isopen(n)) n = 0; if (n == WSB_TIP && was == a) return; if (was && was != a) gtk_widget_set_tooltip_text(was, NULL); was = a; WSB_TIP = n; if (!a) return;
+	static GtkWidget *was; GtkWidget *a = ws_bar_area(MONK_CUR); if (n && ws_isopen(n)) n = 0; if (n == WSB_TIP && was == a) return; if (was && was != a) gtk_widget_set_tooltip_text(was, NULL); g_set_weak_pointer(&was, a); WSB_TIP = n; if (!a) return;
 	char t[40]; snprintf(t, sizeof t, "Workspace %d (closed)", n); gtk_widget_set_tooltip_text(a, n ? t : NULL); state_write();
 }
 /* (the tests' view) */

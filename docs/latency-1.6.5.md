@@ -409,8 +409,26 @@ One switch of the theme from quick settings, with the real page's catalogue (112
   rudolfd's answers 250 ms late the longest hold is 3 ms.
 - **The same points:** 21 changes one after another (colours, patterns, drawn backgrounds light, dark and moving, one's own pictures, how they fit, one that comes late or takes another's place at the same address, the accent colour, the scaling, the taskbar at the top,
   an app's new picture, an icon more and one less): not one point differs from main's.
-- **Left:** a new window's page can hold the drawing thread for half a second (504 to 512 ms, in about half of the times Settings was opened, main and this alike). It is WebKit's own: its widget, drawn before the page's first picture is there, waits up to 500 ms for it. Seen with
-  software drawing (`--draw=soft`); whether it is so with a graphics card is not known. For the next change of this item.
+
+## Item 3: a window that opens
+**Found:** WebKit's view, drawn without a graphics card, asks its page for a picture when it has none and waits up to 500 ms for it on the thread that answers keys and clicks. A page that is loading does not answer at all (its layers are held until it has
+something to show), so the whole desktop stood still for the full half second, 503 to 512 ms, in 28 of 36 openings. And the document that only sends an app's window on to the apps' page (since 1.6.1) was
+taken for the page, at each of 14 openings looked at, with the graphics path as without: the window was shown at once, empty and at the shell's first size, and only then took its own. Now a view is not drawn while its window is out of sight or under its cover (`view_unseen`), and that document is not taken for the page (`__oaGo`).
+Both in software drawing only. With WebKit's graphics path (drawn by Mesa's software driver here) no such hold was seen (none over 25 ms in three openings), and the view is drawn as before. Waiting for the page's own size was measured there too and left out:
+Notepad is whole after 765 ms on main and 800 with it (16 openings each, 569 to 937), and the first thing seen, an empty window at the wrong size, would go: 125 ms after the click something shows, with it about 740.
+
+**What it gives** (`firstpic165_t.sh`, 1920x1080 under Xvfb, a cloud machine with two processors, the same source with `-DUNSEEN_DRAWN` as before in two runs, main's own build in the third):
+
+| | before | this |
+|---|---|---|
+| the drawing thread's longest time away, 21 openings of Notepad, the Calculator and Settings, ms | 512, 506, 508 | **14, 11, 13** |
+| the Start menu asked for 120 ms after the click that opens Notepad, the middle of five, ms | 421, 425, 429 (4 to 445) | **35, 34, 33** (14 to 61) |
+| from that click to Notepad's whole picture, the middle of five, ms | 873, 909, 839 (392 to 953) | **436, 427, 424** (392 to 554) |
+
+- The first of five turns gave 26 to 28 ms for the last line in the second and third run, with both builds: the look ended before the page had come. They are not in the ranges.
+- **The same points:** Notepad, the Calculator and Settings just opened, minimised and back, back after WebKit had let their pictures go (it does 10 s after drawing), and a page 3.5 s late under its cover.
+- **A window uncovered while another app loads**, its picture let go: 0 to 13 ms in three turns, left as it is.
+- **Left:** when a program changes the settings, the desktop asks rudolfd for them on the drawing thread (`settings_changed`; 60 to 70 ms here with slow answers, a few ms otherwise): measured with item 4 and left out there.
 
 ## What they do not say
 - The screen's own refresh is not in them (up to 17 ms more at 60 Hz), nor is the keyboard's or mouse's own delay.
