@@ -59,6 +59,13 @@ class H(http.server.BaseHTTPRequestHandler):
         base = '/repos/' + REPO
         if p == base and method == 'GET':
             return self.send(200, {'full_name': REPO, 'private': STATE['private'], 'permissions': {'admin': False, 'push': STATE['push'], 'pull': True}})
+        if p.startswith(base + '/git/trees/link:') and method == 'GET':     # (a folder's whole list: contents/ gives its first 1000 files)
+            d = p[len(base + '/git/trees/link:'):]; kids = sorted(k for k in FILES if k.startswith(d + '/') and '/' not in k[len(d) + 1:])
+            if not kids: return self.send(404, {'message': 'Not Found'})
+            tree = {'sha': '0' * 40, 'tree': [{'path': k.split('/')[-1], 'mode': '100644', 'type': 'blob', 'sha': sha(FILES[k]), 'size': len(FILES[k])} for k in kids], 'truncated': False}
+            etag = '"' + hashlib.sha1(json.dumps(tree).encode()).hexdigest() + '"'
+            if self.headers.get('If-None-Match') == etag: return self.send(304, b'', extra={'ETag': etag})
+            return self.send(200, tree, extra={'ETag': etag})
         if not p.startswith(base + '/contents/'): return self.send(404, {'message': 'Not Found'})
         path = p[len(base + '/contents/'):]
         if method == 'GET':
@@ -68,7 +75,7 @@ class H(http.server.BaseHTTPRequestHandler):
                 return self.send(200, {'name': path.split('/')[-1], 'path': path, 'sha': sha(FILES[path]), 'size': len(FILES[path])})
             kids = sorted(k for k in FILES if k.startswith(path + '/') and '/' not in k[len(path) + 1:])
             if not kids: return self.send(404, {'message': 'Not Found'})
-            listing = [{'name': k.split('/')[-1], 'path': k, 'sha': sha(FILES[k]), 'type': 'file'} for k in kids]
+            listing = [{'name': k.split('/')[-1], 'path': k, 'sha': sha(FILES[k]), 'type': 'file'} for k in kids[:1000]]   # (as GitHub)
             etag = '"' + hashlib.sha1(json.dumps(listing).encode()).hexdigest() + '"'
             if self.headers.get('If-None-Match') == etag: return self.send(304, b'', extra={'ETag': etag})
             return self.send(200, listing, extra={'ETag': etag})

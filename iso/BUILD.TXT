@@ -19,6 +19,7 @@ Layout of this archive
     boot/rboot.asm      Rudolf Boot (BIOS loader, El Torito / hybrid USB)
     boot/mbr.asm        hybrid MBR for USB sticks and hard disks
     kconfig.sh          Linux configuration on top of x86_64_defconfig
+    kpatches/           Rudolf OS's own changes to Linux (kconfig.sh puts them in)
     sys/                rudolfd.c, rudolf-display.c, initramfs init, root overlay
     mkrootfs.sh         assembles the root file system
     mkimage.py          writes the FAT EFI image and the hybrid ISO 9660 image

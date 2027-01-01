@@ -711,11 +711,11 @@ static int stop_asked(void) { char p[300]; path2(p, sizeof p, RUND, "stop"); ret
 /* the ids that have a result in res/ (NNNNNN.json); -1 when the listing could not be read (then nothing is skipped) */
 static int results_done(char (**out)[8])
 {
-	char url[400]; snprintf(url, sizeof url, "%s/repos/%s/contents/res?ref=link", API, REPO);
+	char url[400]; snprintf(url, sizeof url, "%s/repos/%s/git/trees/link:res", API, REPO);   /* (1.6.5: not contents/: see link_run) */
 	buf m = {0}; long code = http("GET", url, 1, NULL, NULL, 0, NULL, NULL, &m, NULL, 4u << 20, 60);
 	int n = 0, cap = 64; char (*d)[8] = malloc(cap * sizeof *d);
-	if (code == 200 && d) for (char *q = m.b; q && (q = strstr(q, "\"name\"")); q += 6) {
-		char *v = jget(q, "name");
+	if (code == 200 && d) for (char *q = m.b; q && (q = strstr(q, "\"path\"")); q += 6) {
+		char *v = jget(q, "path");
 		if (v && strlen(v) == 11 && !strcmp(v + 6, ".json")) { v[6] = 0; if (id_ok(v)) { if (n == cap) { cap *= 2; char (*nd)[8] = realloc(d, cap * sizeof *d); if (!nd) { free(v); break; } d = nd; } snprintf(d[n++], 8, "%s", v); } }
 		free(v);
 	}
@@ -731,7 +731,9 @@ static int link_run(void)
 	char *on = cfg("on"); int ison = on && *on == '1'; free(on);
 	if (!ison || load()) { status("off", "", "not switched on"); return 1; }
 	log_prune(); interrupted(); system_info();
-	char etag[128] = "", url[400]; snprintf(url, sizeof url, "%s/repos/%s/contents/cmd?ref=link", API, REPO);
+	char etag[128] = "", url[400]; snprintf(url, sizeof url, "%s/repos/%s/git/trees/link:cmd", API, REPO);
+	/* 1.6.5: GitHub's contents/ lists at most 1000 files of a folder. Past it a computer new to the link (the owner's second one, 2026-12-31) did not see that the
+	   newest commands were answered and ran them again, and command 001001 would not have been seen at all. git/trees lists 100,000 */
 	int back = 5; LASTACT = time(NULL); status("on", "", "");
 	while (!STOP) {
 		if (stop_asked()) { status("off", "", ""); break; }
@@ -750,8 +752,8 @@ static int link_run(void)
 		if (code == 200) {
 			snprintf(etag, sizeof etag, "%s", ne);
 			char *names[4096]; int n = 0;
-			for (char *q = m.b; q && n < 4096 && (q = strstr(q, "\"name\"")); q += 6) {
-				char *v = jget(q, "name"); if (v && strlen(v) == 11 && !strcmp(v + 6, ".json")) { v[6] = 0; if (id_ok(v)) { names[n++] = v; continue; } }
+			for (char *q = m.b; q && n < 4096 && (q = strstr(q, "\"path\"")); q += 6) {
+				char *v = jget(q, "path"); if (v && strlen(v) == 11 && !strcmp(v + 6, ".json")) { v[6] = 0; if (id_ok(v)) { names[n++] = v; continue; } }
 				free(v);
 			}
 			qsort(names, n, sizeof *names, cmp);

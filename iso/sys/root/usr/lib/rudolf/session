@@ -773,6 +773,8 @@ hw_profile
 persist_where() {
 	M=$(cat ${RW_ETC:-/etc/rudolf}/media 2>/dev/null); P=$(cat ${RW_ETC:-/etc/rudolf}/persist 2>/dev/null); [ -n "$M" ] && [ -n "$P" ] || return 0
 	case "$M" in /dev/sr*) return 0;; esac; grep -q 'rudolf.recovery=1' $RCMD && return 0
+	# (1.6.5: an encrypted RUDOLFDATA is a mapping, /dev/mapper/rudolfdata: the partition under it counts, or every start of an encrypted computer said this)
+	case "$P" in /dev/mapper/*|/dev/dm-*) S=$(readlink -f "$P"); S=$(ls "${RW_SYS:-/sys}/class/block/${S##*/}/slaves" 2>/dev/null | head -1); [ -n "$S" ] || return 0; P=/dev/$S;; esac
 	dk() { case "$1" in /dev/nvme*p[0-9]*|/dev/mmcblk*p[0-9]*) echo "${1%p[0-9]*}";; /dev/[sv]d[a-z][0-9]*) echo "${1%%[0-9]*}";; *) echo "$1";; esac; }
 	[ "$(dk "$M")" = "$(dk "$P")" ] && return 0
 	echo "$(date) Rudolf OS started from $(dk "$M") and keeps its files on $(dk "$P")"
