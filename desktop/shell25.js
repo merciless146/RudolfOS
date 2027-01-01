@@ -57,10 +57,7 @@ function tbRefreshNow(){const group=S.tbgroup!==false;const seen={};
 function groupPop(anchor,k){const list=wins.filter(o=>o.app==k&&o.ws==WS);const r=anchor.getBoundingClientRect();cmenu(r.left,r.top-8-list.length*30,list.map(o=>[o.el.querySelector('.t').textContent,()=>o.focus(),true,{icon:o.min?'–':'▢'}]),{title:APPS[k]?APPS[k].name:''})}
 /* grouped buttons open a chooser; tooltips list the windows */
 TASKS.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!b.classList.contains('grp'))return;const W=wins.find(o=>o.tb===b);if(!W||!W.app)return;e.stopImmediatePropagation();groupPop(b,W.app)},true);
-/* drag taskbar buttons to reorder them */
-(function(){let drag=null,sx=0,moved=false;TASKS.addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(!b||e.button!==0)return;drag=b;sx=e.clientX;moved=false});
- addEventListener('pointermove',e=>{if(!drag)return;if(!moved&&Math.abs(e.clientX-sx)<8)return;moved=true;drag.classList.add('drag');const over=document.elementFromPoint(e.clientX,e.clientY);const ob=over&&over.closest&&over.closest('#tasks > button');if(ob&&ob!==drag){const r=ob.getBoundingClientRect();if(e.clientX<r.left+r.width/2)ob.before(drag);else ob.after(drag)}});
- addEventListener('pointerup',()=>{if(drag){drag.classList.remove('drag');if(moved){const b=drag;const sup=ev=>{ev.stopImmediatePropagation();ev.preventDefault()};b.addEventListener('click',sup,{capture:true,once:true});setTimeout(()=>b.removeEventListener('click',sup,true),50)}}drag=null})})();
+/* (dragging them: tabdrag165.js, 1.6.5 Part 24) */
 new MutationObserver(tbRefresh).observe(TASKS,{childList:true});
 /* window menu with workspaces and pinning (replaces the V24 menu) */
 function winMenu(W,x,y){const mx=W.el.classList.contains('max'),top=W.el.classList.contains('ontop');const items=[['Restore',()=>{if(W.min)W.focus();else if(mx)maxToggle(W)},W.min||mx,{icon:'❐'}],['Minimize',()=>W.el.querySelector('.mn').click(),!W.min,{icon:'_'}],['Maximize',()=>{W.focus();maxToggle(W)},!mx,{icon:'□'}],'-',

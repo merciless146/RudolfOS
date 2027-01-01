@@ -71,7 +71,7 @@ jobs:
       - name: The kernel and its modules
         run: |
           git fetch -q --depth 1 origin gh-pages
-          KV=$(git show origin/gh-pages:stable/manifest.txt | sed -n 's/^kernel //p'); export KERNEL_VERSION=${KV%-rudolf}
+          KV=$(git show origin/gh-pages:stable/manifest.txt | sed -n 's/^kernel //p'); export KERNEL_VERSION=${KV%%-rudolf*}
           OUT=$PWD/k-arm64 bash iso/systools/arm64_kernel.sh | tee k.log
           echo "::notice title=ARM64 kernel::$(tail -1 k.log)"
       - uses: actions/upload-artifact@v4

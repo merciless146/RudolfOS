@@ -107,9 +107,13 @@ X.XSendEvent(d,ctypes.c_ulong(X.XDefaultRootWindow(d)),0,ctypes.c_long(0x180000)
     ok('no complaint in its log', !/CRITICAL|Gtk-WARNING|X Window System error/.test(fs.readFileSync(path.join(OUT, 'native.log'), 'utf8')), fs.readFileSync(path.join(OUT, 'native.log'), 'utf8').split('\n').filter(l => /CRITICAL|WARNING|error/.test(l)).slice(0, 3));
   } finally { await e.end() }
   // an account's own keys, written in another order than the shortcuts' table has them: they are the shortcut's it gave them to
+  // (the pages told they are Native's, DIR/engine, so each sends only its own changes, as on a real computer. Told they were Chromium's, they sent their whole
+  // storage: when the Help window of the first run had been ended before its last save, the second run's pages took their old copy for the newer one
+  // and wrote the first run's keys over its own, about every second time on GitHub)
+  fs.writeFileSync(path.join(D, 'engine'), 'native');
   for (const [kb, w, k] of [[{help: 'Shift+Meta+W'}, 0, 0], [{wspv: 'F8'}, 0, 6]]) { const e = await nat('bottom', 100, 'light', null, kb); try { await e.move(900, 300); await tap(e); await wait(400); const a = (await e.all()).length; let b = a, c = 0; const t0 = Date.now(), seen = [];
     if (kb.wspv) { xdo('key F8'); await until(async () => { const x = (await e.all()).length + ' ' + st('wsall'); if (x != (seen[seen.length - 1] || '').replace(/^\d+: /, '')) seen.push(Date.now() - t0 + ': ' + x); return x[0] == '6' }, 3000); await wait(500); b = (await e.all()).length; xdo('key F8'); await until(async () => !(await e.all()).length, 3000); c = (await e.all()).length }   // (a key by itself: its release is not told of as Super's is, and the second press was once taken for its repeat)
-    ok(kb.help ? 'an account that gave Super+Shift+W to something else keeps its own' : '...and other keys can be chosen for them: F8 opens them, and closes them', a == w && b == k && !c, {a, b, c, seen}) } finally { await e.end() } }
+    ok(kb.help ? 'an account that gave Super+Shift+W to something else keeps its own' : '...and other keys can be chosen for them: F8 opens them, and closes them', a == w && b == k && !c, {a, b, c, seen, keys: JSON.parse(fs.readFileSync(path.join(D, 'ls.json'))).data['bd95kb:' + ACCT], open: lines('app')}) } finally { await e.end() } }
 }
 // two monitors (monbeh_t.sh with MON_SCRIPT=previews165_t.js: Xorg's dummy driver): each taskbar its own
 async function mon() {
