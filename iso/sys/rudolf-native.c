@@ -4876,10 +4876,20 @@ static int set_same(const char *txt, const Settings *n)
 /* 1.6.5 (docs/plan-1.6.5.md Part 28): the account's picture (Personalize › Account picture; bd95face:ID, faces165.js): one of ours by name or the
    person's own, drawn in the 👤's place on the lock screen and at the head of the start menu. None: the 👤, as before */
 static char FACE_V[40];   /* (which: the name, or its own by length and sum) */
+/* asked at each change of the settings, which is whenever a program saves anything: once this account's is known it is asked for off the
+   drawing thread, as the icons' workspaces are (wsic_look), and taken up when it is another one (again165_t.sh 5) */
+static char FACE_FOR[sizeof USER_ID]; static Poll FACE_P; static void face_load(void);
+static gboolean face_in(gpointer d) { (void)d; if (!strcmp(FACE_FOR, USER_ID)) face_load(); return G_SOURCE_CONTINUE; }
+static gboolean ask_face(gpointer d) { (void)d; static char p[160]; if (!USER_ID[0] || !id_ok(USER_ID) || !strcmp(USER_R, "guest")) return G_SOURCE_CONTINUE; snprintf(p, sizeof p, "/api/lsync?key=bd95face%%3A%s", USER_ID); return poll_go(&FACE_P, ask_face, face_in, "GET", p, NULL); }
+static void face_look(void)
+{
+	if (!USER_ID[0] || !strcmp(USER_R, "guest") || strcmp(FACE_FOR, USER_ID)) { snprintf(FACE_FOR, sizeof FACE_FOR, "%s", USER_ID); if (FACE) g_object_unref(FACE); FACE = NULL; FACE_V[0] = 0; face_load(); return; }   /* (never another account's) */
+	poll_now(&FACE_P, ask_face);
+}
 static void face_load(void)
 {
 	char p[160], k[40] = ""; JV *r = NULL; const char *v = "";
-	if (USER_ID[0] && id_ok(USER_ID) && strcmp(USER_R, "guest")) { snprintf(p, sizeof p, "/api/lsync?key=bd95face%%3A%s", USER_ID); r = jget(p); JV *x = jprop(r, "v"); if (x && x->t == 3 && strlen(x->s) <= 300004) v = x->s; }
+	if (USER_ID[0] && id_ok(USER_ID) && strcmp(USER_R, "guest")) { snprintf(p, sizeof p, "/api/lsync?key=bd95face%%3A%s", USER_ID); r = jget(p); if (!r) return;   /* (no answer: as it is) */ JV *x = jprop(r, "v"); if (x && x->t == 3 && strlen(x->s) <= 300004) v = x->s; }
 	const char *vp = v; JV *j = *v == '"' ? jvalue(&vp, 0) : NULL;   /* (a text by itself: jparse takes objects) */ const char *s = j && j->t == 3 ? j->s : ""; GdkPixbuf *q = NULL;
 	if (*s) { guint32 h = 0x811c9dc5; for (const char *c = s; *c; c++) { h ^= (guchar)*c; h *= 0x01000193; } snprintf(k, sizeof k, "%zu-%08x", strlen(s), h); }
 	if (!strcmp(k, FACE_V)) { jfree(j); jfree(r); return; }
@@ -4934,7 +4944,7 @@ static void settings_load(void)
 	ws_susp_reset();   /* (1.6.3 Part 29, item 5: another account, or the shell started again: nothing stays held) */
 	if (g_get_monotonic_time() - WS_SAVED_T > 8000000) ws_load(jprop(v, "ws"));   /* (1.6.3 Part 29: the account's workspace buttons; not over the shell's own change on its way) */
 	if (!wsic_look()) { int was = WSIC ? (int)g_hash_table_size(WSIC) : 0; wsic_load(1); if (was || (WSIC && g_hash_table_size(WSIC))) { di_layout(); if (DESKAREA) desk_dirty(); } }   /* (1.6.3 Part 29, item 7: the icons' workspaces) */
-	face_load();
+	face_look();
 	cs_set(jprop(s, "compos"));   /* (1.6.5 Part 11) */
 	  jfree(v); jfree(ps);
 	/* the page's display scaling: the taskbar, the title bars and the start menu at the page's size (1.5.9 step 7) */

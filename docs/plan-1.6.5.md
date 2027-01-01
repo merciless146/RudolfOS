@@ -2644,10 +2644,13 @@ WordPro had 11, of Excel's 44 SpreadsheetPro had 26, of PowerPoint's 22 PresentP
 6. **PresentPro's Find and Replace** (Ctrl+F, Ctrl+H): in every slide's text, tables and notes; one undo for Replace all.
    **Done** (2026-12-31, #1703, merged; `desktop/ppfind165.js`): F3 and Shift+F3 too. Not looked in: the words of charts, the footer and the names of sections.
 7. **PresentPro's links** (Ctrl+K): words or an object, to a web address, an e-mail address or a slide; opened in the show; kept in .PPTX both ways, by the rules SpreadsheetPro's links have (which addresses are allowed, asked about, refused).
-   **Built, waiting on the owner's merge** (2027-01-01, `off165-pplinks`, `desktop/pplinks165.js`): the next, previous, first and last slide, the slide shown before and the end of the show too. In the show: a click, or Tab and Enter;
+   **Done** (2027-01-01, #1711, merged; `desktop/pplinks165.js`): the next, previous, first and last slide, the slide shown before and the end of the show too. In the show: a click, or Tab and Enter;
    the show waits while what was opened is looked at, and goes on from a bar in PresentPro's window. The rules for addresses are one file for SpreadsheetPro and PresentPro (`desktop/offlink165.js`). Links in a table's cells
    are kept, shown and followed, but not made here (a table's cells are typed in a window of plain text). Not built: links in a PDF made here, links of an .ODP.
-8. **PresentPro's formatting copied and pasted** (Ctrl+Shift+C, Ctrl+Shift+V; today Ctrl+Shift+C copies the object) **and a font window** (Ctrl+T).
+8. **PresentPro's formatting copied and pasted** (Ctrl+Shift+C, Ctrl+Shift+V; before this Ctrl+Shift+C copies the object) **and a font window** (Ctrl+T).
+   **Built, waiting on the owner's merge** (2027-01-01, `off165-ppformat`, `desktop/ppformat165.js`): of words, objects, pictures and tables. Superscript and subscript are in the Font window and kept in .PPTX both ways. Not built: small and
+   all capitals, other kinds of underline, space between letters; the alignment and the bullets of words (an object's own sides and spacing are copied); pasting from one PresentPro window into another on Native, where each window is a
+   program of its own.
 9. **SpreadsheetPro's tables** (Ctrl+T): a range with a heading row, stripes and a filter, growing with what is typed under it, kept in .XLSX (the names of its columns in formulas may be a second step).
 10. **SpreadsheetPro's Quick Fill** (Ctrl+E): the rest of a column filled after the example of a cell or two, by rules worked out on this computer; it shows what it will write before it does.
 11. **The last action again** (F4 in SpreadsheetPro while no cell is typed; Ctrl+Y where there is nothing to redo, in all three).
@@ -2659,7 +2662,7 @@ WordPro had 11, of Excel's 44 SpreadsheetPro had 26, of PowerPoint's 22 PresentP
 **Left as they are:** Super+Space, not Ctrl+Shift, for the keyboard's language (Ctrl+Shift begins many of the keys above). F11: the desktop in Chromium mode, the window's own on Native.
 The native office programs (`iso/sys/apps/wordpro.c`, `sheetpro.c`, `presentpro.c`) are not in use yet: each takes these keys before it is.
 
-**Tests:** `offkeys165_t.js` presses the keys on the page; `offkeys165_t.sh` on Native with an X keyboard; `ppfind165_t.js` item 6; `pplinks165_t.js` item 7. Each later item adds its key there, and its file formats' round trip to its app's own test.
+**Tests:** `offkeys165_t.js` presses the keys on the page; `offkeys165_t.sh` on Native with an X keyboard; `ppfind165_t.js` item 6; `pplinks165_t.js` item 7; `ppformat165_t.js` item 8. Each later item adds its key there, and its file formats' round trip to its app's own test.
 
 ### Part 26. Runik, Rudolf OS's own typeface (the owner, 2026-12-31, with two photos of a handwritten alphabet: "review, complete, and refine this handwritten concept for a unique font/type-set that will be available for Rudolf and Rudolf's OfficePro applications. The name will be "Runik".")
 All three engines. *Built 2026-12-31 (`runik165`): items 1 to 4.*
@@ -2693,6 +2696,7 @@ All three engines. *Built 2027-01-01 (`acctpic165`): items 1 to 4.*
 3. *Built:* a later start of that day said why in full: "nvidia_drm: Unknown symbol drm_fbdev_ttm_driver_fbdev_probe". The kernel's `drm_ttm_helper` was never loaded first, as `gpudriver` read the module's needs with busybox's `modinfo`, which says nothing of a file; it reads the module itself now. Whether the black starts had the same cause is not known.
 4. **Next, with the owner:** one more start with the driver on a beta that has items 1 and 3, left alone for three minutes; then `/persist/var/log/trial`.
 5. *Built, and confirmed on the card with Claude's window (2027-01-01):* with the open driver, Debian's programs draw with the same newer driver as the screen (`nvk_wanted` in `rudolf-debian.c`), for the striped windows of Starport and Claude.
+6. **Next, Claude's (the walls around Windows programs, `rudolf-winecage.h`):** an installer's shortcut on the desktop is refused, and setups such as Starport GE's say so in an error (0x80070005; the owner's photo, 2027-01-01). Wine's `users/NAME/Desktop`, a link to the account's Desktop, becomes a folder of Wine's own, also in a Wine folder made for the first time; the account's Desktop stays closed. To be tried with the real Wine (`winecage164_wine_t.sh`).
 
 ## The order
 The owner, 2026-12-23: "Write the proper order for the 1.6.5 plan, and account for Dasher and Part 14 as part of the order
@@ -2745,7 +2749,7 @@ beside Stage A**. A hardware check never holds up the next item. 1.6.5 starts wh
 14a. **Part 18**: File Explorer's order and getting around: tasks FX (4, 5, 3, 2, 6), FH (1), A2 (4b) and FT (7 to 10), running since 2026-12-26 beside the rest.
 14b. **Part 23**: Blitzen and HTML, Rust, Blood and Rattle: items 1, 2, 3 and 4 beside Part 16's item 4 (both change Blitzen: one task after the other, not at once); 5 and 6 after them, each only if its project still stands as written.
 14c. **Part 24**: workspace previews held open, the taskbar's tabs, tiles: (a) to (d) in its own order, beside the rest; (c) on Native after Part 6's #1674.
-14d. **Part 25**: the office apps' keys: 1 to 6 done, 7 built; 8 to 15 in its own order, beside the rest. SpreadsheetPro's (9 to 13) after Part 17.
+14d. **Part 25**: the office apps' keys: 1 to 7 done, 8 built; 9 to 15 in its own order, beside the rest. SpreadsheetPro's (9 to 13) after Part 17.
 14e. **Part 26**: Runik: built; 5 only at the owner's word.
 15. **Part 15, item 3**: the page that says what a protected game would ask for. Its items 4 to 6 only after Epic's yes, after Part 1 (they
     share the measured start), 4 and 5 in a PR each, 6 last.
