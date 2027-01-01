@@ -26,14 +26,14 @@ jobs:
       - name: The lock screen against what programs do (lock165_t.sh)
         run: |
           LOCK165_KEEP=$PWD/shots sh iso/qt/host/lock165_t.sh | tee host.txt
-          ! grep -q '^FAIL' host.txt && [ "$(grep -c '^PASS' host.txt)" = 23 ]
+          ! grep -q '^FAIL' host.txt && [ "$(grep -c '^PASS' host.txt)" = 24 ]
       - name: ...and that it notices
         run: |
           # each guard taken out of a copy of this tree's own source: its checks fail
           python3 iso/qt/host/lock165_out.py iso/sys/rudolf-native.c iso/sys/rn-out.c
           gcc -O2 -w -o native-out iso/sys/rn-out.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm; rm iso/sys/rn-out.c
           timeout 1200 sh iso/qt/host/lock165_t.sh $PWD/native-out | cut -c1-300 | tee out.txt || true
-          for n in 1 4 5 7 8 9 10 13 15 16 20 23; do grep -q "^FAIL $n\." out.txt || { echo "::error::check $n does not notice"; exit 1; }; done
+          for n in 1 4 5 7 8 9 10 13 15 16 20 23 24; do grep -q "^FAIL $n\." out.txt || { echo "::error::check $n does not notice"; exit 1; }; done
       - name: ...also when only the keyboard comes late
         run: |
           python3 iso/qt/host/lock165_out.py iso/sys/rudolf-native.c iso/sys/rn-out.c keys
