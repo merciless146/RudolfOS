@@ -16,7 +16,10 @@ function dlRefInfo(v){try{const o=JSON.parse(v.slice(DLREF.length));return o&&ty
 const dlMkRef=(p,s,av)=>DLREF+JSON.stringify({p,s,av});
 const dlMax=()=>Math.max(1,+(NETC.dl&&NETC.dl.max)||4096)*1048576;
 const dlBase=p=>String(p).split('/').pop();
-const dlCName=n=>String(n).toUpperCase().replace(/[\\\/:*?"<>|]/g,'_').slice(0,60)||'DOWNLOAD';
+/* (1.6.5; the owner's Asus, 2026-12-31: FreeBuff's installer, 68 letters with its .deb, was saved as 60 without it: no app opened it, and the
+   checks of a program file did not see what it is) a name too long for C: is cut before its ending, never through it */
+function fitName(n,max=60){n=String(n);if(n.length<=max)return n;const e=(/(\.tar)?\.[a-z0-9]{1,12}$/i.exec(n)||[''])[0];return n.slice(0,max-e.length)+e}
+const dlCName=n=>fitName(String(n).toUpperCase().replace(/[\\\/:*?"<>|]/g,'_'))||'DOWNLOAD';
 const DLN={kill:new Set(),seen:new Set(),pend:[],busy:false,chain:Promise.resolve(),ask:Promise.resolve(),warned:0,t:0};
 const dlOn=()=>!!(RD&&window.__sys);
 /* (1.5.9, docs/plan-1.5.9.md 12.3c) on the native desktop every app's window is a page of its own (oneapp59.js): only Oracle's
