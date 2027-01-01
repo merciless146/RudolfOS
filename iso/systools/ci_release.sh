@@ -96,7 +96,7 @@ python3 systools/sbkeycheck.py "$SB_KEY" "$SB_CERT"
 SBSIGN=${SBSIGN:-sbsign}
 KSRC=$(cat kconfig.sh $(ls kpatches/*.patch 2>/dev/null) firmware-extra.txt firmware-sof.txt systools/fwextra.py initramfs.list initramfs/init initramfs/etc/rudolf-id sys/rudolf-kexec.c sys/rudolf-verity.c sys/rudolf-unlock.c trusted-keys.txt "$SB_CERT" ${RUDOLF_TEST_KEYS:+"$RUDOLF_TEST_KEYS"} | sha256sum | cut -c1-16)
 PKSRC=$(unsquashfs -cat "$PREV/modules.sfs" "usr/lib/modules/$KV/rudolf-ksrc" 2>/dev/null || true)
-[ -n "$KERNEL_VERSION" ] || KERNEL_VERSION=${KV%-rudolf}
+[ -n "$KERNEL_VERSION" ] || KERNEL_VERSION=${KV%%-rudolf*}
 if [ "$KERNEL_VERSION-rudolf" != "$KV" ] || [ "$KSRC" != "$PKSRC" ]; then
 	# LINUX_SRC: an unpacked kernel tree of that version to build in instead of downloading one (local test builds)
 	# 1.5.7: kernel.org's git server refused the clone in two builds in a row (exit 128, 2026-11-10): it is tried twice,
@@ -159,6 +159,9 @@ if [ "$KERNEL_VERSION-rudolf" != "$KV" ] || [ "$KSRC" != "$PKSRC" ]; then
 	fi
 	python3 systools/fwextra.py copy firmware-sof.txt "$SB" "$W/fw"
 	UCODE_DIR="$W/fw" ./kconfig.sh "$W/linux" "$HERE/initramfs $HERE/initramfs.list"
+	# (1.6.5: r2027010105's was "6.18.71-rudolf-dirty"; the next release, the extensions and our checks read the version out of this name)
+	make -C "$W/linux" -s olddefconfig >/dev/null; make -C "$W/linux" -s include/config/auto.conf >/dev/null; KN=$(make -C "$W/linux" -s kernelrelease)
+	[ "$KN" = "$KERNEL_VERSION-rudolf" ] || { echo "the kernel would be named $KN, not $KERNEL_VERSION-rudolf"; exit 1; }
 	make -C "$W/linux" -s -j$(nproc) bzImage modules
 	make -C "$W/linux" -s modules_install INSTALL_MOD_PATH="$W/mods" DEPMOD=true >/dev/null
 	# the module index in busybox's format (modules.dep.bb), which the system's busybox modprobe reads, as on the disc

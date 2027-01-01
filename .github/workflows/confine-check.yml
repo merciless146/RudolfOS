@@ -71,7 +71,7 @@ jobs:
       - name: The kernel, from this tree's kconfig.sh (not published)
         run: |
           git fetch -q --depth 1 origin gh-pages
-          KV=$(git show origin/gh-pages:stable/manifest.txt | sed -n 's/^kernel //p'); export KERNEL_VERSION=${KV%-rudolf}
+          KV=$(git show origin/gh-pages:stable/manifest.txt | sed -n 's/^kernel //p'); export KERNEL_VERSION=${KV%%-rudolf*}
           # (no firmware in this test kernel: QEMU needs none, and the build is shorter)
           sed -e 's#^python3 systools/fwextra.py copy firmware-extra.txt .*$#mkdir -p "$W/fw"#' -e 's#^python3 systools/fwextra.py copy firmware-sof.txt .*$#true#' iso/systools/testkernel.sh > iso/systools/testkernel-ci.sh
           OUT=$PWD/kout EXTRA="" bash iso/systools/testkernel-ci.sh

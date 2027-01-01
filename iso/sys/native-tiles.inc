@@ -23,7 +23,7 @@
 typedef struct { int n, k; double X, Y, W, H, PW, PH; cairo_surface_t *pic; int px, py; char *sig; } WsaC;
 /* a taskbar's: one window for all of them and their shadows; live: the compositor paints the shown windows' pictures */
 typedef struct { GtkWidget *win, *area; int x, y, w, h, live; GdkPixbuf *bg; } WsaR;
-static struct { WsaC c[WSA_MAX]; int nc, foc, has, kbd, hov, hin, hik, held, drawn; Time t0; KeyCode hold; guint held_t; gint64 m0; WsaR r[3]; guint tiv, soon, tick; gint64 behind; GPtrArray *wins, *under[3]; Window ret; } WSA = { .foc = -1, .hov = -1 };
+static struct { WsaC c[WSA_MAX]; int nc, foc, has, kbd, hov, hin, hik, held, drawn; Time t0; KeyCode hold; guint held_t; gint64 m0, m1; WsaR r[3]; guint tiv, soon, tick; gint64 behind; GPtrArray *wins, *under[3]; Window ret; } WSA = { .foc = -1, .hov = -1 };
 static Time WSA_KT; static KeyCode WSA_KC;   /* (the key pressed last, and when) */
 
 static int wsa_full(void) { for (GList *l = CLIENTS; l; l = l->next) { Client *c = l->data; if (c->full && !c->off && !c->min && !c->hidden) return 1; } return 0; }
@@ -249,16 +249,17 @@ static void wsa_hi(int n, int k) { if (!WSA_ON || (WSA.hin == n && WSA.hik == k)
 
 /* ---- the keys */
 /* a key let go: of the shortcut's, after more than 0.4 s, they close. X tells of it in one of three ways: a raw event (xi_raw), the shortcut's own grab (sc_key), or, once
-   the keyboard is on the previews, a key let go there; and of a key by itself (F8, say) not always. So while it is held the keyboard is also looked at, 20 times a second */
+   the keyboard is on the previews, a key let go there; and of a key by itself (F8, say) not always. So while it is held the keyboard is also looked at, 20 times a second;
+   it was held for as long as it was last seen down (m1), not until it was looked at: where opening them took half a second, a tap of F8 was taken for a hold, and they closed at once */
 static void wsa_let(int late) { if (!WSA.hold) return; WSA.hold = 0; if (WSA.held_t) { g_source_remove(WSA.held_t); WSA.held_t = 0; } if (WSA_ON && late) wsa_end(1); }
 static void wsa_up(KeyCode kc, Time t) { if (WSA.hold && (kc == WSA.hold || IsModifierKey(XkbKeycodeToKeysym(DPY, kc, 0, 0)))) wsa_let(t - WSA.t0 > WSA_HOLD); }
 static gboolean wsa_held(gpointer d)
 {
-	(void)d; char k[32]; XQueryKeymap(DPY, k); if (WSA.hold && (k[WSA.hold / 8] >> (WSA.hold % 8) & 1)) return G_SOURCE_CONTINUE; WSA.held_t = 0; wsa_let(g_get_monotonic_time() - WSA.m0 > WSA_HOLD * 1000 + 50000); return G_SOURCE_REMOVE;
+	(void)d; char k[32]; XQueryKeymap(DPY, k); if (WSA.hold && (k[WSA.hold / 8] >> (WSA.hold % 8) & 1)) { WSA.m1 = g_get_monotonic_time(); return G_SOURCE_CONTINUE; } WSA.held_t = 0; wsa_let(WSA.m1 - WSA.m0 > WSA_HOLD * 1000); return G_SOURCE_REMOVE;
 }
 static void wsa_toggle(void)
 {
-	if (WSA_ON) { wsa_end(1); return; } gint64 m = g_get_monotonic_time(); KeyCode k = WSA_KC; Time t = WSA_KT; wsa_open(); if (!WSA_ON) return; WSA.hold = k; WSA.t0 = t; WSA.m0 = m; if (!WSA.held_t) WSA.held_t = g_timeout_add(50, wsa_held, NULL);
+	if (WSA_ON) { wsa_end(1); return; } gint64 m = g_get_monotonic_time(); KeyCode k = WSA_KC; Time t = WSA_KT; wsa_open(); if (!WSA_ON) return; WSA.hold = k; WSA.t0 = t; WSA.m0 = WSA.m1 = m; if (!WSA.held_t) WSA.held_t = g_timeout_add(50, wsa_held, NULL);
 }
 static int wsa_do(KeySym ks, unsigned st)
 {

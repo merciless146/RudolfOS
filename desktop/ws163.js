@@ -241,7 +241,8 @@ function wsCardFill(c,PW){const n=c.n,d=wsDeskSize(n),s=PW/Math.max(1,d.w),PH=ws
 /* places are in the page's own units: what the browser measures counts the zoom of Display scaling (Chromium; not every WebKit), a place given in
    px does not. At 125 % and 150 % the preview used to be drawn past the taskbar, off the screen */
 const wsZf=()=>parseFloat(document.documentElement.style.zoom)||1;
-function wsRect(e){const r=e.getBoundingClientRect(),B=$('#bar'),k=B&&B.offsetWidth?Math.round(B.getBoundingClientRect().width/B.offsetWidth*100)/100||1:1;return{left:r.left/k,top:r.top/k,right:r.right/k,bottom:r.bottom/k,width:r.width/k,height:r.height/k}}
+const wsPx=()=>{const B=$('#bar');return B&&B.offsetWidth?Math.round(B.getBoundingClientRect().width/B.offsetWidth*100)/100||1:1};
+function wsRect(e){const r=e.getBoundingClientRect(),k=wsPx();return{left:r.left/k,top:r.top/k,right:r.right/k,bottom:r.bottom/k,width:r.width/k,height:r.height/k}}
 /* monitor K's place, where its previews stay */
 function wsView(k){if(MON_ON&&MONS[k]){const b=monBox(k);return[b.x,b.y,b.w,b.h]}const f=wsZf();return[0,0,innerWidth/f,innerHeight/f]}
 /* where: above a taskbar at the bottom, below one at the top, beside one at the left or the right; centred on the button */
@@ -325,41 +326,53 @@ addEventListener('resize',()=>{if(WSA)wsAllPlace()});document.addEventListener('
 /* the taskbar drawn again (a workspace shown, opened, closed, suspended, given priority; a window opened, moved or closed): theirs too */
 tbRefreshNow=__after(tbRefreshNow,function(){if(WSA)wsAllSync()},'ws163.js');
 /* gone before these are drawn */
-function wsGone(){wsPrevHide(1);wsAllEnd()}
+function wsGone(){if(WSD.on&&WSD.kind=='tab'){WSD.arm=WSD.on=0;wsDropAt(null,-1,-1)}tabEnd();wsPrevHide(1);wsAllEnd()}
 {const l=lockScreen,v=saverStart,g=showLogin,o=A.off;lockScreen=function(){wsGone();return l.apply(this,arguments)};saverStart=function(){wsGone();return v.apply(this,arguments)};showLogin=function(){wsGone();return g.apply(this,arguments)};A.off=function(){wsGone();return o.apply(this,arguments)}}
 /* ---- dragging into another workspace (item 7) */
-const WSD={arm:0,on:0,moved:0,kind:'',W:null,ic:null,sx:0,sy:0,x0:'',y0:'',esc:0};
+const WSD={arm:0,on:0,moved:0,id:0,kind:'',W:null,ic:null,sx:0,sy:0,x0:'',y0:'',esc:0};
 function wsBtnAt(x,y){for(const b of document.querySelectorAll('#wsw > button[data-ws],.mbar [id^=mwsw] > button[data-ws]')){const r=b.getBoundingClientRect();if(r.width&&x>=r.left&&x<r.right&&y>=r.top&&y<r.bottom)return b}return null}
 /* where it would go when let go here, shown: the preview, or (a closed workspace, which has none) its button */
 function wsDropAt(b,x,y){const n=b?+b.dataset.ws:0,c=b?null:wsAllAt(x,y);document.querySelectorAll('button.wsdrop').forEach(q=>{if(q!==b)q.classList.remove('wsdrop')});if(b&&!wsIsOpen(n))b.classList.add('wsdrop');if(WSA)wsAllHi(n||(c?c.n:0),b?wsBarK(b):c?c.k:0)}
 function wsInPrev(x,y){if(!WSP)return false;const r=WSP.el.getBoundingClientRect();return x>=r.left&&x<r.right&&y>=r.top&&y<r.bottom}
 const wsBarK=b=>{const m=b&&b.closest('.mbar');return m?+m.dataset.k:0};
-document.addEventListener('pointerdown',e=>{WSD.arm=0;WSD.on=0;WSD.moved=0;if(e.button!==0||!e.target.closest)return;const t=e.target;let kind='',W=null,ic=null;
+/* (kind: win, icon or tab; a tab's own dragging, along the taskbar and off it: tabdrag165.js) */
+const wsTabOn=()=>WSD.arm&&WSD.on&&WSD.kind=='tab';
+function wsTabStop(){WSD.esc=1;wsPrevHide(1);wsDropAt(null,-1,-1);tabEnd()}
+document.addEventListener('pointerdown',e=>{if(wsTabOn()&&!WSD.esc){if(e.pointerId!=WSD.id)return;wsTabStop()}WSD.arm=0;WSD.on=0;WSD.moved=0;if(e.button!==0||!e.target.closest)return;const t=e.target;let kind='',W=null,ic=null;
  const wel=t.closest('.win');
  if(wel&&t.closest('.tb')&&t.tagName!='BUTTON'&&!t.closest('button')&&!wel.classList.contains('max')){W=wins.find(o=>o.el===wel);if(W)kind='win'}
  else if(t.closest('#desk > .ic')){ic=t.closest('#desk > .ic');if(ic.dataset.n&&!ic.classList.contains('tr'))kind='icon'}
- else{const tb=t.closest('#tasks > button,.mbar [id^=mtasks] > button');if(tb){W=tb.__o||wins.find(o=>o.tb===tb);if(W&&W.min)kind='min'}}
- if(!kind)return;Object.assign(WSD,{arm:1,on:0,kind,W,ic,sx:e.clientX,sy:e.clientY,x0:W?W.el.style.left:'',y0:W?W.el.style.top:'',esc:0})},true);
-document.addEventListener('pointermove',e=>{if(!WSD.arm)return;if(!WSD.on){if(Math.hypot(e.clientX-WSD.sx,e.clientY-WSD.sy)<8)return;WSD.on=1;WSD.moved=1}
- if(WSD.esc)return;const b=wsBtnAt(e.clientX,e.clientY);wsDropAt(b,e.clientX,e.clientY);
+ else{const tb=t.closest('#tasks > button,.mbar [id^=mtasks] > button');if(tb){W=tabTake(tb,e);kind='tab'}}
+ if(!kind)return;Object.assign(WSD,{arm:1,on:0,id:e.pointerId,kind,W,ic,sx:e.clientX,sy:e.clientY,x0:W?W.el.style.left:'',y0:W?W.el.style.top:'',esc:0})},true);
+document.addEventListener('pointermove',e=>{if(!WSD.arm)return;if(WSD.kind=='tab'&&!WSD.esc){if(e.pointerId!=WSD.id)return;if(e.pointerType=='mouse'&&!e.buttons){wsTabStop();WSD.arm=WSD.on=0;return}}   /* (let go where nothing said so) */
+ if(!WSD.on){if(Math.hypot(e.clientX-WSD.sx,e.clientY-WSD.sy)<8)return;WSD.on=1;WSD.moved=1}
+ if(WSD.esc)return;const b=wsBtnAt(e.clientX,e.clientY);if(WSD.kind=='tab'&&!tabMove(e,!!(b||wsAllAt(e.clientX,e.clientY)||wsInPrev(e.clientX,e.clientY)))){wsTabStop();return}
+ if(WSD.kind=='tab'&&!WSD.W)return;wsDropAt(b,e.clientX,e.clientY);
  if(b){const n=+b.dataset.ws;clearTimeout(WSP_H);if(!WSA&&(!WSP||WSP.b!==b)){clearTimeout(WSP_T);wsPrevShow(b,n,wsBarK(b))}}
- else if(WSP&&!wsInPrev(e.clientX,e.clientY)){clearTimeout(WSP_H);WSP_H=setTimeout(()=>{if(WSD.on&&WSP&&!WSP.el.matches(':hover'))wsPrevHide(1)},400)}},true);
-document.addEventListener('pointerup',e=>{if(!WSD.arm)return;const d={...WSD};WSD.arm=0;WSD.on=0;setTimeout(()=>{WSD.moved=0},0);if(!d.on)return;wsDropAt(null,-1,-1);
+ else if(WSP&&wsInPrev(e.clientX,e.clientY))clearTimeout(WSP_H);   /* (a tab's square lies over it: it does not hear of the pointer itself) */
+ else if(WSP){clearTimeout(WSP_H);WSP_H=setTimeout(()=>{if(WSD.on&&WSP&&!WSP.el.matches(':hover'))wsPrevHide(1)},400)}},true);
+document.addEventListener('pointerup',e=>{if(!WSD.arm||WSD.kind=='tab'&&e.pointerId!=WSD.id)return;const d={...WSD};WSD.arm=0;WSD.on=0;if(d.on&&d.kind=='tab')TBD.sup=performance.now();setTimeout(()=>{WSD.moved=0},0);if(!d.on){if(d.kind=='tab')tabEnd();return}wsDropAt(null,-1,-1);
  if(d.esc){if(d.kind=='win'&&d.W){const W=d.W;setTimeout(()=>{W.el.style.left=d.x0;W.el.style.top=d.y0},0)}wsPrevHide(1);return}
- const b=wsBtnAt(e.clientX,e.clientY),ca=b?null:wsAllAt(e.clientX,e.clientY),n=b?+b.dataset.ws:ca?ca.n:WSP&&wsInPrev(e.clientX,e.clientY)?WSP.n:0;if(!n)return;
+ const b=wsBtnAt(e.clientX,e.clientY),ca=b?null:wsAllAt(e.clientX,e.clientY),n=b?+b.dataset.ws:ca?ca.n:WSP&&wsInPrev(e.clientX,e.clientY)?WSP.n:0;
+ if(d.kind=='tab'){if(!tabMove(e,!!n)){wsPrevHide(1);return}if(n&&d.W)d.L=TBD.L;else{wsPrevHide(1);tabLet(e);return}tabEnd()}
+ if(!n)return;
  wsPrevHide(1);setTimeout(()=>wsDrop(d,n),0)},true);
-addEventListener('keydown',e=>{if(e.key=='Escape'&&WSD.arm&&WSD.on&&!WSD.esc){WSD.esc=1;wsPrevHide(1);wsDropAt(null,-1,-1);if(WSD.kind=='win'&&WSD.W){WSD.W.el.style.left=WSD.x0;WSD.W.el.style.top=WSD.y0}}},true);
+document.addEventListener('pointercancel',e=>{if(wsTabOn()&&e.pointerId==WSD.id){wsTabStop();WSD.arm=WSD.on=0}},true);
+addEventListener('keydown',e=>{if(e.key=='Escape'&&WSD.arm&&WSD.on&&!WSD.esc){if(WSD.kind=='tab'){wsTabStop();e.preventDefault();e.stopImmediatePropagation();return}WSD.esc=1;wsPrevHide(1);wsDropAt(null,-1,-1);if(WSD.kind=='win'&&WSD.W){WSD.W.el.style.left=WSD.x0;WSD.W.el.style.top=WSD.y0}}},true);
 function wsDrop(d,n){if(!(n>=1&&n<=NWS))return false;
  if(d.kind=='icon'){const ic=d.ic;if(!ic||!ic.isConnected)return false;const name=ic.dataset.n;WSX.ic[name]=n;
   /* the next free place among that workspace's icons */
   const all=IC,mine=all.filter(x=>x===ic||wsIcOf(x)==n||!wsIcOf(x));delete cells[name];try{IC=mine.filter(x=>x!==ic).concat(ic);layIcons()}finally{IC=all}
   wsSave();wsIcApply();try{layIcons()}catch(e){}return true}
  const W=d.W;if(!W||!wins.includes(W)||W.ws==n)return false;
- if(d.kind=='min'){wsMove(W,n);if(W.tb&&W.tb.parentNode)W.tb.parentNode.appendChild(W.tb);tbRefresh();return true}
+ if(d.kind=='tab'){(d.L||[W]).forEach(o=>wsMove(o,n));return true}   /* (as it was: open or minimized, its size and its place) */
  /* a window: centred on that workspace's desktop, its normal size */
  if(W.el.classList.contains('max')&&typeof maxToggle=='function')maxToggle(W);const ds=wsDeskSize(n),w=W.el.offsetWidth,h=W.el.offsetHeight;
  W.el.style.left=Math.max(0,Math.round((ds.w-w)/2))+'px';W.el.style.top=Math.max(0,Math.round((ds.h-h)/2))+'px';
- wsMove(W,n);const top=MRU.find(o=>o.ws==WS&&!o.min&&o!==W);if(W.el.classList.contains('act')){W.el.classList.remove('act');if(top)top.el.classList.add('act')}tbRefresh();return true}
+ wsMove(W,n);return true}
+/* moved, however it was (dragged, its menu's row, the keys): its tab is the last there, and where it was the window used before it is the active one */
+{const mv=wsMove;wsMove=function(W,n){const from=W.ws,r=mv(W,n);if(W.ws==from)return r;if(W.tb&&W.tb.parentNode)W.tb.parentNode.appendChild(W.tb);
+ if(W.el.style.display=='none'&&W.el.classList.contains('act')){const top=MRU.find(o=>o.ws==from&&!o.min&&o!==W);W.el.classList.remove('act');if(W.tb)W.tb.classList.remove('on');if(top){top.el.classList.add('act');if(top.tb)top.tb.classList.add('on')}}tbRefresh();return r}}
 /* the icons' workspaces: an icon moved into one shows only there (the main monitor's workspace); the others in every one */
 const wsIcOf=d=>{const n=WSX.ic[d&&d.dataset&&d.dataset.n];return n>=1&&n<=NWS&&wsIsOpen(n)?n:0};
 function wsIcApply(){const D=$('#desk');if(!D)return;const s=wsShownMain();let ch=0;D.querySelectorAll(':scope > .ic').forEach(d=>{const n=wsIcOf(d),off=!!n&&n!=s;if(d.classList.contains('wsoff')!=off){d.classList.toggle('wsoff',off);ch=1}})}
