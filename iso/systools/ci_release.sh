@@ -215,11 +215,13 @@ BSRC=$( (echo "$BSRC"; cat sys/btctl-keep.c) | sha256sum | cut -c1-16)   # (1.6.
 BSRC=$( (echo "$BSRC"; cat sys/rudolfd-fwguard.inc sys/rudolf-sbguard.c) | sha256sum | cut -c1-16)   # (1.6.4 Part 13, item 3: the firmware-update guard)
 BSRC=$( (echo "$BSRC"; cat systools/mkfprint.sh systools/mkpipewire.sh systools/pwconf/51-no-alsa.lua systools/pwconf/51-no-alsa.conf systools/addgpu.sh) | sha256sum | cut -c1-16)   # (1.6.3 Part 2: fingerprint readers' libraries)
 BSRC=$( (echo "$BSRC"; cat sys/ui/*.c sys/ui/*.h sys/ui/*.py sys/ui/*.sh $(ls sys/apps/*.c sys/apps/*.h sys/apps/*.py 2>/dev/null); python3 sys/ui/mkui.py /dev/stdout) | sha256sum | cut -c1-16)   # (1.6.2 Part 39: librudolf-ui and the native apps, with what they take from the page)
+BSRC=$( (echo "$BSRC"; cat "$HERE"/../libs/runik/Runik-*.ttf) | sha256sum | cut -c1-16)   # (1.6.5: Runik, Rudolf OS's own typeface)
 if [ "$BSRC" != "$PBSRC" ]; then
 	sudo rm -rf "$W/broot"; sudo unsquashfs -q -d "$W/broot" "$PREV/base.sfs" >/dev/null
 	# (1.6.2, item 3) the emoji font, in the base layer too: the disc image copies it in mkrootfs.sh, but a computer
 	# updated from a release made before it would otherwise keep showing boxes. Here, so the next release carries it.
 	sudo mkdir -p "$W/broot/usr/share/fonts/truetype/twemoji" && sudo cp "$HERE/../libs/twemoji/TwemojiMozilla.ttf" "$W/broot/usr/share/fonts/truetype/twemoji/"
+	sudo mkdir -p "$W/broot/usr/share/fonts/truetype/runik" && sudo cp "$HERE/../libs/runik/"Runik-*.ttf "$W/broot/usr/share/fonts/truetype/runik/"   # (1.6.5)
 	sudo fc-cache -f -s -y "$W/broot" >/dev/null 2>&1 || true
 	B=$W/bbin; mkdir -p "$B"
 	# the same commands as mkrootfs.sh, on the same Ubuntu 24.04 the base layer's libraries come from

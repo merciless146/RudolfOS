@@ -10,7 +10,8 @@ function uiFonts(){return[
  ['Liberation Sans','Liberation Sans (like Arial)'],['Fira Sans','Fira Sans (like Trebuchet MS)'],
  ['Liberation Serif','Liberation Serif (like Times New Roman)'],['Gelasio','Gelasio (like Georgia)'],['DejaVu Serif','DejaVu Serif'],
  ['Comic Neue','Comic Neue (like Comic Sans MS)'],
- ['Liberation Mono','Liberation Mono (like Courier New)'],['DejaVu Sans Mono','DejaVu Sans Mono (like Lucida Console)']]}
+ ['Liberation Mono','Liberation Mono (like Courier New)'],['DejaVu Sans Mono','DejaVu Sans Mono (like Lucida Console)'],
+ ['Runik','Runik (Rudolf OS’s own)']]}   /* (1.6.5: made from the owner's handwriting, libs/runik; on the disk too, for Native and the programs) */
 function uiFontOld(){return{'Tahoma':'DejaVu Sans','Verdana':'DejaVu Sans','Arial':'Liberation Sans','Trebuchet MS':'Fira Sans','Times New Roman':'Liberation Serif',
  'Georgia':'Gelasio','Comic Sans MS':'Comic Neue','Courier New':'Liberation Mono','Lucida Console':'DejaVu Sans Mono'}}
 /* the stand-ins elsewhere (the browser build on Windows or a Mac has the originals) */

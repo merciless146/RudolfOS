@@ -2620,6 +2620,14 @@ The native office programs (`iso/sys/apps/wordpro.c`, `sheetpro.c`, `presentpro.
 
 **Tests:** `offkeys165_t.js` presses the keys on the page; `offkeys165_t.sh` on Native with an X keyboard. Each later item adds its key there, and its file formats' round trip to its app's own test.
 
+### Part 26. Runik, Rudolf OS's own typeface (the owner, 2026-12-31, with two photos of a handwritten alphabet: "review, complete, and refine this handwritten concept for a unique font/type-set that will be available for Rudolf and Rudolf's OfficePro applications. The name will be "Runik".")
+All three engines. *Built 2026-12-31 (`runik165`): items 1 to 4.*
+1. **The letters as drawn:** A's one slanting leg, H's falling bar, the dot in O, the diamond o, the filled corner of L, 6 and 9, the dots in 8, the line in 0, the feet of T, U, V and Y, the heavy stroke of X.
+2. **Changed so that text can be read:** all strokes one pen (the drawing's k and w were heavier); S stands on the line; u's right stroke meets its stem lower (it read as n in a sentence); i's roof is filled (open, it was î). The 9 is the 6 turned round.
+3. **Added:** a bold, accents, punctuation, money and mathematical signs, fractions, arrows; kerning; figures of one width.
+4. **Where it is:** Settings, the three office apps, WordLite, Font Viewer; a font of the system for Native, Lite and every program.
+5. **Later, only at the owner's word:** a true italic (today the apps slant it), a light weight, Greek and Cyrillic, real runes.
+
 ## The order
 The owner, 2026-12-23: "Write the proper order for the 1.6.5 plan, and account for Dasher and Part 14 as part of the order
 writing." It keeps 1.6.4's rule (the owner, 2026-12-05): what agents can do alone comes first (**Stage A**), what needs the owner
@@ -2672,6 +2680,7 @@ beside Stage A**. A hardware check never holds up the next item. 1.6.5 starts wh
 14b. **Part 23**: Blitzen and HTML, Rust, Blood and Rattle: items 1, 2, 3 and 4 beside Part 16's item 4 (both change Blitzen: one task after the other, not at once); 5 and 6 after them, each only if its project still stands as written.
 14c. **Part 24**: workspace previews held open, the taskbar's tabs, tiles: (a) to (d) in its own order, beside the rest; (c) on Native after Part 6's #1674.
 14d. **Part 25**: the office apps' keys: 1 to 5 built; 6 to 15 in its own order, beside the rest. SpreadsheetPro's (9 to 13) after Part 17.
+14e. **Part 26**: Runik: built; 5 only at the owner's word.
 15. **Part 15, item 3**: the page that says what a protected game would ask for. Its items 4 to 6 only after Epic's yes, after Part 1 (they
     share the measured start), 4 and 5 in a PR each, 6 last.
 16. **Last, and each only at the owner's word: Part 5, Part 3** (still to be written in full) **and Part 4** (it gives a reason to

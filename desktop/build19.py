@@ -169,6 +169,9 @@ for fam,fn in (('Gelasio','Gelasio'),('Fira Sans','FiraSans'),('Comic Neue','Com
     for w,st in ((400,'Regular'),(700,'Bold')):
         b64=base64.b64encode(open(os.path.join(here,f'../libs/uifonts/{fn}-{st}.woff'),'rb').read()).decode()
         css+="@font-face{font-family:'%s';src:url(data:font/woff;base64,%s) format('woff');font-weight:%d}\n"%(fam,b64,w)
+for w,st in ((400,'Regular'),(700,'Bold')):   # 1.6.5: Runik, Rudolf OS's own typeface (libs/runik/mkrunik.py makes it)
+    b64=base64.b64encode(open(os.path.join(here,f'../libs/runik/Runik-{st}.woff'),'rb').read()).decode()
+    css+="@font-face{font-family:'Runik';src:url(data:font/woff;base64,%s) format('woff');font-weight:%d}\n"%(b64,w)
 i=s.index('</style>');s=s[:i]+css+s[i:]
 # storage now lives in IndexedDB
 rep("const save=()=>{try{localStorage.setItem('blockdos95',JSON.stringify(fs))}catch(e){}};","const save=()=>fsSave();")
