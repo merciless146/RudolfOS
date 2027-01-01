@@ -66,6 +66,9 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **On the Native desktop, icons no longer disappear from the desktop and come back.** Each time Oracle opened, the shortcuts you had added and those of Linux and Windows programs could go until another window put them back.
 
 ### 1.6.5 in detail
+- **The native File Explorer has tabs and Split** (`rudolf-files`, 1.6.5 Part 16, item 3, track NF; nothing opens it yet: the native desktop's File Explorer is still the page's). Ctrl+T or + opens a tab, Ctrl+Tab and Ctrl+Shift+Tab go
+  through them, ✕, the middle button or Ctrl+W close one; F3 or Split puts a second folder beside the first. Each has its own folder, Back, choice, view, order and search, as in the page, and a folder that answers late comes into the tab
+  it was asked in. The menu of a place at the left has Open in new tab and Add to favourites. No new request. `files164_t.sh tabs` (20 checks, each step taken in the page too), its pictures at most 0.6 % from the page's.
 - **A window that opens no longer holds the Native desktop for half a second** (1.6.5 Part 6, item 3; task LC). On a computer that draws without a graphics card (no usable driver, a virtual machine, the safe graphics mode) an app that opened in a
   window of the page's mostly stopped every key, click and drag of the whole desktop for 500 ms: WebKit's view was drawn while its window was still out of sight, had no picture yet, and waited for one from a page that does not answer while it loads.
   A window that is out of sight or under its cover is not drawn now (`view_unseen` in rudolf-native.c). And the small document that sends an app's window on to the apps' page is no longer taken for the app's page (`__oaGo`, oapage61.py), for which

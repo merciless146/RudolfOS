@@ -144,6 +144,15 @@ for w in ("since={today:day,week:day-6*864e5,month:day-29*864e5,year:day-364*864
 for w in ("for(const p of pkey(pn.path)==pkey(home)?[home]:[pn.path,home])", "sub:pShow(from)+'/'+s.slice(i,-1).concat('').join('/')", "if(j.truncated)ds.hidpart=1"):
     if w not in hid: die('hidden files are searched for otherwise: ' + w)
 if "else if(l=='f'&&!sh){q('.sr').focus();q('.sr').select()}" not in xk: die('Ctrl+F does otherwise')
+# ---- the tabs and Split (files25.js's tabs and ti, xkeys165.js's keys, xside165.js's menu of a place): done again in files.c; these are the page's rules it goes by
+WHY('TAB_TIP', r"nb\.textContent='\+';nb\.title='([^']*)'", fx, 'the button of a new tab')
+for w in ("function newTab(p){tabs.push({panes:[mkPane(p||P().path)],act:0});ti=tabs.length-1;draw()}", "function closeTab(i){if(tabs.length==1)return W.close();tabs.splice(i,1);ti=Math.min(ti,tabs.length-1);draw()}", "function toggleSplit(){const t=T();if(t.panes.length>1){t.panes.length=1;t.act=0}else{t.panes.push(mkPane(P().path));t.act=1}draw()}",
+          "b.onclick=()=>{ti=i;draw()};b.onauxclick=e=>{if(e.button==1)closeTab(i)};", "pn.remote?pn.remote.label:pn.special=='network'?'Network':pn.special=='recent'?'Recent':pName(pn.path,'C:')", "tab:d=>{ti=(ti+d+tabs.length)%tabs.length;draw()}", "box.onpointerdown=e=>{if(T().act!=idx){T().act=idx;draw();", "view:S.xview||'list',filt:'',deep:false,sk:'name',sd:1"):
+    if w not in fx: die('the tabs or Split do otherwise: ' + w)
+for w in ("if(k=='Tab')A.tab(sh?-1:1)", "else if(l=='t'&&!sh)A.newTab();else if(l=='w'&&!sh)A.closeTab()", "else if(k=='F3'&&!pk)q('.spl').click()"):
+    if w not in xk: die('a key of the tabs does otherwise: ' + w)
+if "[['Open',()=>d.click(),true,{icon:'📂'}],x.p&&!pick?['Open in new tab',()=>A.newTab(x.p)]:null,...(x.p&&!pick&&USER?['-',[isFav(x.p)?'Remove from favourites':'Add to favourites',()=>favToggle(x.p),x.p.length>1,{icon:'⭐'}],['Properties',()=>fileProps(x.p),true]]:[])],{title:x.n}" not in xs: die("xside165.js's menu of a place is otherwise")
+if '.xpanes.split .xc{border:2px solid transparent}.xpanes.split .xc.act{border-color:var(--ac)}.xpanes.split .xc+.xc{border-left:1px solid var(--bd)}' not in rd('styles25.css') or not re.search(r'\.xtabs\{[^}]*overflow-x:auto\}', rd('styles25.css')): die('the tabs, or the halves of a split window, are drawn otherwise')
 # ---- the menu of an empty place (files25.js ctx): its rows, in order
 for w in ("['New folder',()=>create(1)", "['New file',()=>create(0)", "['Paste',doPaste,", "['View as details',", "['View as icons',", "['View as thumbnails',", "['Sort by '+l.toLowerCase()", "'Descending order':'Ascending order'", "['Folders first',", "['Use this order for all folders',", "['Refresh',", "['Find duplicates…',", "['Folder properties',", "'Folders you have not sorted yourself use this order now (Downloads still opens newest first unless you sort it).'"):
     if w not in fx: die("the menu of an empty place no longer has " + w)
