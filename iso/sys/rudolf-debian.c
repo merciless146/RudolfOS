@@ -534,14 +534,34 @@ static int cage_bus(void)
  * display's socket), the session's folder (D-Bus, the sound), the smart cards', the printers', USB drives, and the
  * devices that see or hear (input, sound, cameras, USB, hidraw) are covered by empty ones; then its folder alone is put
  * back. The keyring, ~/.ssh, ~/.gnupg, other accounts' folders, the Documents and rudolfd's token are not there (rudolfd's
- * folders, /run/rudolf and /persist, were never in Debian). With --nonet (always for ai/run) it has no network either. */
+ * /run/rudolf was never in Debian). With --nonet (always for ai/run) it has no network either.
+ * 1.6.5 (docs/plan-1.6.5.md Part 30): nor any other program of the person's (run_alone), nothing of /run (services' sockets), and not
+ * /persist, where Debian has the Downloads with "Encrypt my data". */
+/* alone: processes, terminals and shared memory of its own, so that a program of the person's that is open (the same user) is no way
+ * around the covered folders. Returns in the program's own process; the first process there waits for it and hands its status on, and
+ * with that one's end the kernel ends whatever the program left running. */
+static int run_alone(void)
+{
+	if (!access("/dev/pts", F_OK) && mount("devpts", "/dev/pts", "devpts", MS_NOSUID | MS_NOEXEC, "newinstance,ptmxmode=0666,mode=620")) return -1;
+	signal(SIGCHLD, SIG_DFL);
+	if (unshare(CLONE_NEWPID | CLONE_NEWIPC)) return -1;
+	for (int lvl = 0; lvl < 2; lvl++) {   /* 0: the first process of its own list; 1: the program */
+		pid_t p = fork(), w; int st = 0; if (p < 0) return -1;
+		if (p) { for (int i = 3; i < 1024; i++) close(i);   /* (only waits, as enter() does) */
+			while ((w = wait(&st)) != p) if (w < 0 && errno != EINTR) _exit(1);
+			_exit(WIFEXITED(st) ? WEXITSTATUS(st) : 128 + WTERMSIG(st)); }
+		if (!lvl) { prctl(PR_SET_PDEATHSIG, SIGKILL); if (mount("proc", "/proc", "proc", MS_NOSUID | MS_NODEV | MS_NOEXEC, NULL)) return -1; }
+	}
+	return 0;
+}
 static int run_only(const char *dir)
 {
 	if (!dir || dir[0] != '/' || strstr(dir, "..")) return -1;
 	if (unshare(CLONE_NEWNS) || mount(NULL, "/", NULL, MS_REC | MS_SLAVE, NULL)) return -1;
 	/* (held open in the new namespace, before what is above it is covered: a bind needs a source of its own namespace) */
 	int keep = open(dir, O_PATH | O_DIRECTORY | O_CLOEXEC); if (keep < 0) return -1;
-	static const char *const hide[] = { "/home", "/root", "/tmp", "/var/tmp", "/run/user", "/run/pcscd", "/run/cups", "/run/udev", "/media", "/mnt", "/dev/shm", NULL };
+	if (chdir("/")) { close(keep); return -1; }   /* (1.6.5: a folder one is in stays open to it, covered or not) */
+	static const char *const hide[] = { "/home", "/root", "/tmp", "/var/tmp", "/run", "/persist", "/media", "/mnt", "/dev/shm", NULL };
 	for (int i = 0; hide[i]; i++) { struct stat st; if (lstat(hide[i], &st) || !S_ISDIR(st.st_mode)) continue;
 		if (mount("tmpfs", hide[i], "tmpfs", MS_NOSUID | MS_NODEV, !strcmp(hide[i], "/tmp") || !strcmp(hide[i], "/var/tmp") || !strcmp(hide[i], "/dev/shm") ? "size=64m,mode=1777" : "size=1m,mode=755")) { close(keep); return -1; } }
 	static const char *const devd[] = { "/dev/input", "/dev/snd", "/dev/bus/usb", "/dev/dri", NULL };
@@ -553,7 +573,7 @@ static int run_only(const char *dir)
 	/* its own folder back, where it was */
 	char t[512]; snprintf(t, sizeof t, "%s", dir); for (char *q = t + 1; *q; q++) if (*q == '/') { *q = 0; mkdir(t, 0755); *q = '/'; } mkdir(t, 0755);
 	char fp[64]; snprintf(fp, sizeof fp, "/proc/self/fd/%d", keep);
-	int r = mount(fp, dir, NULL, MS_BIND, NULL); close(keep); return r ? -1 : 0;
+	int r = mount(fp, dir, NULL, MS_BIND, NULL); close(keep); return r ? -1 : run_alone();
 }
 static pid_t enter(int root, const char *cwd)
 {
