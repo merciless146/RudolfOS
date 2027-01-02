@@ -220,8 +220,9 @@ static void oa_secret_now(const char *acct, oa_t *o)
 }
 
 /* ---------------------------------------------------------------- rudolf-oauth */
-/* started for MODE with the listener (or -1) and told what it is for; its process, -1: not started. *sk: the way to talk to it */
-static pid_t oa_run(const char *mode, int lfd, const char *svc, const char *use, const char *client, const char *secret, const char *x, const char *lang, int *sk)
+/* BIN (its name NAME) started for MODE as UID alone, with nothing of this program's but descriptor 3, the listener (or none), and 4, the way to talk to it
+   (*sk: this end); LOG: its errors, for the host tests. Its process, -1: not started. (rudolf-mail is started by it too: rudolfd-mail-keep.inc) */
+static pid_t oa_start(const char *bin, const char *name, const char *mode, uid_t uid, int lfd, const char *log, int *sk)
 {
 	int sv[2]; if (socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, sv)) return -1;
 	pid_t p = fork(); if (p < 0) { close(sv[0]); close(sv[1]); return -1; }
@@ -233,17 +234,25 @@ static pid_t oa_run(const char *mode, int lfd, const char *svc, const char *use,
 		if (dup2(a, 4) != 4) _exit(1);
 		for (int f = 5; f < 1024; f++) close(f);
 #ifdef RR_TEST
-		if (*rr_env("RR_TEST_OAUTH_LOG", "")) { int lg = open(rr_env("RR_TEST_OAUTH_LOG", ""), O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0644); if (lg >= 0) { dup2(lg, 2); close(lg); } }   /* (its errors, for the host test) */
+		if (*log) { int lg = open(log, O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0644); if (lg >= 0) { dup2(lg, 2); close(lg); } }
+#else
+		(void)log;
 #endif
-		if (setgroups(0, NULL) || setresgid(OA_UID, OA_UID, OA_UID) || setresuid(OA_UID, OA_UID, OA_UID) || getuid() != OA_UID || !setuid(0) || !seteuid(0)) _exit(1);
+		if (setgroups(0, NULL) || setresgid(uid, uid, uid) || setresuid(uid, uid, uid) || getuid() != uid || !setuid(0) || !seteuid(0)) _exit(1);
 		if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) || chdir("/")) _exit(1);
 		for (int s = 1; s < 32; s++) if (s != SIGKILL && s != SIGSTOP) signal(s, SIG_DFL);
-		char *av[] = { "rudolf-oauth", (char *)mode, NULL }, *ev[] = { NULL }; execve(OA_BIN, av, ev); _exit(127);
+		char *av[] = { (char *)name, (char *)mode, NULL }, *ev[] = { NULL }; execve(bin, av, ev); _exit(127);
 	}
-	close(sv[1]); static char m[OA_TOK + 600]; int n = snprintf(m, sizeof m, "C%s\n%s\n%s\n%s\n%s\n%s", svc, use, client, secret, x, lang);
-	int bad = n >= (int)sizeof m || rr_send(sv[0], m, (size_t)n, NULL, 0); explicit_bzero(m, sizeof m);
-	if (bad) { close(sv[0]); kill(p, SIGKILL); while (waitpid(p, NULL, 0) < 0 && errno == EINTR) {} return -1; }
-	*sk = sv[0]; return p;
+	close(sv[1]); *sk = sv[0]; return p;
+}
+/* rudolf-oauth started for MODE and told what it is for */
+static pid_t oa_run(const char *mode, int lfd, const char *svc, const char *use, const char *client, const char *secret, const char *x, const char *lang, int *sk)
+{
+	char bin[300]; snprintf(bin, sizeof bin, "%s", OA_BIN); pid_t p = oa_start(bin, "rudolf-oauth", mode, OA_UID, lfd, rr_env("RR_TEST_OAUTH_LOG", ""), sk); if (p < 0) return -1;
+	static char m[OA_TOK + 600]; int n = snprintf(m, sizeof m, "C%s\n%s\n%s\n%s\n%s\n%s", svc, use, client, secret, x, lang);
+	int bad = n >= (int)sizeof m || rr_send(*sk, m, (size_t)n, NULL, 0); explicit_bzero(m, sizeof m);
+	if (bad) { close(*sk); kill(p, SIGKILL); while (waitpid(p, NULL, 0) < 0 && errno == EINTR) {} return -1; }
+	return p;
 }
 /* its next message within ms: the length, 0: it is gone, -1: nothing yet, or not a message of the kind there is */
 static ssize_t oa_hear(int sk, char *b, size_t n, int ms)

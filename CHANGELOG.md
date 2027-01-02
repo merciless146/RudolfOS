@@ -66,6 +66,10 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **On the Native desktop, icons no longer disappear from the desktop and come back.** Each time Oracle opened, the shortcuts you had added and those of Linux and Windows programs could go until another window put them back.
 
 ### 1.6.5 in detail
+- **Dasher, Rudolf OS's own email app, step 2: its mail accounts, kept and asked** (1.6.5 Part 12, items 1 and 8, task DA; `rudolfd-mail.inc`, `rudolfd-mail-keep.inc`). Off (`MAIL_OFFER`): nothing of it runs, rudolfd refuses every request of it, and nobody
+  sees anything. When it is on, a mail account is tried at its two servers and then kept in the account's keyring, its password, servers and accepted certificates sealed together, so that no program of the account can read the password or have it sent elsewhere.
+  Folders, lists and searches are read and messages marked, moved or deleted through `rudolf-mail`, one for each mail account, as a user of its own (`rmail`, 963, in the image now: `addmail.sh`), which ends with the sign-in. A password the server refuses is not
+  tried again until there is a new one. Nothing can be sent and no message's text is given out yet. `mailkeep165_t.sh`, in the workflow "Dasher's mail helper".
 - **A chosen file reaches a Flatpak app whose closed space does not show it** (the owner's Asus, 2027-01-01: a photo chosen in Discord: "file cannot be empty"; `rudolf-portal.c`, `hand_over`). The file chooser's answer is a path, `/home/rudolf/Pictures/...`:
   a Flatpak app without leave to read the home folder has nothing there, and with an account signed in no Flatpak app has, since its home is the account's own. Elsewhere Flatpak's document portal lends the one file; Rudolf OS has none. Now the portal looks in the
   app's own space (Flatpak's note of the instance): it gets the account's path when it sees that, else a copy in its own folder (`~/.var/app/APP/cache/rudolf-files`), which goes a minute after the app does. A save is given a place there, and what the app writes

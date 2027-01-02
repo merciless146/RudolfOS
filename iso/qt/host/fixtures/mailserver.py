@@ -245,6 +245,8 @@ class MailServer:
             o = f'UID {x[0]} FLAGS ({" ".join(sorted(x[1]))}) INTERNALDATE "01-Jan-2027 10:00:00 +0100" '
             if 'RFC822.SIZE' in what:
                 o += f'RFC822.SIZE {len(x[2]) if m != "bigsize" else 60000000} '
+            if 'BODY' not in what:
+                l.say(f'* {i} FETCH ({o.strip()})\r\n'); continue
             off, n = map(int, re.search(r'<(\d+)\.(\d+)>', what).groups()); d = x[2]
             if 'HEADER.FIELDS' in what:
                 keep = re.search(r'FIELDS \(([^)]*)\)', what).group(1).lower().split()

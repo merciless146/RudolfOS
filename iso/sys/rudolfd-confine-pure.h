@@ -56,6 +56,8 @@ static const char *const CONFINE_ROOTD[] = {
 	"install/shrink",
 	"install/shrink-cancel",
 	"install/shrink-plan",
+	"mail",
+	"mail/*",
 	"memory/dropcache",
 	"mount",
 	"oauth",

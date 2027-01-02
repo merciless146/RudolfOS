@@ -241,6 +241,16 @@ def is_request(p, exact=None, pre=None):
 # the requests no window of the desktop asks for, each with who does (the audit fails on one that is in neither, so a request
 # a window asks for in a way the readers above cannot see is found here, before "on" refuses it)
 ASKED_BY_NONE = {
+    'mail/add': '1.6.5 Part 12: Dasher, refused until MAIL_OFFER is 1; its window (item 7) asks for it next',
+    'mail/trust': '1.6.5 Part 12: Dasher, refused until MAIL_OFFER is 1; its window (item 7) asks for it next',
+    'mail/password': '1.6.5 Part 12: Dasher, refused until MAIL_OFFER is 1; its window (item 7) asks for it next',
+    'mail/remove': '1.6.5 Part 12: Dasher, refused until MAIL_OFFER is 1; its window (item 7) asks for it next',
+    'mail/folders': '1.6.5 Part 12: Dasher, refused until MAIL_OFFER is 1; its window (item 7) asks for it next',
+    'mail/list': '1.6.5 Part 12: Dasher, refused until MAIL_OFFER is 1; its window (item 7) asks for it next',
+    'mail/search': '1.6.5 Part 12: Dasher, refused until MAIL_OFFER is 1; its window (item 7) asks for it next',
+    'mail/flag': '1.6.5 Part 12: Dasher, refused until MAIL_OFFER is 1; its window (item 7) asks for it next',
+    'mail/move': '1.6.5 Part 12: Dasher, refused until MAIL_OFFER is 1; its window (item 7) asks for it next',
+    'mail/*': '1.6.5 Part 12: Dasher, refused until MAIL_OFFER is 1; its window (item 7) asks for it next',
     'fs/open': "1.6.4 Part 20, item 2: another account's folder opened for one window (home/admit's one-time answer turned into that window's permission); File Explorer's page (Freebuff's) asks for it next",
     'fs/release': "1.6.4 Part 20, item 2: that window's permission ended when it closes (grant=); File Explorer's page (Freebuff's) asks for it next",
     'csp/report': "the browser itself (the page's Content-Security-Policy report-uri; its GET, the counts, by the host tests)",

@@ -2,6 +2,8 @@
 # runner. Checks only, nothing published; no real mail, nothing is sent anywhere.
 #   host:  what it should do, every way a server or a line misbehaves, a message sent once, its confinement (iso/qt/host/mail165_t.sh), each protection
 #          taken out in turn (MAIL_MUT=1), and what it reads of a server's fuzzed with ASan and UBSan (mailfuzz165_t.sh)
+#   keep:  the mail accounts: rudolfd's requests, rudolf-rootd confined, the accounts helper, the release build of rudolf-mail and the real keyring, each
+#          protection taken out in turn (iso/qt/host/mailkeep165_t.sh); what goes into the image (iso/systools/addmail.sh)
 # rudolf-oauth and rudolf-davfs, which share rudolf-netprog.h, have "Shared sign-in".
 name: Dasher's mail helper
 on:
@@ -9,7 +11,8 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, closed]
     paths: ['iso/sys/rudolf-mail.c', 'iso/sys/rudolf-netprog.h', 'iso/sys/rudolf-confine.h', 'iso/sys/rudolf-root.h', 'iso/qt/host/mail165_t.*', 'iso/qt/host/mailfuzz165_t.sh', 'iso/qt/host/fuzz/mail_fuzz.c',
-      'iso/qt/host/fixtures/mailserver.py', '.github/workflows/mail165-check.yml']
+      'iso/qt/host/fixtures/mailserver.py', 'iso/sys/rudolfd-mail.inc', 'iso/sys/rudolfd-mail-keep.inc', 'iso/sys/rudolfd-oauth-keep.inc', 'iso/sys/rudolf-accounts.c', 'iso/sys/rudolf-portal.c', 'iso/sys/rudolf-rootd.c',
+      'iso/systools/addmail.sh', 'iso/qt/host/mailkeep165_t.*', 'iso/qt/host/fixtures/fxdriveapi.c', '.github/workflows/mail165-check.yml']
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -31,3 +34,22 @@ jobs:
       - name: What is read of a server, fuzzed
         if: always()
         run: FUZZ_SECONDS=120 sh iso/qt/host/mailfuzz165_t.sh
+  keep:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Packages
+        run: sudo apt-get update -qq && sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq libssl-dev openssl zlib1g-dev libglib2.0-dev gnome-keyring dbus iproute2 >/dev/null
+      - name: The mail accounts, every refusal, and each protection taken out (root)
+        run: sudo env "PATH=$PATH" sh iso/qt/host/mailkeep165_t.sh
+      - name: The same with AddressSanitizer and UBSan in the keeper (root)
+        if: always()
+        run: sudo env "PATH=$PATH" MK_SAN=1 sh iso/qt/host/mailkeep165_t.sh
+      - name: The image's part (addmail.sh)
+        run: |
+          gcc -O2 -s -o /tmp/rm iso/sys/rudolf-mail.c -lssl -lcrypto; R=$(mktemp -d); L=usr/lib/$(gcc -print-multiarch); mkdir -p $R/etc/ssl/certs $R/$L; cp /etc/passwd /etc/group $R/etc/; cp /etc/ssl/certs/ca-certificates.crt $R/etc/ssl/certs/
+          for x in $(ldd /tmp/rm | awk '/=>/{print $3}'); do cp -L $x $R/$L/; done
+          sudo sh iso/systools/addmail.sh $R /tmp/rm; sudo sh iso/systools/addmail.sh $R /tmp/rm; [ "$(grep -c '^rmail:x:963:963:' $R/etc/passwd)" = 1 ]; [ "$(stat -c '%U %a' $R/usr/lib/rudolf/rudolf-mail)" = 'root 755' ]
+          ! grep -q '^#define MAIL_OFFER [^0]' iso/sys/rudolfd-mail.inc   # (Dasher is offered only once it can read, write and show mail)
