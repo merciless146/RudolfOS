@@ -1,0 +1,44 @@
+name: rclone's package
+# 1.6.5 (docs/plan-1.6.5.md Part 14, item 3): rpk's kind "rclone", the Library's rudolf-rclone for File Explorer's big clouds.
+#   - rclone165_t.sh: throwaway keys and a stand-in program made by the test (the real rclone is never fetched here: the owner has not
+#     said that GitHub's runner may run it): installed by an administrator only, where only root can write and no account can run it;
+#     what is refused; the program looked at again before it is started; updates, a full disk, a revocation, the removal; each
+#     protection taken out in turn, and the check that watches it fails; names from the page are names only (rudolfd);
+#   - rpklib_t.sh, sysext60_t.sh, pkgwith165_t.sh (the rules that were there), and rpk built hardened with no warning.
+# Nothing is published.
+on:
+  workflow_dispatch:
+  push:
+    paths: ['iso/sys/rpk.c', 'iso/sys/rpk-rclone.inc', 'iso/sys/rudolf-rclone.h', 'iso/pkgtools/rpk-tool.py', 'iso/qt/host/rclone165_t.sh', 'iso/qt/host/fixtures/rcstart.c', '.github/workflows/rclone165-check.yml']
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+    paths: ['iso/sys/rpk.c', 'iso/sys/rpk-rclone.inc', 'iso/sys/rudolf-rclone.h', 'iso/pkgtools/rpk-tool.py', 'iso/qt/host/rclone165_t.sh', 'iso/qt/host/fixtures/rcstart.c', '.github/workflows/rclone165-check.yml']
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
+jobs:
+  host:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq squashfs-tools python3-cryptography libssl-dev >/dev/null
+      - name: "rclone165_t.sh (root: loop mounts)"
+        run: sudo sh iso/qt/host/rclone165_t.sh
+      - name: rpklib_t.sh (the Library's other rules)
+        if: ${{ !cancelled() }}
+        run: sudo sh iso/qt/host/rpklib_t.sh
+      - name: sysext60_t.sh (system extensions, as before)
+        if: ${{ !cancelled() }}
+        run: sudo sh iso/qt/host/sysext60_t.sh
+      - name: pkgwith165_t.sh (add-ons brought along, as before)
+        if: ${{ !cancelled() }}
+        run: sudo sh iso/qt/host/pkgwith165_t.sh
+      - name: rpk built hardened, with no warning
+        if: ${{ !cancelled() }}
+        run: |
+          gcc -O2 -Wall -Wextra -Wformat=2 -Wno-misleading-indentation -Wno-unused-parameter -Werror -fsyntax-only iso/sys/rpk.c
+          cd iso && . systools/hardflags.sh && gcc -O2 $HARD -o /tmp/rpk sys/rpk.c -lcrypto && python3 systools/hardcheck.py /tmp/rpk
