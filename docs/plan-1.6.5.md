@@ -942,6 +942,7 @@ comparisons under Rudolf OS's own grey setting. This part makes Native able to f
 1. **Measure first.** Which layers hold Native's text and why each one is a layer (a transform, `will-change`, a fixed position,
    opacity), beside what Chromium does with the same page; what making each opaque, or no layer, costs in frame time, memory and
    input lag (Part 6's measurements). Written into this part with a list of what can change and what cannot.
+   **Measured** (2027-01-02, task LC, `lag165-subpixel`; `iso/qt/native/subpix165_t.sh`, job `subpixel` of `lag165-check.yml`): the findings are below, "What item 1 found".
 2. **The owner's decision, from item 1's numbers:** go or no-go, and whether Rudolf OS then offers "Text smoothing" (grey, as
    now, or subpixel) in Settings. Without that choice nobody sees a difference, because Rudolf OS's own setting is grey.
 3. **The layers.** The changes item 1 found sound, for Native only: the page is shared with Chromium, whose drawing does not change
@@ -951,8 +952,34 @@ comparisons under Rudolf OS's own grey setting. This part makes Native able to f
 5. **Tests.** The comparisons of 1.6.4's Part 27 (`icons-line`; the transfers check's native-side, native-cloud, native-watch and
    native-trash) run twice, under a grey and under a subpixel fontconfig, Chromium's pictures taken live each time, the limits as
    they are; `textaa164_t.sh`'s non-opaque case checked instead of only printed; frame time and memory no worse than before.
+- **What item 1 found (2027-01-02, WebKitGTK 2.52.6, main af9c0d37).** The same 29 states were drawn twice by each engine, under a fontconfig asking for rgb and under one asking for none; text that differs follows
+  the setting. Chromium ran in a window with the session's own switches for drawing by the processor (Playwright's Chromium without a window does not follow fontconfig here at all).
+  - **1.6.4's finding was wrong about where the grey is.** The text inside Native's windows already follows the setting (File Explorer, Settings, Help, Notepad, the Calculator, the Phone screen, Blitzen): of the points Chromium colours there,
+    69 % (Help) and 78 % (File Explorer) are coloured in Native too, and nearly all the rest are the same words with an edge drawn a little differently. **No layer of the page has to change for it.** The desktop's icons are not in the page on Native: the shell draws them.
+  - **What stays grey is the shell's own text**, all of it, because `css_layout` in rudolf-native.c asks for grey, whatever fontconfig says: so item 4 is nearly the whole of the work, and item 3 nearly nothing.
+
+  | | Chromium | Native today | What it takes |
+  |---|---|---|---|
+  | Text in windows | coloured | coloured | nothing |
+  | Title bars, the desktop icons' names, the taskbar's battery, workspaces, clock and window buttons, the overview's words | coloured | grey | the shell (item 4) |
+  | The lock and sign-in screens: date, name, password field | coloured | grey | the shell (item 4) |
+  | The lock screen's large clock and buttons, the Start button's words, the taskbar's date | grey | grey | must stay grey: a list, part by part |
+  | The Start menu (but for its search field), right-click menus, the tray's pop-ups, notifications, widgets | grey | grey | must stay grey, the same list |
+  | Greyed-out buttons in windows (File Explorer's tools, Personalize's Apply) | coloured | grey | cannot without changing the page (`opacity`, WebKit's rule) |
+  | File Explorer's folder names in its sidebar | grey | coloured | could be made grey for Native; which layer of Chromium's makes them grey was not traced |
+
+  - **Chromium's own choice changes with what is on the screen:** with the Start menu open its taskbar's battery and workspaces are grey and the date coloured; without it the other way round. A list by part follows the usual state; such moments stay different.
+  - **Tried: all of the shell's text following fontconfig** (the same source with `-DSHELL_RGBA`, in no build). Under rgb the icons' names differ from Chromium's by 0.93 % instead of 4.23 %, title bars by 0.23 and 0.30 % instead of 1.16 and 1.39 %. But what Chromium
+    leaves grey is then coloured and worse than today: a right-click menu 3.85 % (0.10), the calendar 3.01 (0.21), a notification 5.06 (1.21), the Start button 6.28 (1.06); the limit is 2 %. So it has to go by part, as the table says.
+    Under none, Rudolf OS's setting, not one point differs from main's.
+  - **With the compositor** (Part 11) the same: the same text follows the setting, and the trial gives the same numbers.
+  - **What it costs:** nothing that can be told. Seven inputs, three turns each, all grey / windows coloured (today under rgb) / the shell too: a letter in Notepad 9.2 to 9.9, 7.6 to 10.4, 9.4 to 9.9 ms; the Start menu 39.9 to 40.4, 39.8 to 40.4, 40.0 to 40.4;
+    a drag 2.0 to 2.3, 2.2 to 2.3, 2.1 to 2.2 (docs/latency-1.6.5.md has all). Memory the same within its spread: the shell 134 to 146 MB, 136 to 137 and 137 to 138, with three windows open.
+  - **Not measured:** a real screen, a graphics card's drawing, other scalings than 100 % (Chromium is known to turn coloured text off at high scalings; not tried here), a monitor turned on its side or one whose points are not in red-green-blue order, where coloured text looks worse.
+- **For item 2, the owner's decision:** it can be done, and costs nothing that can be told. Nobody sees a difference unless Rudolf OS then offers "Text smoothing", since its own setting is grey. **Go:** item 4 by the table (one place in rudolf-native.c, each of its callers
+  told whether its text is one of Chromium's coloured ones), the setting in Settings for all three desktops, item 5's tests. **No-go:** nothing to undo; the comparisons stay under the grey setting, as now.
 - **Depends on:** Part 11 (the compositor), if it goes first: it changes how Native's windows are layered, so item 1 is measured
-  after it.
+  after it. (It was: main had its last part, #1725.)
 - **Who:** Claude (Native's drawing). Lite follows the page; its text is checked too.
 - **Owner's checklist:** on Native (Vivobook, Dell), text in File Explorer, Settings and under the desktop's icons, with each
   setting, beside Chromium mode; windows move and open as smoothly as before.

@@ -66,6 +66,9 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **On the Native desktop, icons no longer disappear from the desktop and come back.** Each time Oracle opened, the shortcuts you had added and those of Linux and Windows programs could go until another window put them back.
 
 ### 1.6.5 in detail
+- **Coloured (subpixel) text on the Native desktop, measured** (1.6.5 Part 13, item 1; task LC; nothing is changed in what is built). Where fontconfig asks for it the text inside Native's windows follows it already, as Chromium's does; only what the shell draws itself stays grey
+  (title bars, the icons' names, the taskbar, the lock screen). It can be made to follow, at no cost that can be told; whether is the owner's decision (docs/plan-1.6.5.md Part 13). Rudolf OS asks for grey, so every desktop is as before. New: `subpix165_t.sh`, and `same_t.sh` takes
+  `SAME_HEAD` (Chromium in a window of its own, as the session draws it) and `SAME_COMPOS`. `firstpic165_t.sh` takes its pictures once they stand still, so a slow machine no longer fails it.
 - **Twelve faults of the native File Explorer, found by the review of its search and its tabs** (`rudolf-files`, 1.6.5 Part 16, item 3, track NF; nothing opens it yet, so nobody met them), mended before it is given anything that changes a file.
   Enter in the address, while a new tab was still read, ended the program. Two files found by a search, `a\b` and `b` in a folder `a`, were one to it, so the other one could open. While "Loading…" was shown, the keys chose and opened files of the
   folder before it. A menu opened for one folder acted on another that came meanwhile. A hidden file in a folder `DOCUMENTS` opened as the one in `Documents`. And a tab kept hidden files that had been turned off, or never had them; Forward lost a folder

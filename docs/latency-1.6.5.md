@@ -426,6 +426,8 @@ Notepad is whole after 765 ms on main and 800 with it (16 openings each, 569 to 
 | from that click to Notepad's whole picture, the middle of five, ms | 873, 909, 839 (392 to 953) | **436, 427, 424** (392 to 554) |
 
 - The first of five turns gave 26 to 28 ms for the last line in the second and third run, with both builds: the look ended before the page had come. They are not in the ranges.
+- Since 2027-01-02 the pictures are taken once they stand still, and Notepad's page is timed at its buttons (where no caret blinks) until nothing has changed for 1.5 s: on one of GitHub's machines (run 53145666910) the page came after the
+  fixed waits, so check 3 compared an empty window, and "whole" said 92 to 180 ms. Here it now says 496 to 569 ms, before 604 to 1063 (the first turn of each ends early still, 22 and 29, and is left out); that machine has not been met again.
 - **The same points:** Notepad, the Calculator and Settings just opened, minimised and back, back after WebKit had let their pictures go (it does 10 s after drawing), and a page 3.5 s late under its cover.
 - **A window uncovered while another app loads**, its picture let go: 0 to 13 ms in three turns, left as it is.
 - **Left:** when a program changes the settings, the desktop asks rudolfd for them on the drawing thread (`settings_changed`; 60 to 70 ms here with slow answers, a few ms otherwise): measured with item 4 and left out there.
@@ -471,6 +473,22 @@ scaling, and the place given to a window does not. And in Lite a drag marked the
 listener and 10.8 without (each round's middle differs by 4 to 8), and with the page kept busy for 60 ms of each 100, 18.8 and 20.2. Chromium asks the page where the pointer is in any case, before the first notch.
 
 **Not built:** drawing on the graphics card, zero-copy and `desynchronized` canvases only matter with a graphics card, which neither Xvfb nor QEMU has: they wait for real hardware. Hidden windows are `display: none` already, so `content-visibility` has nothing to save there.
+
+## Part 13, item 1: coloured (subpixel) text, what it costs
+main (af9c0d37) with fontconfig asking for grey, as Rudolf OS's does, and for coloured text (the windows' pages follow it), and the same source with the shell's text following it too (`-DSHELL_RGBA`, a trial, in no build); Xvfb, a cloud machine with two processors,
+in turns, 48 inputs a case each time, from outside; the medians of the three turns, ms:
+
+| Case | all grey | the windows coloured | the shell too |
+|---|---|---|---|
+| click-icon | 13.5, 13.3, 13.7 | 13.8, 12.2, 13.5 | 13.6, 13.8, 13.1 |
+| key-app | 9.4, 9.2, 9.9 | 9.3, 7.6, 10.4 | 9.4, 9.9, 9.6 |
+| menu | 40.4, 40.0, 39.9 | 40.4, 39.8, 40.2 | 40.0, 40.4, 40.2 |
+| menu-super | 38.9, 38.7, 38.8 | 39.0, 38.8, 39.2 | 38.5, 39.2, 39.0 |
+| key-search | 6.5, 4.7, 6.5 | 6.5, 6.1, 6.9 | 5.8, 6.0, 7.0 |
+| drag | 2.3, 2.0, 2.2 | 2.3, 2.3, 2.2 | 2.2, 2.2, 2.1 |
+| drag-behind | 2.3, 2.1, 2.4 | 2.3, 2.4, 2.2 | 2.3, 2.3, 2.1 |
+
+No case is later by more than its own spread. Memory with three windows open, MB (the shell's own share, then its pages'): 146, 135, 134 and 280, 272, 276; 137, 137, 136 and 273, 271, 272; 138, 137 and 272, 272. Which text is coloured where: docs/plan-1.6.5.md, Part 13.
 
 ## What they do not say
 - The screen's own refresh is not in them (up to 17 ms more at 60 Hz), nor is the keyboard's or mouse's own delay.

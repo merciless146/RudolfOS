@@ -35,7 +35,8 @@ shut() { set -- $1 $(client $1); [ $# -gt 1 ] || return; xdotool key alt+F4; w8 
 since() { L0=$(wc -l < $HL); }; held() { tail -n +$((L0 + 1)) $HL | awk '{if ($2 > m) m = $2} END {printf "%d\n", m + .5}'; }
 away() { xdotool mousemove 1900 5; nap 0.6; }
 # pic NAME APP: the window alone, without its frame's edges (and no blinking caret: another window has the keyboard)
-pic() { set -- $1 $(client $2); import -silent -window root -crop "$7x$8+$5+$6" +repage "$K/$BLD-$1.png"; }
+# (taken once it stands still: two looks 0.7 s apart the same, and a page in it, more than 20 colours; a slow machine's page came after a fixed wait; 20 s at most, then as it is)
+pic() { q=; j=0; while [ $j -lt 25 ]; do set -- $1 $2 $(client $2); import -silent -window root -crop "$8x$9+$6+$7" +repage "$K/$BLD-$1.png"; p=$(identify -format '%# %k' "$K/$BLD-$1.png"); [ "$p" = "$q" ] && [ "${p##* }" -gt 20 ] && return; q=$p; j=$((j + 1)); nap 0.7; done; echo "$BLD: $1 did not stand still, or is empty ($p)" | tee -a $OUT; }
 # back APP: its minimised window back by its taskbar button, above the others
 back() { client $1 | grep -q ' min=1 ' || echo "$1 was not minimised" >> $T/notback; xdotool mousemove $(pin $1) click 1; w8 'client '$1' | grep -q " min=0 "' 30 || echo "$1 did not come back" >> $T/notback; nap 1; away; xdotool mousemove 1200 800 click 1; away; }
 med() { tr ' ' '\n' | grep . | sort -n | awk '{a[NR] = $1} END {print a[int((NR + 1) / 2)]}'; }
@@ -54,12 +55,12 @@ for b in old now; do go $b
 	xdotool key super+d; nap 1; for a in notepad calc settings; do back $a; pic back-$a $a; done
 	nap 11; xdotool key super+d; nap 11; since; for a in notepad calc settings; do back $a; pic late-$a $a; done; h=$(held); eval "${b}_back=$h"; echo "$b: three windows back after 11 s: $h ms" | tee -a $OUT
 	for a in settings calc notepad; do xdotool mousemove $(pin $a) click 1; nap 0.6; shut $a; done
-	# ---- from outside: Notepad's page (at 40,20 when it is the only window), and the Start menu asked for 120 ms after the click
-	o=; m=; for r in 1 2 3 4 5; do o="$o $($T/latprobe --n 1 --quiet 400 --limit 4000 --min 200 --region 60,70,480,250 --do "click $(pin notepad)" | ms last_ms)"; nap 1; shut notepad
+	# ---- from outside: Notepad's page (at 40,20 when it is the only window; its buttons, where no caret blinks: still for 1.5 s, since a slow machine's page comes that long after its frame), and the Start menu asked for 120 ms after the click
+	o=; m=; for r in 1 2 3 4 5; do o="$o $($T/latprobe --n 1 --quiet 1500 --limit 8000 --min 200 --region 60,58,420,34 --do "click $(pin notepad)" | ms last_ms)"; nap 1; shut notepad
 		m="$m $($T/latprobe --n 1 --quiet 100 --limit 4000 --min 200 --region 60,520,300,300 --do "click $(pin notepad); wait 120; key Super_L" | ms first_ms)"; nap 1.5; xdotool key Escape; nap 0.5; shut notepad; done
 	eval "${b}_open='$o' ${b}_menu='$m'"; echo "$b: from the click to Notepad's whole picture, ms:$o; the Start menu asked for while it opens:$m" | tee -a $OUT
 	# ---- a late page: busy for 3.5 s as it starts, so its window comes first, covered
-	printf '%s' "if(/app=calc/.test(location.hash)&&/oa=/.test(location.search)){const t=Date.now();while(Date.now()-t<3500);}" > $D/inject.js; l0=$(grep -c 'covered until it is' $T/$b.log); since; xdotool mousemove $(pin calc) click 1; opened calc; nap 8; h=$(held); rm -f $D/inject.js
+	printf '%s' "if(/app=calc/.test(location.hash)&&/oa=/.test(location.search)){const t=Date.now();while(Date.now()-t<3500);}" > $D/inject.js; l0=$(grep -c 'covered until it is' $T/$b.log); since; xdotool mousemove $(pin calc) click 1; opened calc; w8 '[ $(grep -c "covered until it is" $T/$b.log) -gt $l0 ]' 200 || [ $b = old ] || echo "$b: the late page was not covered: $(client calc | cut -c1-200); wopen $(st wopen); $(tail -3 $T/$b.log | tr '\n' ';' | cut -c1-400)" | tee -a $OUT; nap 6; h=$(held); rm -f $D/inject.js
 	away; xdotool mousemove 1200 800 click 1; away; pic slow-calc calc; eval "${b}_slow=$h ${b}_cover=$(($(grep -c 'covered until it is' $T/$b.log) - l0))"; echo "$b: a late page: $h ms" | tee -a $OUT
 done
 cat > $T/off.py <<'P'
