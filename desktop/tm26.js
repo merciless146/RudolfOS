@@ -221,9 +221,10 @@ function taskmgr26() {
     if (RD) { B.appendChild(h4('Network (received and sent, per second)')); B.appendChild(graph(hist.net, 'Network', '#34d399', 0, v => fmtB(v) + '/s')) }
   }
   async function drawSystem() {
-    const s = await getSys(); if (tab != 'system') return; B.replaceChildren();
+    const s = await getSys(); if (tab != 'system') return;
     const up = typeof sysuStatus == 'function' ? await sysuStatus().catch(() => null) : null;
     const sbs = typeof sbStatus == 'function' ? await sbStatus(true) : null;
+    if (tab != 'system') return; B.replaceChildren();   /* (1.6.5: after the last answer: two draws at once, at the opening, put the tab there twice) */
     const rb = document.createElement('div'); rb.className = 'rmrow'; rb.style.justifyContent = 'flex-end'; rb.innerHTML = ttUi`<button class='tmrf'>Refresh</button>`; rb.querySelector('.tmrf').onclick = () => getSys(true).then(() => draw(true)); B.appendChild(rb);
     B.appendChild(h4('Rudolf OS'));
     B.appendChild(kv([['Version', RVER + ' (' + RVERDATE + ')'], up && ['Installed release', tmRel(up) || '—'],
@@ -246,7 +247,7 @@ function taskmgr26() {
       });
       const r = t.insertRow(); r.insertCell().textContent = 'Desktop (Chromium)'; r.insertCell().textContent = 'Running';
       const b = document.createElement('button'); b.textContent = 'Restart the desktop'; b.onclick = async () => { if (!(await elevate('Restart the desktop? Open apps close; your files are saved.'))) return; try { if (typeof fsFlush == 'function') fsFlush() } catch (e) {} setTimeout(() => rdPost('shell/switch').catch(() => {}), 500) }; r.insertCell().appendChild(b);
-      B.appendChild(t);
+      B.appendChild(t); dsvBox(B);   /* (1.6.5: and Debian's: debsvc165.js) */
     }
     B.appendChild(h4('Protection and storage'));
     B.appendChild(kv([['File storage', IDB.db ? 'Running (IndexedDB)' : 'Browser storage'], ['Home folder encryption', KEY ? 'On (AES-256-GCM)' : USER && USER.r == 'guest' ? 'Guest session' : 'Off'],
@@ -468,5 +469,5 @@ if (typeof HELP != 'undefined') {
   const at = Math.max(0, HELP.findIndex(h => h[0] == 'trouble'));
   HELP.splice(at, 0,
     ['web', 'The web in Oracle', () => `<ul><li>Oracle opens websites as <b>real browser tabs</b>: signing in works for every site, pop-up sign-ins work, and each account on this computer has its own cookies. Settings › Oracle sign-in › Real browser tabs turns this off (sites that need a sign-in then open in a separate browser window).</li><li><kbd>Ctrl+T</kbd> new tab, <kbd>Ctrl+W</kbd> close tab, <kbd>Ctrl+L</kbd> address bar, <kbd>Alt+←</kbd>/<kbd>Alt+→</kbd> back and forward, <kbd>Ctrl++</kbd>/<kbd>Ctrl+−</kbd> zoom, <kbd>Ctrl+Tab</kbd> next tab. These work inside a website too.</li><li>Downloads go to your own Downloads folder (<code>${CHOME?'Home/Downloads':'C:\\USERS\\<i>you</i>\\DOWNLOADS'}</code>) after the firewall, file-type and antivirus checks (Menu › View downloads). Files larger than 1.5 MB stay on the disk (💽) and open from there; the largest download allowed is set in Settings › Network › Downloads. Program files need an administrator's approval.</li><li>Videos and pages can go fullscreen; <kbd>Esc</kbd> brings them back.</li><li>The firewall (Security) applies to everything a website loads.</li></ul>`],
-    ['taskman', 'Task Manager and reporting problems', () => `<ul><li><button data-app='taskmgr'>📊 Task Manager</button> (<kbd>Ctrl+Shift+Esc</kbd>): <b>Apps</b> (windows and Oracle's tabs, with the memory each page uses), <b>Processes</b> (every process by kind; End process, End process tree (it and every process it started) and End now, also on the right-click menu, ask an administrator, and the processes Rudolf OS needs cannot be ended), <b>Performance</b>, <b>System</b> (how Rudolf OS started, the services with Restart, the kernel and its warnings) and <b>Hardware</b>.</li><li><b>Report a problem</b> (<button data-app='report'>🐞 Report a problem</button>, or in Task Manager) opens a ready-filled report on the Rudolf OS issue tracker on GitHub with the state of the computer at that moment. Reports are public; they leave out your name, files, web and network addresses and Wi-Fi names. You read it before sending it, or save it to <code>${cP('DOCUMENTS')}</code> to send later. You need a GitHub account.</li></ul>`]);
+    ['taskman', 'Task Manager and reporting problems', () => `<ul><li><button data-app='taskmgr'>📊 Task Manager</button> (<kbd>Ctrl+Shift+Esc</kbd>): <b>Apps</b> (windows and Oracle's tabs, with the memory each page uses), <b>Processes</b> (every process by kind; End process, End process tree (it and every process it started) and End now, also on the right-click menu, ask an administrator, and the processes Rudolf OS needs cannot be ended), <b>Performance</b>, <b>System</b> (how Rudolf OS started, the services with Restart, the services inside Debian with Stop and Restart, the kernel and its warnings) and <b>Hardware</b>.</li><li><b>Report a problem</b> (<button data-app='report'>🐞 Report a problem</button>, or in Task Manager) opens a ready-filled report on the Rudolf OS issue tracker on GitHub with the state of the computer at that moment. Reports are public; they leave out your name, files, web and network addresses and Wi-Fi names. You read it before sending it, or save it to <code>${cP('DOCUMENTS')}</code> to send later. You need a GitHub account.</li></ul>`]);
 }
