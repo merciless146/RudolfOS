@@ -66,6 +66,10 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **On the Native desktop, icons no longer disappear from the desktop and come back.** Each time Oracle opened, the shortcuts you had added and those of Linux and Windows programs could go until another window put them back.
 
 ### 1.6.5 in detail
+- **Dasher, Rudolf OS's own email app: its design and the program that talks to a mail server** (1.6.5 Part 12, items 1 and 8, task DA, step 1; `iso/sys/rudolf-mail.c`). In no release yet: nothing builds it into Rudolf OS, and nobody sees
+  anything of it. `rudolf-mail` speaks IMAP and SMTP for one mail account, as a user of its own, confined before its first word: no file, no other port, no program. TLS always; a certificate that fails is never taken by itself; what a server sends is bounded and made
+  harmless; a message is "sent", "not sent" or "not known", never guessed. `rudolf-netprog.h`, which `rudolf-oauth` and `rudolf-davfs` share, can confine to two ports now; theirs is unchanged. New: `mail165_t.sh` (88, 7 with a real Dovecot, 27 with a protection taken
+  out), `mailfuzz165_t.sh`, the stand-in `fixtures/mailserver.py`, and the workflow "Dasher's mail helper". The design is at the end of the plan's Part 12.
 - **Coloured (subpixel) text on the Native desktop, measured** (1.6.5 Part 13, item 1; task LC; nothing is changed in what is built). Where fontconfig asks for it the text inside Native's windows follows it already, as Chromium's does; only what the shell draws itself stays grey
   (title bars, the icons' names, the taskbar, the lock screen). It can be made to follow, at no cost that can be told; whether is the owner's decision (docs/plan-1.6.5.md Part 13). Rudolf OS asks for grey, so every desktop is as before. New: `subpix165_t.sh`, and `same_t.sh` takes
   `SAME_HEAD` (Chromium in a window of its own, as the session draws it) and `SAME_COMPOS`. `firstpic165_t.sh` takes its pictures once they stand still, so a slow machine no longer fails it.
