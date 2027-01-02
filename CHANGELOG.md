@@ -66,6 +66,10 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **On the Native desktop, icons no longer disappear from the desktop and come back.** Each time Oracle opened, the shortcuts you had added and those of Linux and Windows programs could go until another window put them back.
 
 ### 1.6.5 in detail
+- **Dasher, Rudolf OS's own email app: its design and the program that talks to a mail server** (1.6.5 Part 12, items 1 and 8, task DA, step 1; `iso/sys/rudolf-mail.c`). In no release yet: nothing builds it into Rudolf OS, and nobody sees
+  anything of it. `rudolf-mail` speaks IMAP and SMTP for one mail account, as a user of its own, confined before its first word: no file, no other port, no program. TLS always; a certificate that fails is never taken by itself; what a server sends is bounded and made
+  harmless; a message is "sent", "not sent" or "not known", never guessed. `rudolf-netprog.h`, which `rudolf-oauth` and `rudolf-davfs` share, can confine to two ports now; theirs is unchanged. New: `mail165_t.sh` (88, 7 with a real Dovecot, 27 with a protection taken
+  out), `mailfuzz165_t.sh`, the stand-in `fixtures/mailserver.py`, and the workflow "Dasher's mail helper". The design is at the end of the plan's Part 12.
 - **A Windows installer's shortcut on the desktop is no longer refused** (0x80070005; Starport GE's setup on the owner's Asus; 1.6.5 Part 29, item 6, task LF). Wine makes a Windows program's Desktop a link to the account's own, which
   the walls around Windows programs keep closed, so the shortcut failed and the setup said so. Just before Wine starts, and inside the walls already, `rudolf-debian` makes it a folder of Wine's own, `users/rudolf/Desktop` in Wine's C: drive (`wc_desktop`, `rudolf-winecage.h`);
   in a Wine folder made for the first time it is there before Wine is. The account's Desktop stays closed: a launcher written there would start outside the walls. Only the link goes, so what a Windows program saved on your Desktop earlier is still there, and what it saves

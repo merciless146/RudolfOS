@@ -849,6 +849,8 @@ to be looked at properly before a release that carries it.
    checked against the system's store, never "accept anyway" without the person's explicit choice per server and a warning.
    A C or Rust library chosen in the first PR from what Debian carries (libetpan, or a small IMAP client of Rudolf's own over
    OpenSSL), with its licence and size named.
+   **Step 1 of 2 built** (task DA, 2027-01-02, `dasher165-helper`): the design ("Dasher: the design", at this part's end), the helper
+   `rudolf-mail` and item 8's server. It is in no release yet: step 2 brings its keeper, its user and rudolfd's `mail/*` requests.
 2. **Signing in.** OAuth 2.0 for Gmail and Outlook.com when Rudolf OS has its own registered client (Google's verification for
    mail scopes is the owner's step: what it needs is written down for the owner first); until then, and for every other
    provider, the server's own sign-in with an app password (the account page saying where each provider makes one).
@@ -932,6 +934,83 @@ to be looked at properly before a release that carries it.
   provider's; read, reply, send with an attachment; a newsletter's pictures stay hidden until allowed; a mail with an attachment
   opens it through the download check; sign out and back in: the mail is there and no password was asked for again; an encrypted
   message exchanged with someone who uses Thunderbird, and the key's backup brought back.
+
+#### Dasher: the design (items 1, 3 to 6a and 8; Claude, task DA, 2027-01-02)
+**In short.** Three programs, each knowing as little as it can: one talks to the mail server and never looks into a message; one looks into messages and has
+neither network nor password; rudolfd passes requests on and reads no mail. What is written "item N" below is still to be built.
+
+**The library: none for IMAP and SMTP, OpenSSL for TLS.**
+| | licence | size | why, or why not |
+|---|---|---|---|
+| **A small client of Rudolf's own over OpenSSL 3** (chosen) | GPL-2.0-or-later; OpenSSL Apache-2.0 | 66 KB; libssl and libcrypto are in the base layer already (libcurl needs them) | it speaks only what Dasher needs (15 commands of IMAP, 7 of SMTP), every limit is ours, and it is fuzzed here |
+| libetpan 1.9.4 | BSD | 0.9 MB, and Berkeley DB, GnuTLS, SASL and liblockfile with it | much more than is needed (NNTP, POP3, mbox, feeds), and a second TLS library |
+| libcurl | curl's | there already | no IDLE; its IMAP gives back only part of an answer; no say over what a server may send |
+
+**Who does what**
+| | what it has | what it never has |
+|---|---|---|
+| `rudolf-mail run`, one for each mail account (user `rmail`, **962**) | that account's password (or token), the network to its two ports | another account's password, a file (from item 3 on: its own mail folder), a look into a message |
+| `rudolf-mail read` (item 4; the same user) | the mail folder to read, one message at a time | the network, a password, anything to write |
+| The keeper (root's, `accounts mail-open`, as the clouds' and the sign-in's are) | the password from the keyring, for as long as handing it over takes; the folder's descriptor | what a server or a message says |
+| rudolfd (`rudolfd-mail.inc`, step 2) | its token, peer check and confinement; whose account it is; short JSON answers | a password but on its way in, a message's own text unparsed |
+| The page | what the reader made of a message, in a frame without scripts (item 4) | a password, a message as it came |
+
+**Its own user, not the account's, and not through rudolf-launchd** (item 1 said the account's). As the account's user every program of the account could
+look into it or signal it, and could read the mail it keeps. `rudolf-davfs` and `rudolf-oauth` are made this way already, and the keeper's code is theirs.
+The mail folder (item 3) lies in the account's encrypted home and belongs to `rmail` alone, so the account's Linux apps and Windows programs cannot read the
+mail; the keeper opens it and hands its descriptor over, since `rmail` cannot enter a home.
+
+**The confinement** (`confine_ports`, `rudolf-netprog.h`), before the first word to the network and for good: Landlock with the name service's five files and
+TCP to the account's two ports and 53; a list of system calls; no capability, no new program or process, no memory made executable, no local socket of its own.
+(Landlock knows ports, not computers: that it speaks only to the servers it was given is its own doing.)
+
+**TLS always:** from the start (993, 465) or by STARTTLS before anything else is said (143, 587), 1.2 or newer. A server that does not offer it is told nothing. What came
+before the encryption is thrown away; words sent ahead of it, or "signed in already", end the connection.
+**"Accept anyway":** a certificate that fails is never taken by itself. The answer has its SHA-256 and why (made by itself, another name, expired, not known). If the person
+accepts it, the keeper gives that very fingerprint for that one server from then on; another certificate is asked about again.
+
+**rudolf-mail's requests** (step 1; the list in `rudolf-mail.c`'s head is the one that counts): `check`, `folders`, `list`, `source`, `flag`, `move`, `delete`, `search`, `send`. Each is one
+connection to a socket in a folder only root may enter, and root alone is answered. Messages are named by folder, UIDVALIDITY and UIDs one by one: never a range, and a folder made
+anew is "changed". Every answer ends with a mark, so one that was cut off is known.
+
+**rudolfd's requests** (step 2, each for the account signed in alone; Guest and nobody 403; changes refused while the screen is locked)
+| request | what it does |
+|---|---|
+| `GET mail` | the mail accounts: id, address, name, servers, `ok`, `again` (the password is wanted anew) or why not; never a password |
+| `GET mail/find?address=A` | the servers for an address: Dasher's own list, then the provider's autoconfig (HTTPS); item 2 |
+| `POST mail/add` | the settings and the password in the body: tried first (`check`), then kept |
+| `POST mail/trust?id&server&cert` | "accept anyway", for that server and that fingerprint, after the page's warning |
+| `POST mail/remove?id` | closed; its folder and its keyring entries deleted |
+| `GET mail/folders`, `mail/list`, `mail/search` | as above; the list's sender, subject and date are read by the reader |
+| `GET mail/message?id&f&v&u` | what the reader made of it: headers, text, safe HTML, its attachments' names and sizes; item 4 |
+| `POST mail/save?...&part=N` | an attachment, by Oracle's downloads' own way; item 5 |
+| `POST mail/flag`, `mail/move`, `mail/delete` | as above |
+| `POST mail/send?key=K`, `GET mail/outbox`, `POST mail/outbox?key&do=again|leave` | the outbox; only with item 6a, never before |
+| events `mail {"a":"new"|"state"|"outbox","id"}` | never with a sender or a subject in them |
+
+**What is kept, and where**
+| what | where | until |
+|---|---|---|
+| password | the account's keyring, `mail-ID`, sealed as the sign-ins are (Part 14, item 1b), so that the account's programs cannot read it there | the mail account is removed |
+| accepted certificates, servers, address | the keeper's own record beside it | the same |
+| messages, lists, outbox | the account's encrypted home, `rmail`'s folder; item 3 | the same |
+| a token (item 2) | `rudolf-mail`'s memory; asked of `accounts oauth-give ID mail` by the keeper | it runs out |
+
+**Sending** (items 6 and 6a live by this; `rudolf-mail` has it, nothing offers it). The answer is one of five, never a guess: `sent`; `refused` and `later` (the server said no: safe to send again);
+`notsent` (cut off before the message's last line: no server takes a message without it); `unknown` (cut off after it, before the answer). A short message cut off in the middle
+is mostly `unknown`: this computer had handed all of it to the network before the cut was noticed. One recipient refused: nothing is sent to any, and it is said which. A lone CR or LF is made a whole
+line end, so that no server can see a second message inside this one.
+
+**Against a hostile server** (limits, all tried): an answer 2 MB, all answers to one command 16 MB, a line 64 KB, lists 32 deep, a message 50 MB in pieces of 256 KB, 60 s for an answer; 2000 folders, 200 messages a
+list, 500 found. Its words are shown without control characters, and without those that turn text round. A wrong password is tried once, not again until there is a new one (a row of them locks accounts).
+
+**Tests:** `mail165_t.sh` (the stand-in `fixtures/mailserver.py`, and a real Dovecot), with `MAIL_MUT=1` each of 27 protections taken out in turn; `mailfuzz165_t.sh`; workflow "Dasher's mail helper".
+
+**The pull requests from here:** (2) the keeper, the user, rudolfd's requests and the keyring, still without sending; (3) items 3, 4 and 5; (4) items 6 and 6a; (5) item 7, with IDLE
+(a second connection that only waits); (6) item 2; (7) item 6b. Nothing of Dasher is in a menu, or runs, before 1, 3, 4, 5, 6 and 7 are there.
+
+**For the owner to overrule:** the mail kept under its own user (a copy of the home made by hand then has no mail in it: the mail is still on the server); all or none when one recipient is refused (other programs
+send to the rest); mail servers that offer no TLS are not supported at all.
 
 ### Part 13. Subpixel (coloured) text on the native desktop (the owner, 2026-12-22: "Put B on the roadmap for 1.6.5")
 From 1.6.4's Part 27, whose finding this starts from. Rudolf OS smooths text in grey on every desktop, so nothing is wrong today:
