@@ -963,7 +963,7 @@ neither network nor password; rudolfd passes requests on and reads no mail. What
 **Who does what**
 | | what it has | what it never has |
 |---|---|---|
-| `rudolf-mail run`, one for each mail account (user `rmail`, **962**) | that account's password (or token), the network to its two ports | another account's password, a file (from item 3 on: its own mail folder), a look into a message |
+| `rudolf-mail run`, one for each mail account (user `rmail`, **963**; 962 is the X server's, docs/xorg-rootless-1.6.5.md) | that account's password (or token), the network to its two ports | another account's password, a file (from item 3 on: its own mail folder), a look into a message |
 | `rudolf-mail read` (item 4; the same user) | the mail folder to read, one message at a time | the network, a password, anything to write |
 | The keeper (root's, `accounts mail-open`, as the clouds' and the sign-in's are) | the password from the keyring, for as long as handing it over takes; the folder's descriptor | what a server or a message says |
 | rudolfd (`rudolfd-mail.inc`, step 2) | its token, peer check and confinement; whose account it is; short JSON answers | a password but on its way in, a message's own text unparsed |
@@ -2763,6 +2763,9 @@ All three engines. *Built 2027-01-01 (`acctpic165`): items 1 to 4.*
 4. **Next, with the owner:** one more start with the driver on a beta that has items 1 and 3, left alone for three minutes; then `/persist/var/log/trial`.
 5. *Built, and confirmed on the card with Claude's window (2027-01-01):* with the open driver, Debian's programs draw with the same newer driver as the screen (`nvk_wanted` in `rudolf-debian.c`), for the striped windows of Starport and Claude.
 6. *Built (task LF, 2027-01-02, branch lf165-winedesk), to be tried on the Asus with a setup such as Starport GE's* (the walls around Windows programs, `rudolf-winecage.h`, `wc_desktop`): an installer's shortcut on the desktop is refused, and setups such as Starport GE's say so in an error (0x80070005; the owner's photo, 2027-01-01). Wine's `users/NAME/Desktop`, a link to the account's Desktop, becomes a folder of Wine's own, also in a Wine folder made for the first time; the account's Desktop stays closed. Tried with the real Wine (`winecage164_wine_t.sh` 5 to 7: 0x80070005 before, made now). Still so: Wine's own copy of such a shortcut for the account's Desktop (a launcher) stays refused, as it would start outside the walls; the Start menu's entry is the one to use.
+7. *Built (2027-01-02, to be tried on the Asus with the Library's rudolf-wine +rudolf3):* Starport GE's crash when it connects, the game's own mistake with the answer of `gethostbyname` (`iso/wine/patches/0002`).
+8. **Open: the Asus stopped by itself on 2027-01-01 at 20:56** (beta 2027010200, the open driver, the compositor switched on, Roblox's player started in Wine 50 s before). Nothing was logged: no error of the kernel's, no end of the desktop's, no shutdown. If it happens again: what
+   the screen showed, whether the pointer moved, and the same work once with the compositor off. In the same log, ten times, pixman's "Invalid rectangle passed", from the desktop or a program it started: a rectangle of negative size, harmless by itself, its place not found.
 
 ## The order
 The owner, 2026-12-23: "Write the proper order for the 1.6.5 plan, and account for Dasher and Part 14 as part of the order
