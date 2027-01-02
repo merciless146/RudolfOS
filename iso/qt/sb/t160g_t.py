@@ -274,6 +274,12 @@ try:
         return js("(()=>{const o=document.querySelector('.wo62f');return o?String((o.querySelector('h3')||{}).textContent||'')+' / '+String((o.querySelector('.wo62fl')||{}).textContent||'').replace(/\\s+/g,' ').slice(0,300):''})()", 20)
     def w32_close():
         js("(()=>{document.querySelectorAll('.wo62f .wo62fc').forEach(b=>b.click());return 1})()", 20)
+    def w32_out(cmd, t=20):
+        # (the serial console echoes a command wrapped at 80 columns, and the echo can stay in g.sh's answer;
+        #  the shell takes the quotes out, so only the real output has the BEGIN and END lines)
+        o = g.sh(f"echo B''EGIN; {cmd}; echo E''ND", t)
+        m = re.search(r'^BEGIN\n(.*)^END$', o, re.M | re.S)
+        return m.group(1) if m else ''
     basec = w32_count()
     t0 = time.time()
     r = w32_launch(); out('debian/launch?id=wine (a 32-bit Windows program):', r)
@@ -283,9 +289,10 @@ try:
         m = w32_modal()
         if isinstance(m, str) and m: why = 'the desktop said: ' + m; break
         time.sleep(3)
-    prb = g.sh(f'cat {HPROBE} 2>&1', 20).strip() if got else ''
-    res = g.sh(f'cat {HRES} 2>&1', 20) if got else ''
-    own = g.sh(f'stat -c "%u" {HRES} {HPROBE} 2>&1', 20) if got else ''
+    if got: why = None
+    prb = w32_out(f'cat {HPROBE} 2>/dev/null').strip() if got else ''
+    res = w32_out(f'cat {HRES} 2>/dev/null') if got else ''
+    own = w32_out(f'stat -c "%u" {HRES} {HPROBE} 2>/dev/null') if got else ''
     resl = [x.strip() for x in res.strip().splitlines()] if res.strip() else []
     ownok = [x.strip() for x in own.strip().splitlines()] == [UB, UB]
     out('the 32-bit program: probe', repr(prb[:80]), '| result', resl[:6], '| owner', own.replace('\n', ' ; ')[:160])
