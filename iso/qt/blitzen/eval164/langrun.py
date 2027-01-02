@@ -19,7 +19,7 @@ DOC = json.load(open(os.path.join(H, 'langs.json')))
 RUST, BLOOD = os.environ.get('RUST_DIR', '/opt/rust'), os.environ.get('BLOOD_DIR', '/opt/blood')
 FILES = {'python': 'main.py', 'cpp': 'main.cpp', 'rust': 'main.rs', 'blood': 'main.blood'}
 BUILD = {'cpp': (30, ['g++', '-std=c++17', '-O1', '-Wall', '-o', 'prog', 'main.cpp']), 'rust': (60, [RUST + '/bin/rustc', '--edition', '2021', '-O', '-o', 'prog', 'main.rs'])}
-RUN = {'python': ['python3', '-I', 'main.py'], 'cpp': ['./prog'], 'rust': ['./prog'], 'blood': ['sh', '-c', f'export PATH={BLOOD}/bin:$PATH BLOOD_CPU=generic; blood run main.blood 2>err.txt; c=$?; [ $c = 0 ] || cat err.txt; exit $c']}   # (Blood builds and starts one file in one step: 70 s for both; what its compiler says is shown when it failed)
+RUN = {'python': ['python3', '-I', 'main.py'], 'cpp': ['./prog'], 'rust': ['./prog'], 'blood': ['sh', '-c', f'export PATH={BLOOD}:$PATH BLOOD_CPU=generic; blood run main.blood 2>err.txt; c=$?; [ $c = 0 ] || cat err.txt; exit $c']}   # (Blood builds and starts one file in one step: 70 s for both; what its compiler says is shown when it failed)
 TAGS = {'python': ('python', 'py', 'python3'), 'cpp': ('cpp', 'c++', 'cc', 'cxx', 'hpp', 'c'), 'rust': ('rust', 'rs'), 'blood': ('blood',), 'html': ('html', 'htm')}
 BLOCK = re.compile(r'```([\w+#.-]*)[^\n]*\n(.*?)(?:```|\Z)', re.S)
 

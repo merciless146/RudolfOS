@@ -18,7 +18,7 @@ rust) # the version Debian 13 has (Part 23, item 3); its sum as static.rust-lang
 blood) # the newest release on 2027-01-02; its sum as its release page gives it
 	get https://github.com/anomalyco/blood/releases/download/v0.0.22/blood-0.0.22-linux-x86_64.tar.gz f2189452575967f00d754e8a9c67dc6a915f9d8e8110b65514dcf52547e20b7b "$W/b.tar.gz"
 	D=${BLOOD_DIR:-/opt/blood}; sudo mkdir -p "$D"; sudo tar -xzf "$W/b.tar.gz" -C "$D" --no-same-owner
-	"$D/bin/blood" --version;;
+	"$D/blood" --version;;
 *) echo "langtools.sh rust|blood"; exit 1;;
 esac
 rm -rf "$W"
