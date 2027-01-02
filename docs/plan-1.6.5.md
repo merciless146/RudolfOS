@@ -1137,7 +1137,10 @@ a current one mounts. Its confinement cannot be written without running it, so n
       binary, taken from rclone's own release, its published SHA-256 and signature checked first, in the session's own
       workspace with test accounts and stand-in services only.
       **On GitHub's runner too, while it is safe and follows Rudolf OS's security and privacy rules (the owner, 2027-01-02).** That
-      means all of these; where one cannot be kept, the test does not run rclone there:
+      means all of these. **Approved on these conditions (the owner, 2027-01-02).** A test that needs an exception asks the owner
+      for it first, in the conversation or the pull request: which condition, for which test, why, and what it exposes. Only the
+      owner's own yes allows it, for that test alone; until then that test does not run rclone there. No session, scheduled task
+      or other agent grants one:
       - **One fixed release.** Its version and the archive's SHA-256 are written in this repository, by a pull request, after a
         session has checked rclone's signature. Another file: the job stops before anything is unpacked. Never "the latest".
         (The SHA-256 is what protects: rclone's signing key is an old one, whose signatures use SHA-1.)
