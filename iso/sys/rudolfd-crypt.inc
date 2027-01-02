@@ -614,12 +614,13 @@ static int crypt_test_recovery(void)
  *                                  (Secure Boot as it is now) and the PIN (rudolf-unlock's tpm-seal, built as disktpm): keyslot 2
  *                                  and the header's token "rudolf-tpm2" (id 2), replacing any before; then the PIN tried once
  *                                  (test-pin) to prove it opens it, or both taken out again. Refused when Secure Boot is off (PCR
- *                                  7 would then hold nothing worth sealing to) or there is no TPM 2.0.
+ *                                  7 would then hold nothing worth sealing to), there is no TPM 2.0, or (1.6.5) it holds no SHA-256
+ *                                  measurement of Secure Boot; what was set before stays as it was.
  *   drives-home crypt-tpm-off      the current passphrase or the recovery key on standard input: keyslot 2 and the token removed
  *                                  (the passphrase and the recovery key, keyslots 0 and 1, never touched)
- *   drives-home crypt-tpm-status   one line of JSON: {"chip","pin","state":"none|ok|changed|locked|nochip","left"} (Settings' row;
+ *   drives-home crypt-tpm-status   one line of JSON: {"chip","pin","state":"none|ok|unbound|changed|locked|nochip","left"} (Settings' row;
  *                                  "changed": PCR 7 moved since, the start-up asks for the passphrase and the page offers to set the
- *                                  PIN again)
+ *                                  PIN again; "unbound", 1.6.5: the PIN opens it, but the TPM holds no measurement of Secure Boot)
  * Statuses as the other modes: 0 done, 2 refused, 3 the key does not open it, 5 not done, 6 not encrypted. */
 static char cr_tpmbin[PATH_MAX] = "/usr/lib/rudolf/root/disktpm";
 #define CR_SB_VAR "/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c"
@@ -701,6 +702,7 @@ static int crypt_tpm_pin(void)
 	if (r || !sec || strlen(sec) != 64 || !tok) {
 		explicit_bzero(out, sizeof out); explicit_bzero(k, sizeof k); explicit_bzero(pin, sizeof pin);
 		const char *e = strstr(err, "rudolf-unlock: ") ? strstr(err, "rudolf-unlock: ") + 15 : err;
+		if (r == 9) return cr_say(2, "%.200s", e);
 		return cr_say(r == 7 ? 2 : 5, r == 7 ? "This computer has no TPM 2.0 that answers, so a PIN cannot be set." : "The TPM could not keep the key: %.200s", e);
 	}
 	/* keyslot 2 and the token: the old ones first (the passphrase and the recovery key open it throughout) */

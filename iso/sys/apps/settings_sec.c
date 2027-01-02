@@ -201,6 +201,9 @@ static void fde_tpm(RuiJ *s)
 		bbtn(r, "Stop using the PIN…", 0, G_CALLBACK(on_go), "fdepinoff", "fdepinoff", 1); }
 	else if (!strcmp(st, "nochip") || !chip) { p_line("The TPM does not answer, so the PIN cannot be used. The passphrase opens the disk.", 0, 0, 0, 0);
 		bbtn(r, "Stop using the PIN…", 0, G_CALLBACK(on_go), "fdepinoff", "fdepinoff", 1); }
+	else if (!strcmp(st, "unbound")) { p_line("On, but not tied to Secure Boot: this computer's TPM holds no SHA-256 measurement of it, so the PIN opens the disk whatever Secure Boot is set to.", 0, 0, 0, 0);
+		p_line("The passphrase and the recovery key still open the disk. If the firmware's settings have SHA-256 for the TPM, turn it on and set the PIN again.", 1, 0, 0, 0);
+		bbtn(r, "Stop using the PIN…", 0, G_CALLBACK(on_go), "fdepinoff", "fdepinoff", 1); }
 	else { p_line("On: the PIN is asked at every start. The passphrase and the recovery key still open the disk.", 0, 0, 0, 0);
 		if (left >= 0) { char *l = g_strdup_printf("Wrong PINs the TPM still takes before it stops for a while: %.0f.", left); p_line(l, 1, 0, 0, 0); g_free(l); }
 		bbtn(r, "Change the PIN…", 0, G_CALLBACK(on_fdepin), "change", "fdepin", 1); bbtn(r, "Stop using the PIN…", 0, G_CALLBACK(on_go), "fdepinoff", "fdepinoff", 1); }

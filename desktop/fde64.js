@@ -197,6 +197,9 @@ function fdeTpmRows(box,t,adm){
   btn('Stop using the PIN…','fdepinoff',()=>fdePinOffDlg())}
  else if(st=='nochip'||!t.chip){line('The TPM does not answer, so the PIN cannot be used. The passphrase opens the disk.');
   btn('Stop using the PIN…','fdepinoff',()=>fdePinOffDlg())}
+ else if(st=='unbound'){line("On, but not tied to Secure Boot: this computer's TPM holds no SHA-256 measurement of it, so the PIN opens the disk whatever Secure Boot is set to.");
+  line("The passphrase and the recovery key still open the disk. If the firmware's settings have SHA-256 for the TPM, turn it on and set the PIN again.",1);
+  btn('Stop using the PIN…','fdepinoff',()=>fdePinOffDlg())}
  else{line('On: the PIN is asked at every start. The passphrase and the recovery key still open the disk.');
   if(typeof t.left=='number'&&t.left>=0)line(`Wrong PINs the TPM still takes before it stops for a while: ${t.left}.`,1);
   btn('Change the PIN…','fdepin',()=>fdePinDlg('change'));btn('Stop using the PIN…','fdepinoff',()=>fdePinOffDlg())}

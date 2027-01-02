@@ -69,6 +69,7 @@ printf '%s' "$PW" > /tmp/k0; printf '%s' "$RK" > /tmp/k1; cryptsetup luksAddKey 
 U=$(cryptsetup luksUUID /dev/vda3)
 printf '%s' "$PW" | cryptsetup open --key-file=- /dev/vda3 rudolfdata; @MKE2FS@ -q -t ext4 /dev/mapper/rudolfdata; mount -t ext4 /dev/mapper/rudolfdata /persist
 mkdir -p /persist/etc; echo "luks:$U" > /persist/etc/rudolfdata.guid; echo yes > /persist/etc/installed
+tpmext 7 9 >/dev/null   # (this guest's firmware may measure nothing of Secure Boot: 1.6.5 sets no PIN then)
 o=$($DH crypt-tpm-status); ok "0. the running system: encrypted, a TPM, no PIN yet" "$(echo "$o" | grep -q '"chip":true,"pin":false,"state":"none"' && echo 1)" "$o"
 o=$(printf '%s\n%s\n' "$PW" 4711235 | $DH crypt-tpm-pin; echo "rc=$?"); s=$($DH crypt-tpm-status)
 ok "1. Settings' request (crypt-tpm-pin): set, through /dev/tpmrm0; keyslots 0, 1 and 2, the token; the state ready" "$(echo "$o" | grep -q '^set' && echo "$o" | grep -q 'rc=0' && [ "$(cryptsetup luksDump /dev/vda3 | grep -Ec '^  [012]: luks2')" = 3 ] && cryptsetup luksDump /dev/vda3 | grep -q 'rudolf-tpm2' && echo "$s" | grep -q '"state":"ok"' && echo 1)" "$o / $s"
