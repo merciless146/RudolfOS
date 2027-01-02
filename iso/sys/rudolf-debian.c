@@ -21,6 +21,7 @@
  *   rudolf-debian deb FILE.deb              (1.5.6) install a package from a file, with what it needs (apt-get)
  *   rudolf-debian runfile appimage|bin FILE (1.5.7) run a Linux program that needs no installing, as the user
  *   rudolf-debian keepfile FILE NAME        (1.5.7) ...and put it in the Start menu (a launcher of the person's)
+ *   (1.6.5: packages' services inside Debian, and its systemctl: rudolf-svc.c, given to Debian by rudolf-svchook.h)
  *   rudolf-debian devices                   (1.5.7) cameras and controllers plugged in since Debian started
  *   rudolf-debian winefolders               (1.6.4 Part 9, item 6) the folders each Windows program may use beside its
  *                                           Wine folder (JSON; rudolf-winecage.h has the list's file and the walls)
@@ -247,6 +248,7 @@ static void scanners_share(void)
 	struct stat st; if (lstat(SCAN_SHARE, &st) || !S_ISREG(st.st_mode) || stat(ROOT "/etc/sane.d", &st) || !S_ISDIR(st.st_mode)) return;
 	if (!bindmnt(SCAN_SHARE, ROOT "/etc/sane.d/airscan.conf", 0)) mount(NULL, ROOT "/etc/sane.d/airscan.conf", NULL, MS_REMOUNT | MS_BIND | MS_RDONLY, NULL);
 }
+#include "rudolf-svchook.h"   /* 1.6.5 (plan-1.6.5 Part 10, item 1): services inside Debian, and systemctl (rudolf-svc.c) */
 static pid_t keeper_pid(void)
 {
 	char *t = slurp(INITPID, NULL); if (!t) return 0; pid_t p = atoi(t); free(t);
@@ -397,6 +399,7 @@ homed:
 			"x-scheme-handler/https=rudolf-open.desktop\nx-scheme-handler/mailto=rudolf-open.desktop\ntext/html=rudolf-open.desktop\napplication/xhtml+xml=rudolf-open.desktop\n");
 	}
 	sudo_current(); cnf_current();   /* 1.6.3 */
+	svc_bind();   /* 1.6.5 */
 	sethostname("rudolf", 6);
 	if (chdir(ROOT)) KFAIL(15);
 	mkdir(".oldroot", 0700);
@@ -447,11 +450,13 @@ static pid_t start(void)
 	k = keeper_pid(); if (!k) die("the Debian sandbox did not start");
 	if (acct_mode()) { if (acct_binds(k)) { stop(); die("the account's folder could not be given to Debian"); } }
 	else cmd_rebind();   /* 1.5.6: the signed-in account's folders */
+	svc_boot(k);   /* 1.6.5: the services this account enabled */
 	return k;
 }
 static void stop(void)
 {
 	pid_t k = keeper_pid(); if (!k) return;
+	svc_shutdown(k);   /* 1.6.5: its services end first */
 	kill(k, SIGKILL);
 	for (int i = 0; i < 50 && keeper_pid(); i++) usleep(100000);
 	unlink(INITPID); unlink(INITUID);
@@ -572,7 +577,7 @@ static int run_only(const char *dir)
 }
 static pid_t enter(int root, const char *cwd)
 {
-	pid_t k = start();
+	pid_t k = enter_k ? enter_k : start();
 	const char *ns[] = {"user", "mnt", "uts", "ipc", "pid"};
 	int fds[5]; char p[64];
 	for (int i = 0; i < 5; i++) { snprintf(p, sizeof p, "/proc/%d/ns/%s", k, ns[i]); if ((fds[i] = open(p, O_RDONLY | O_CLOEXEC)) < 0) die("cannot reach the sandbox"); }
