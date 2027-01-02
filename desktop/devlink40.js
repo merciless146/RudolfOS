@@ -31,7 +31,7 @@ html.dlban body.top .flyout{top:${52+DEVLH}px}html.dlban body.top #ntoasts{top:$
 html.dlban body .win.emubl,html.dlban body .rudolf-fs{top:${DEVLH}px!important;height:calc(100*var(--vh1,1vh) - ${DEVLH}px)!important}`;document.head.appendChild(st)}
 function devlRoom(on){const H=document.documentElement;if(H.classList.contains('dlban')==!!on)return;
  const D=$('#desk');if(D)D.style.setProperty('transition','none','important');   /* (Reduce motion gives everything a very short transition: the desktop's new size is read at once here) */
- H.classList.toggle('dlban',!!on);if(D)wins.forEach(W=>{const e=W.el;if(e&&e.classList.contains('max')){e.style.width=D.clientWidth-6+'px';e.style.height=D.clientHeight-6+'px'}});
+ H.classList.toggle('dlban',!!on);if(D)wins.forEach(W=>{const e=W.el;if(e&&e.classList.contains('max'))maxFit(e)});
  if(D){D.clientHeight;D.style.removeProperty('transition')}dispatchEvent(new Event('resize'))}
 function devlBanner(s){let b=document.getElementById('devlinkBanner');
  if(devlOneApp())s=null;

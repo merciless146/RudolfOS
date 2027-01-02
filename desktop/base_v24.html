@@ -388,6 +388,11 @@ let z=10,wins=[],cur=null;
 /* (1.6.5 Part 6, item 5) how many of the pointer's points one px is while a window, an icon or a widget is dragged or sized: Display scaling's zoom, where the browser measures with it
    (Chromium; not every WebKit). Without it a window went 50 points for the pointer's 40 at 125 % */
 const dragZ=()=>{const z=parseFloat(document.documentElement.style.zoom)||1,D=$('#desk');return z!=1&&D&&D.offsetWidth&&Math.abs(D.getBoundingClientRect().width/D.offsetWidth-z)<.05?z:1};
+/* (1.6.5, the owner, 2027-01-01: "The edge of the screen also appears to not fill when the window is maximized") a maximized window fills #desk to
+   its edges, its own edge (1 px, 2 in high contrast) with it. Until now 4 px were left free at the right, and at the bottom beside or below a
+   taskbar. #desk goes 4 px under a taskbar at the bottom; the window ends where that begins. rudolf-native.c max_geom does the same */
+function maxFit(el){const D=$('#desk');if(!D)return;const c=getComputedStyle(el),n=a=>parseFloat(c[a])||0,B=document.body.classList,under=['top','left','right'].some(k=>B.contains(k))?0:4;
+ el.style.width=D.clientWidth-n('borderLeftWidth')-n('borderRightWidth')+'px';el.style.height=D.clientHeight-under-n('borderTopWidth')-n('borderBottomWidth')+'px'}
 function win(title,icon,w,h,opts={}){
  const el=document.createElement('div');el.className='win raise';
  /* display scaling zooms the page: innerWidth is in unzoomed pixels, window sizes in zoomed ones */
@@ -403,7 +408,7 @@ function win(title,icon,w,h,opts={}){
  W.focus=()=>{wins.forEach(o=>{o.el.classList.toggle('act',o==W);o.tb.classList.toggle('on',o==W)});el.style.zIndex=++z;W.min=false;el.style.display='flex'};
  W.close=()=>{try{if(W.onclose&&W.onclose()===false)return}catch(err){console.warn('onclose',err)}el.remove();tb.remove();wins=wins.filter(o=>o!=W);const l=wins.filter(o=>!o.min&&!(typeof wsSusp=='object'&&wsSusp[o.ws])).pop();l&&l.focus()};   /* (1.6.3 Part 29, item 5: never one of a suspended workspace) */
  let pre;
- el.querySelector('.mx').onclick=()=>{if(el.classList.toggle('max')){pre=el.style.cssText;el.style.cssText=`left:0;top:0;width:${$('#desk').clientWidth-6}px;height:${$('#desk').clientHeight-6}px;z-index:${z}`}else el.style.cssText=pre;};
+ el.querySelector('.mx').onclick=()=>{if(el.classList.toggle('max')){pre=el.style.cssText;el.style.cssText=`left:0;top:0;z-index:${z}`;maxFit(el)}else el.style.cssText=pre;};
  el.querySelector('.mn').onclick=()=>{W.min=true;el.style.display='none';tb.classList.remove('on')};
  el.querySelector('.cl').onclick=W.close;
  tb.onclick=()=>{W.min||tb.classList.contains('on')?(W.min?W.focus():el.querySelector('.mn').click()):W.focus()};

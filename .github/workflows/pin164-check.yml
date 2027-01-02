@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   pull_request:
     types: [opened, synchronize, reopened, closed]
-    paths: ['desktop/desk54.js', 'desktop/files25.js', 'desktop/appprops56.js', 'desktop/shell25.js', 'desktop/apps25a.js', 'desktop/oneapp59.js', 'iso/sys/rudolf-native.c',
+    paths: ['desktop/base_v24.html', 'desktop/devlink40.js', 'iso/qt/shell2/maxfill165_t.js', 'desktop/desk54.js', 'desktop/files25.js', 'desktop/appprops56.js', 'desktop/shell25.js', 'desktop/apps25a.js', 'desktop/oneapp59.js', 'iso/sys/rudolf-native.c',
       'iso/qt/shell2/pin164_t.js', 'iso/qt/shell2/iconprops165_t.js', 'iso/qt/shell2/pin164_steps.js', 'iso/qt/webkit/pin164_ci.py', 'iso/qt/native/pin164_t.js', '.github/workflows/pin164-check.yml']
 permissions: {contents: read}
 concurrency:
@@ -26,7 +26,7 @@ jobs:
       - name: "pin164_t.js: Settings unpinned, then pinned again from its desktop icon, Properties, the Start menu, its window and File Explorer; two accounts"
         run: NODE_PATH=$PWD/node_modules node iso/qt/shell2/pin164_t.js "" out
       - name: "The Start menu's and the desktop icons' other checks still pass"
-        run: for t in startmenu56_t.js deskicons_t.js iconprops165_t.js; do NODE_PATH=$PWD/node_modules node iso/qt/shell2/$t || exit 1; done
+        run: for t in startmenu56_t.js deskicons_t.js iconprops165_t.js maxfill165_t.js; do NODE_PATH=$PWD/node_modules node iso/qt/shell2/$t || exit 1; done
   lite:
     if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
