@@ -61,7 +61,7 @@ go; w8 pwfield 400; typepw; w8 '[ "$(st user)" = Ann ] && grep -q "^hit vol" $D/
 prog a $T/eye win 500 200 700 500 ffffff 1800; nap 1.2; set -- $(frame a); X=$1; Y=$2; FW=$3; FH=$4; early; shot one-with; off; shot one-without; on; nap 0.7
 a=$(noff one-with one-without 1 0 0 1920 $Y); b=$(noff one-with one-without 1 0 $((Y + FH)) 1920 300); c=$(noff one-with one-without 1 0 $Y $X $FH); d=$(noff one-with one-without 1 $((X + FW)) $Y 400 $FH); m=$(noff one-with rest 1 0 0 1920 1030)
 ok "1. a window alone on the desktop: its shadow round it as without the compositor" "$([ "$a $b $c $d" = "0 0 0 0" ] && [ $m -gt $((FW * FH + 20000)) ] && echo 1)" "$a $b $c $d differ, $m of it, frame $X $Y $FW $FH"
-E=9ca3af; x1=$((X + FW - 1)); y1=$((Y + FH - 1)); set -- $(see one-with $X,$Y $x1,$Y $X,$y1 $x1,$y1 $((X + FW / 2)),$y1 $x1,$((Y + FH / 2))); w=$(see one-without $X,$Y $x1,$y1)
+E=9ca3af; E0=$E; x1=$((X + FW - 1)); y1=$((Y + FH - 1)); set -- $(see one-with $X,$Y $x1,$Y $X,$y1 $x1,$y1 $((X + FW / 2)),$y1 $x1,$((Y + FH / 2))); w=$(see one-without $X,$Y $x1,$y1)
 dk=; for c in $1 $2 $3 $4; do q=$(left $c 224466); [ $q -le 100 ] && [ $q -ge 70 ] || dk="$dk $c"; done
 ok "2. its four corners show the desktop in its shadow, not the window (without the compositor: white); its edge is where it was" "$([ -z "$dk" ] && [ "$5 $6" = "$E $E" ] && [ "$w" = "ffffff ffffff" ] && echo 1)" "$* ($w without)"
 # (the edge crosses the corner's diagonal 2.3 points in: there a point is mostly of its colour, and three further in the program's own)
@@ -93,6 +93,10 @@ prog a $T/eye win 500 200 700 500 ffffff 1800; nap 1.5; early; shot live; kill -
 ok "11. the compositor killed: the desktop draws the shadows again; started again: they are its own, not twice" "$([ "$a $b" = "0 0" ] && echo 1)" "$a $b"   # (to the left of the notification that says so)
 prog f $T/probe full ff00ff 33aa66 60 900; w8 'grep -q "^client .*full=1" $D/state' 50; nap 1; shot full; a=$(see full 0,0 1919,0 0,1079 1919,1079 500,200); b=$(cs direct); end f; nap 1; shot full-after; c=$(noff full-after live 0 0 0 1920 1030)
 ok "12. a full-screen window has none, and square corners; after it the other's are there" "$([ "$a" = "33aa66 33aa66 33aa66 33aa66 33aa66" ] && [ "$b" = 1 ] && [ "$c" = 0 ] && echo 1)" "$a, direct $b, $c"
+# (the owner, 2027-01-02: square corners for a maximized window, so that nothing of the desktop is seen in them)
+big() { xdotool mousemove $1 $2 click --repeat 2 --delay 80 1; w8 "grep -q '^client .*max=$3' $D/state" 50; away; nap 1; }; cor() { set -- $(frame a) $1; see $5 $1,$2 $(($1 + $3 - 1)),$2 $1,$(($2 + $4 - 1)) $(($1 + $3 - 1)),$(($2 + $4 - 1)); }
+big $((X + 200)) $((Y + 15)) 1; shot big-with; v=$(frame a); a=$(cor big-with); off; nap 0.3; shot big-without; b=$(cor big-without); on; nap 0.7; big 300 15 0; early; shot big-after; c=$(noff big-after live 0 0 0 1920 1030)
+ok "12b. maximized: its edge in all four corners, with the compositor and without it; round again after" "$([ "$a" = "$E0 $E0 $E0 $E0" ] && [ "$b" = "$a" ] && [ "${v% *}" = "0 0 1920" ] && [ "$c" = 0 ] && echo 1)" "$a; $b; $v; $c"
 $T/eye see 3 $((X - 6)),$((Y + 60)) $((X + 200)),$((Y + FH + 6)) > $T/eye1 & E=$!; nap 0.4; xdotool key super+l; w8 '[ "$(st locked)" = 1 ] && pwfield' 100; wait $E; z="$(see live $((X - 6)),$((Y + 60)) $((X + 200)),$((Y + FH + 6)))"
 a=$(awk -v z="$z" '/^looks/ {next} {split(z, q, " ")} $3 " " $4 == z {if (gone) back++; seen = 1; next} seen {gone = 1; if ($3 == q[1] || $4 == q[2]) part++} END {print seen + 0, gone + 0, back + 0, part + 0}' $T/eye1); ok "13. locked: gone at once with the window, and not seen again" "$([ "${a% *}" = "1 1 0" ] && [ ${a##* } -le 1 ] && echo 1)" "$a for $z: $(head -c 300 $T/eye1)"   # (a look is two points, one after the other: once the lock may come between them)
 typepw; w8 '[ "$(st locked)" = 0 ] && [ "$(st signin)" = 0 ]' 100; nap 1
