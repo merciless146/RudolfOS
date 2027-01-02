@@ -439,6 +439,8 @@ if not os.environ.get('MK_ONLY') and not os.environ.get('MK_SAN'):
             h.write(s)
         b = subprocess.run(['sh', T + '/build', T + '/mut'], capture_output=True, text=True)
         e = run(f) if found and not b.returncode else None
+        for p in mails():   # (what was left running without the protection must not fail the next one's check)
+            os.kill(p, signal.SIGKILL)
         ok(f'M. without {what}: its check fails', e is not None, 'it passed' if found and not b.returncode else f'not taken out: {found} {b.stderr[-300:]}')
     subprocess.run(['sh', T + '/build'], check=True); e = run(c_read); ok('...and with everything back it passes', e is None, e)
 sess(None); until(lambda: not mails())
