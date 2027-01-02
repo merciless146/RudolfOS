@@ -10,7 +10,12 @@
 #     account's user, through its launcher), and the same through flatpak run as the account's and the desktop's user;
 #   - a Debian program (glxinfo and glxdraw in a Debian 13 made with debootstrap, Debian's own Mesa) run as the account
 #     (rudolf-debian run: Debian's "rudolf" is the account's user);
-#   - the display still refused to another account's user (not signed in).
+#   - the display still refused to another account's user (not signed in);
+#   - a 32-bit Windows program (winq/keep32.c, built in the test's Debian with Debian's gcc-mingw-w64-i686), with Debian's Wine
+#     and its 32-bit parts in that Debian, started the way the desktop starts one (debian/launch?id=wine) as the account: its
+#     window drawn (a QMP screendump of the screen, read as PPM, holds its fill colour) and a file written and read back; then
+#     Debian's 32-bit Wine parts moved aside (32-bit programs refused), the same launch and check fail (no window, no file, the
+#     log says why) (docs/plan-1.6.5.md Part 19, item 1; docs/keeps-working.md row 4).
 # The Flatpak installation and Debian are made here, on the test machine (network: Flathub, Debian's mirror), into the
 # RUDOLFDATA partition (/persist/flatpak, /persist/debian); the guest has no network.
 #   python3 t160g_t.py REL-DIR      (SB_PARTS and QEMU as for t150/t160; root; QEMU_ACCEL=kvm where it can)
@@ -34,7 +39,7 @@ def out(*a):
 def ok(n, c, d=''):
     R.append(bool(c)); out(('PASS ' if c else 'FAIL ') + n + (' - ' + str(d)[:1500] if d != '' and not c else ''))
 man = open(f'{REL}/manifest.txt').read(); mv = lambda k: re.search(rf'^{k} (.*)$', man, re.M).group(1)
-DMB = int(os.environ.get('T160G_MB', '7000' if STK else '4500')); DRV = os.path.abspath('int160g.img'); MEM = int(os.environ.get('MEM', '4096'))
+DMB = int(os.environ.get('T160G_MB', '9000' if STK else '7000')); DRV = os.path.abspath('int160g.img'); MEM = int(os.environ.get('MEM', '4096'))
 W = os.path.abspath('w160g'); APP = 'org.rudolfos.GLTest'; RT = '24.08'
 def sh_host(c, **kw): out('host$', c[:300]); return subprocess.run(c, shell=True, check=True, **kw)
 
@@ -72,10 +77,30 @@ sh_host(f'flatpak install --system -y --noninteractive flathub org.freedesktop.P
 sh_host(f'flatpak install --system -y --noninteractive t160g {APP}', env=env)
 if STK: sh_host('flatpak install --system -y --noninteractive flathub net.supertuxkart.SuperTuxKart', env=env, stdout=subprocess.DEVNULL)
 sh_host('flatpak list --system --columns=application,branch,runtime', env=env)
-# Debian 13 (Debian's root is 200000 on Rudolf OS, its rudolf 1000 the person's user), with Mesa and glxinfo
+# Debian 13 (Debian's root is 200000 on Rudolf OS, its rudolf 1000 the person's user), with Mesa and glxinfo, Debian's Wine
+# with its 32-bit parts (as Install Wine puts them there: wine, wine32:i386, wine64), and gcc-mingw-w64-i686 to build the
+# 32-bit Windows program here in the test (no cross compiler needed on the test machine)
 D = f'{T}/debian'
 sh_host(f'debootstrap --variant=minbase --include=mesa-utils,libgl1-mesa-dri,libgl1,libx11-6 trixie {D} http://deb.debian.org/debian', stdout=subprocess.DEVNULL)
-sh_host(f'rm -rf {D}/dev/* {D}/var/cache/apt/archives/*.deb; mkdir -p {D}/home/rudolf {D}/.oldroot {D}/opt; cp {T}/t160g/glxdraw {D}/opt/glxdraw; '
+shutil.copy(f'{HERE}/winq/keep32.c', f'{D}/tmp/keep32.c')
+# (inside the chroot as Debian's root, before it is chowned to 200000 on Rudolf OS; its own basic devices are enough)
+for _n, _d in (('null', os.makedev(1, 3)), ('zero', os.makedev(1, 5)), ('urandom', os.makedev(1, 9))):
+    if not os.path.exists(f'{D}/dev/{_n}'): os.mknod(f'{D}/dev/{_n}', 0o020000 | 0o666, _d)
+try:
+    sh_host(f'cp -L /etc/resolv.conf {D}/etc/resolv.conf 2>/dev/null || true')
+    subprocess.run(['mount', '-t', 'proc', 'proc', f'{D}/proc'], check=False)
+    sh_host(f"chroot {D} env DEBIAN_FRONTEND=noninteractive sh -c 'dpkg --add-architecture i386 && apt-get update -qq && "
+            f"apt-get install -y -qq --install-recommends wine wine32:i386 wine64 gcc-mingw-w64-i686 binutils-mingw-w64-i686 >/dev/null && "
+            f"apt-get clean && rm -rf /var/lib/apt/lists/* && wine --version && "
+            f"i686-w64-mingw32-gcc -O2 -o /tmp/keep32.exe /tmp/keep32.c -lgdi32 -luser32 -mwindows'")
+finally:
+    subprocess.run(['umount', f'{D}/proc'], check=False)
+shutil.copy(f'{D}/tmp/keep32.exe', f'{T}/t160g/keep32.exe')
+# (it must be a 32-bit PE, not a 64-bit one)
+_e = open(f'{T}/t160g/keep32.exe', 'rb').read(4096); _o = struct.unpack_from('<I', _e, 0x3c)[0]
+if _e[:2] != b'MZ' or _e[_o:_o + 4] != b'PE\0\0' or struct.unpack_from('<H', _e, _o + 4)[0] != 0x14c:
+    raise SystemExit('keep32.exe is not a 32-bit Windows program (PE I386)')
+sh_host(f'rm -rf {D}/dev/* {D}/var/cache/apt/archives/*.deb {D}/tmp/keep32.c {D}/tmp/keep32.exe; mkdir -p {D}/home/rudolf {D}/.oldroot {D}/opt; cp {T}/t160g/glxdraw {D}/opt/glxdraw; '
         f'grep -q "^rudolf:" {D}/etc/passwd || echo "rudolf:x:1000:1000::/home/rudolf:/bin/bash" >> {D}/etc/passwd; '
         f'grep -q "^rudolf:" {D}/etc/group || echo "rudolf:x:1000:" >> {D}/etc/group; echo test > {D}/etc/rudolf-debian; touch {D}/.rudolf-ready; '
         f'chown -R 200000:200000 {D}; chown -R 1000:1000 {D}/home/rudolf')
@@ -206,13 +231,116 @@ try:
     # the display authorization is kept: another account's user is refused
     o = AS(f'acct{UK}', "/persist/t160g/glxdraw; rudolf-display --xsize", 120)
     ok('7. the display is still refused to another account\'s user (not signed in)', not drew(o) and 'no display' in o, o)
+    # ---- 32-bit Windows program in Wine (docs/keeps-working.md row 4; docs/plan-1.6.5.md Part 19, item 1)
+    # The desktop starts a Windows program as debian/launch?id=wine&file=... (rudolf-debian's wine.desktop: wine start /unix FILE),
+    # as the account's user inside its Wine folder's walls (winecage); its Wine folder is the account's own home's .wine.
+    ACCD = f'/home/acct{UB}/.wine/drive_c'
+    HEXE, HPROBE, HRES, HSTOP = f'{ACCD}/KEEP32/keep32.exe', f'{ACCD}/keep32probe.txt', f'{ACCD}/keep32result.txt', f'{ACCD}/keep32.stop'
+    DEXE = '/home/rudolf/.wine/drive_c/KEEP32/keep32.exe'
+    PROBE = 'Rudolf OS 32-bit Windows program: written and read back.'
+    RESL = ['painted 1', 'write 1', 'read 1', 'match 1', 'readback ' + PROBE]
+    sh(f'mkdir -p {ACCD}/KEEP32 && cp /persist/t160g/keep32.exe {HEXE} && chown -R {UB}:{UB} /home/acct{UB}/.wine && ls -ln {HEXE}')
+    def w32_count():
+        # (the screen as a QMP screendump, PPM P6: no imaging library needed; RGB(255, 0, 254) pixels in it)
+        f = os.path.join(W, 'w32.ppm')
+        try: os.remove(f)
+        except OSError: pass
+        vm.q.cmd('screendump', filename=f, format='ppm'); time.sleep(0.4)
+        d = open(f, 'rb').read(); i = 0
+        def tok():
+            nonlocal i
+            while d[i] in b' \t\r\n': i += 1
+            j = i
+            while d[j] not in b' \t\r\n': j += 1
+            t = d[i:j]; i = j; return t
+        if tok() != b'P6': return 0
+        w, h = int(tok()), int(tok())
+        if tok() != b'255': return 0
+        pix = d[i + 1:]; n = 0
+        if len(pix) < w * h * 3: return 0
+        for k in range(0, w * h * 3, 3):
+            if abs(pix[k] - 255) <= 2 and pix[k + 1] <= 2 and abs(pix[k + 2] - 254) <= 2: n += 1
+        return n
+    def w32_has(p): return g.sh(f'[ -s {p} ] && echo yes || echo no', 20).strip().endswith('yes')
+    def w32_wins():
+        try:
+            v = js("JSON.stringify((LX.wins||[]).filter(w=>/Rudolf 32-bit Wine check/.test(String(w.title||''))).map(w=>({win:w.win,shown:!!w.shown})))", 30)
+            return json.loads(v) if isinstance(v, str) else []
+        except Exception: return []
+    def w32_launch():
+        return js(f"lxApi('debian/launch?id=wine&file='+encodeURIComponent({json.dumps(DEXE)})).then(()=>'ok',e=>'ERR '+e.message)", 60)
+    def w32_modal():
+        return js("(()=>{const o=document.querySelector('.wo62f');return o?String((o.querySelector('h3')||{}).textContent||'')+' / '+String((o.querySelector('.wo62fl')||{}).textContent||'').replace(/\\s+/g,' ').slice(0,300):''})()", 20)
+    def w32_close():
+        js("(()=>{document.querySelectorAll('.wo62f .wo62fc').forEach(b=>b.click());return 1})()", 20)
+    basec = w32_count()
+    r = w32_launch(); out('debian/launch?id=wine (a 32-bit Windows program):', r)
+    end = time.time() + 240; got = False; why = 'no result after 240 s'
+    while time.time() < end:
+        if w32_has(HRES): got = True; break
+        m = w32_modal()
+        if isinstance(m, str) and m: why = 'the desktop said: ' + m; break
+        time.sleep(3)
+    prb = g.sh(f'cat {HPROBE} 2>&1', 20).strip() if got else ''
+    res = g.sh(f'cat {HRES} 2>&1', 20) if got else ''
+    own = g.sh(f'stat -c "%u" {HRES} {HPROBE} 2>&1', 20) if got else ''
+    resl = [x.strip() for x in res.strip().splitlines()] if res.strip() else []
+    ownok = [x.strip() for x in own.strip().splitlines()] == [UB, UB]
+    out('the 32-bit program: probe', repr(prb[:80]), '| result', resl[:6], '| owner', own.replace('\n', ' ; ')[:160])
+    if not got: out('why:', why)
+    end = time.time() + 60; drawn = 0; listed = False
+    while time.time() < end:
+        ws = w32_wins()
+        if ws:
+            listed = True
+            if not any(w.get('shown') for w in ws) and ws[0].get('win'):
+                js(f"(()=>{{const buttons=document.querySelectorAll('#tasks .lxtb');for(const b of buttons)if(b.dataset.win=={json.dumps(ws[0]['win'])}){{b.click();return 1}}return 0}})()", 20)
+        drawn = w32_count()
+        if drawn >= 30000: break
+        time.sleep(2)
+    ok('8. a 32-bit Windows program started by the desktop (debian/launch?id=wine, the account\'s user) draws its window and writes a file and reads it back',
+       r == 'ok' and got and prb == PROBE and resl == RESL and ownok and listed and drawn >= 30000 and basec < 5000,
+       {'launch': r, 'got': got, 'probe': prb[:80], 'result': resl, 'owner': own, 'window_listed': listed, 'colour_pixels': drawn, 'before': basec, 'why': why})
+    w32_close()
+    # (stop it: C:\\keep32.stop ends it; then no window of it is on the screen any more)
+    sh(f'touch {HSTOP}; chown {UB}:{UB} {HSTOP}')
+    end = time.time() + 30
+    while time.time() < end and w32_wins(): time.sleep(1)
+    time.sleep(1); after_stop = w32_count()
+    out('the 32-bit program stopped:', 'window gone' if not w32_wins() else 'still listed', 'colour pixels', after_stop)
+    # (the row's own negative: Debian's 32-bit Wine parts taken away => 32-bit programs are refused; the same check must fail)
+    sh(f'rm -f {HSTOP} {HPROBE} {HRES}')
+    moved = False
+    try:
+        moved = 'MOVED' in sh('mv /persist/debian/usr/lib/i386-linux-gnu/wine /persist/debian/usr/lib/i386-linux-gnu/wine.no32 && echo MOVED')
+        r2 = w32_launch() if moved else 'not moved'; out('debian/launch?id=wine (32-bit Wine parts moved aside):', r2)
+        end = time.time() + 90; m2 = ''
+        while time.time() < end:
+            m = w32_modal()
+            if isinstance(m, str) and m: m2 = m; break
+            if w32_has(HRES) or w32_has(HPROBE): break
+            time.sleep(2)
+        log = g.sh('tail -c 1200 /run/rudolf/debian/wine.log 2>&1', 20)
+        time.sleep(2)
+        f2 = w32_has(HPROBE) or w32_has(HRES)
+        win2 = bool(w32_wins())
+        c2 = w32_count()
+        out('32-bit refused: modal', repr(m2[:200]), '| log', log[-400:].replace('\n', ' ; '))
+        out('32-bit refused: the same check gives', 'PASS' if (f2 or win2 or c2 >= 30000) else 'FAIL', '(file', f2, 'window', win2, 'colour pixels', c2, ')')
+        w32_close()
+        ok('9. ...shown to fail when 32-bit programs are refused (Debian\'s 32-bit Wine parts moved aside): no window drawn, no file written, and the log says why',
+           moved and r2 == 'ok' and not (f2 or win2 or c2 >= 30000) and ('ntdll.so' in log or 'could not load' in log) and bool(m2),
+           {'launch': r2, 'modal': m2[:200], 'log': log[-400:], 'file': f2, 'window': win2, 'colour_pixels': c2})
+    finally:
+        if moved: sh('mv /persist/debian/usr/lib/i386-linux-gnu/wine.no32 /persist/debian/usr/lib/i386-linux-gnu/wine && echo RESTORED')
+        sh(f'rm -f {HSTOP} {HPROBE} {HRES}')
     if STK:
         sh("rm -f /run/rudolf/apps/net.supertuxkart.SuperTuxKart.log")
         r = js("lxApi('apps/run?id=net.supertuxkart.SuperTuxKart&desktop=net.supertuxkart.SuperTuxKart').then(()=>'ok',e=>'ERR '+e.message)", 60); out('apps/run STK:', r)
         time.sleep(150)
         o = sh(f"grep -iE 'error|fatal|opengl|glx|renderer|driver' /run/rudolf/apps/net.supertuxkart.SuperTuxKart.log | tail -20; tail -c 1500 /run/rudolf/apps/net.supertuxkart.SuperTuxKart.log; echo; n=0; for p in $(pgrep -x supertuxkart); do [ \"$(stat -c %u /proc/$p)\" = {UB} ] && n=$((n+1)); done; echo PROCS=$n", 60)
         vm.shot('stk')
-        ok('8. SuperTuxKart (Flathub) started by the desktop as the account\'s user is running after 150 s, with no OpenGL error', re.search(r'PROCS=[1-9]', o) and not re.search(r"(?i)opengl.*(fail|error|not supported)|no GLX|could not create|could not initiali[sz]e display|couldn't initiali[sz]e", o), o)
+        ok('10. SuperTuxKart (Flathub) started by the desktop as the account\'s user is running after 150 s, with no OpenGL error', re.search(r'PROCS=[1-9]', o) and not re.search(r"(?i)opengl.*(fail|error|not supported)|no GLX|could not create|could not initiali[sz]e display|couldn't initiali[sz]e", o), o)
 finally:
     try: vm and vm.stop()
     except Exception: pass
