@@ -26,12 +26,8 @@ async function sysuSetBeta(v){const cr=v?await elevate('Get beta versions of Rud
   notify('Updates',v?'Beta versions are on. Checking for updates…':'Beta versions are off: the next update brings the latest stable release. Checking for updates…');return true}
  catch(e){notify('Updates',e.message,{kind:'error'});return false}}
 const sysuBetaSay=s=>s.beta?'This computer gets beta versions: early releases for testing, which can have problems. Turn this off to go back to the latest stable release at the next update.':s.toStable?'Beta versions are off: the next update brings the latest stable release.':'Beta versions are early releases for testing. Turning them on needs an administrator\'s name and password.';
-/* ---------- Settings > Update and recovery ---------- */
-{updPanel=__after(updPanel,function(c){if(!RD)return;const x=c.querySelector('.updx');if(!x)return;
- const box=document.createElement('div');box.className='sysu';x.insertBefore(box,x.firstChild);
- let busy=false;const adm=isAdmin();
- async function draw(){const s=await sysuStatus();if(!box.isConnected)return;
-  if(!s){box.innerHTML=ttUi`<h4 class='sh4'>Security updates</h4><p class='msg'>This Rudolf OS has no automatic updates. Use a newer disc image.</p>`;return}
+/* where the updates stand, in words (from the card below, which shows it; the Command Prompt's UPDATE CHECK says the same) */
+function sysuLine(s){
   const cur=s.current||{},st=s.state||{},av=s.available,nx=st.next&&s.slots[st.next]&&s.slots[st.next].complete?s.slots[st.next]:null;
   let line,cls='';
   if(!s.persistent){line='Security updates need Rudolf OS installed on this computer, or a USB drive with a RUDOLFDATA partition (see Install below).';cls='warn'}
@@ -45,6 +41,14 @@ const sysuBetaSay=s=>s.beta?'This computer gets beta versions: early releases fo
   else if(av){line=ttUi`<b>Update available:</b> Rudolf OS ${av.version}${av.notes?' · '+av.notes:''}${av.urgent?ttUi` · <b>urgent security fix</b>`:''}${sysuWholeNote(av)}`;cls=av.urgent?'warn':''}
   else if(!s.url)line='No update address is set yet.';
   else line='Rudolf OS is up to date.';
+  return{cur,st,av,nx,line,cls}}
+/* ---------- Settings > Update and recovery ---------- */
+{updPanel=__after(updPanel,function(c){if(!RD)return;const x=c.querySelector('.updx');if(!x)return;
+ const box=document.createElement('div');box.className='sysu';x.insertBefore(box,x.firstChild);
+ let busy=false;const adm=isAdmin();
+ async function draw(){const s=await sysuStatus();if(!box.isConnected)return;
+  if(!s){box.innerHTML=ttUi`<h4 class='sh4'>Security updates</h4><p class='msg'>This Rudolf OS has no automatic updates. Use a newer disc image.</p>`;return}
+  const {cur,st,av,nx,line,cls}=sysuLine(s);
   box.innerHTML=ttUi`<h4 class='sh4'>Security updates</h4><div class='sysucard ${cls}'><div>${line}</div>
 <div class='msg'>Rudolf OS ${cur.version||RVER}${cur.chromium?' · Chromium '+cur.chromium:''}${cur.kernel?' · Linux '+cur.kernel:''} · checked ${sysuWhen(s.checked)}${s.booted=='r'?' · the rescue system':s.booted!='disc'?' · system slot '+s.booted.toUpperCase():''}</div>
 ${st.failed?ttUi`<div class='msg warn'>The update in slot ${st.failed.toUpperCase()} did not start, so Rudolf OS went back to the previous version. It will try the next release.</div>`:''}</div>

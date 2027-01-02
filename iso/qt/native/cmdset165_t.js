@@ -2,6 +2,7 @@
 // (iso/qt/shell2/cmdset165_t.js). There the Terminal is a page in a window of its own and Settings and Personalize are programs (rudolf-settings), so the
 // page and the row's number go through the shell: to a new window and to one that is open; the row lit; unapplied changes asked about first, as a click on
 // the page's name does; and a number that is no row's, or anything else, is a page or nothing.
+// Also WIFI LIST and ACCOUNT LIST (item 2's reads).
 // Run by same_t.sh, with the built rudolf-settings in SET_BIN (else built here):   SAME_SCRIPT=cmdset165_t.js SAME_PORT=8862 SAME_DSP=:112 sh same_t.sh OUT
 const fs = require('fs'), path = require('path'), cp = require('child_process');
 const [BIN, D, OUT, PORT, DSP] = process.argv.slice(2);
@@ -45,7 +46,15 @@ const num = (k, t) => ev(`String(ssAll(setSec()).filter(e=>!e.page&&e.k=='${k}'&
     o = await run('SETTINGS'); ok('7. SETTINGS alone: Settings at its first page, nothing said', !o && await shows('disp') && wins('settings').length == 1, {o, w: wins('settings')});
     for (const bad of ['sys.999', 'nope.1', 'sys.1x', 'sys.', '.1', 'sys.-1', 'sys.00000000001']) { await ev(`(settings(${JSON.stringify(bad)}),1)`); await wait(350) }
     ok('8. a number that is no row, or no number: the page or nothing, and Settings goes on', wins('settings').length == 1 && await (async () => { await run('SETTINGS bluetooth'); return shows('bt') })(), lines(SF).slice(0, 8));
-    ok('9. Settings never stopped by itself', !/Segmentation|CRITICAL|stopped/.test(fs.readFileSync(path.join(OUT, 'native.log'), 'utf8')), fs.readFileSync(path.join(OUT, 'native.log'), 'utf8').slice(-600));
+    // what only reads (item 2), as in Chromium mode (iso/qt/shell2/cmdread165_t.js): the same page, in its own window, with the native engine's own fetch
+    fs.writeFileSync(path.join(D, 'net'), JSON.stringify({ok: true, wifiTools: true, interfaces: [{name: 'wlan0', ip: '192.0.2.7/24', state: 'up', wireless: true, virtual: false, default: true, ssid: 'Home', rssi: -55}]}));
+    fs.writeFileSync(path.join(D, 'wifi'), JSON.stringify({'wifi/status': {ok: true, raw: 'wpa_state=COMPLETED\nssid=Home\nsaved=0\tHome\tany\t[CURRENT]'}, 'wifi/scan': {ok: true, raw: 'bssid\n02:00:00:00:00:02\t5180\t-50\t[WPA2-PSK-CCMP][ESS]\tHome\n02:00:00:00:00:03\t2437\t-60\t[ESS]\tCafe\\nx'}}));
+    await shut('settings'); const idle = () => until(async () => await ev(`String(${T}.input.disabled)`) == 'false', 15000);
+    await run('WIFI LIST', 200); await idle(); o = (await ev(`encodeURIComponent(${T}.term.querySelector('.o').textContent)`).then(decodeURIComponent)).split('\n').slice(2).join('\n').trimEnd(); shot('wifi.png');
+    ok('9. WIFI LIST: the networks, the one in use first', /^ {2}■■■■ {2}Home +WPA2 +5 GHz +Connected\n {2}■■■□ {2}Cafe\ufffdx +No password +2\.4 GHz$/.test(o), o);
+    o = await run('ACCOUNT LIST'); await idle(); ok('10. ACCOUNT LIST: this account, marked', /^ *Ann +Admin +\(you\)$/m.test(o), o);
+    o = await run('FIREWALL OFF'); ok('11. what changes something is not there: the page of Settings named', /^Usage: FIREWALL STATUS\nThe rest is in Settings\. Type: SETTINGS Security Settings$/.test(o), o);
+    ok('12. Settings never stopped by itself', !/Segmentation|CRITICAL|stopped/.test(fs.readFileSync(path.join(OUT, 'native.log'), 'utf8')), fs.readFileSync(path.join(OUT, 'native.log'), 'utf8').slice(-600));
   } catch (e) { ok('the steps ran', 0, e.stack) }
   if (NP) NP.kill(); console.log(R.filter(x => x).length + '/' + R.length + ' passed'); process.exit(R.every(x => x) ? 0 : 1);
 })();
