@@ -66,6 +66,9 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **On the Native desktop, icons no longer disappear from the desktop and come back.** Each time Oracle opened, the shortcuts you had added and those of Linux and Windows programs could go until another window put them back.
 
 ### 1.6.5 in detail
+- **A program that Blitzen runs is kept apart from your other open programs too** (`run_only` and `run_alone` in `rudolf-debian.c`; 1.6.5 Part 30, task BD). A Python or C++ program started with Run has had no network and only a folder of its own since 1.6.1. Now it also has a list of
+  processes, terminals and shared memory of its own, so a Linux program that is open beside it is no way to your files, and nothing of the services' sockets is there, nor the encrypted Downloads' own place. What a program left running ends with it. Python and C++ programs run as before.
+  `blzrun161_t.sh` 9 to 13 (17 of 17; 12 of 17 without this).
 - **A Windows installer's shortcut on the desktop is no longer refused** (0x80070005; Starport GE's setup on the owner's Asus; 1.6.5 Part 29, item 6, task LF). Wine makes a Windows program's Desktop a link to the account's own, which
   the walls around Windows programs keep closed, so the shortcut failed and the setup said so. Just before Wine starts, and inside the walls already, `rudolf-debian` makes it a folder of Wine's own, `users/rudolf/Desktop` in Wine's C: drive (`wc_desktop`, `rudolf-winecage.h`);
   in a Wine folder made for the first time it is there before Wine is. The account's Desktop stays closed: a launcher written there would start outside the walls. Only the link goes, so what a Windows program saved on your Desktop earlier is still there, and what it saves
