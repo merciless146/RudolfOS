@@ -146,8 +146,11 @@ ok "U6. no room for the newer one: said, the old one whole and in use, nothing l
 umount $T/small
 
 # ---------------------------------------------------------------- R. revoked, removed
-echo "pkg rudolf-rclone 1-2" > $T/repo/revoked.txt; list; $T/rpk refresh >/dev/null 2>&1; c=$($T/rpk rclone-check)
+echo "pkg rudolf-rclone 1-2" > $T/repo/revoked.txt; list
+mount --bind $D $D && mount -o remount,bind,ro $D; $T/rpk refresh >/dev/null 2>&1; A=$([ -e $D/rclone ] && echo there); B=$($T/rpk rclone-check); umount $D
+$T/rpk refresh >/dev/null 2>&1; c=$($T/rpk rclone-check)
 ok "R1. revoked by the Library: the program is taken away at the next refresh, and it is said" $(yes_if "[ ! -e $D ] && [ -e $T/root/db/rudolf-rclone.disabled ]")$(has "$c" "revoked this rclone")$(has "$(cat $T/hlog)" "library disabled rudolf-rclone 1-2") "$c $(ls $D 2>&1)"
+ok "R1b. ...also when it could not be taken away the first time (a disk that took no change then): said to be revoked all the while, and gone at the refresh after" $(yes_if "[ '$A' = there ] && [ ! -e $D ]")$(has "$B" "revoked this rclone") "$A $B $(ls $D 2>&1)"
 o=$($T/rpk update 2>&1); o2=$($T/rpk install --rclone rudolf-rclone 2>&1); ok "R2. ...and not brought back by an update or an install" $(yes_if "[ ! -e $D ]") "$o $o2"
 cp $T/rc2 $T/rc3; printf x >> $T/rc3; mk 1-3 $T/rc3 lib $T/repo/rudolf-rclone.rpk; list; o=$($T/rpk update 2>&1); c=$($T/rpk rclone-check)
 ok "R3. a newer one that is not revoked comes with the next update" $(yes_if "[ '$c' = 'ok 9.9.3' ] && [ ! -e $T/root/db/rudolf-rclone.disabled ]") "$c $o"
