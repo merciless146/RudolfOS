@@ -187,7 +187,8 @@ static PangoLayout *lay(PangoContext *pc, const char *t, double px, int wt, doub
 	else if (t && t[0] == '\x03') pango_layout_set_markup(l, t + 1, -1);   /* (\x03: the rest is Pango's markup: the page's <b>, <i>) */
 	else pango_layout_set_text(l, t ? t : "", -1);
 	if (ls) { PangoAttrList *al = pango_attr_list_new(); pango_attr_list_insert(al, pango_attr_letter_spacing_new((int)lround(ls * px * RUI.z * PANGO_SCALE))); pango_layout_set_attributes(l, al); pango_attr_list_unref(al); }
-	if (w > 0) { pango_layout_set_width(l, (int)(w * RUI.z * PANGO_SCALE)); pango_layout_set_wrap(l, PANGO_WRAP_WORD_CHAR); }
+	if (w > 0) {   /* (Chromium lays out glyphs at fractional advances; Pango rounds each to a unit of 1/1024 px: the most a line loses is half a unit a glyph, given back so a line that just fits the page's width fits here too) */
+		int n = t ? (int)g_utf8_strlen(t, -1) : 0; pango_layout_set_width(l, (int)(w * RUI.z * PANGO_SCALE) + (n + 1) / 2 + 1); pango_layout_set_wrap(l, PANGO_WRAP_WORD_CHAR); }
 	return l;
 }
 static PangoContext *PC;
@@ -327,7 +328,13 @@ void p_put(GtkWidget *w) { gtk_fixed_put(GTK_FIXED(FX), w, 0, 0); gtk_widget_sho
    icon in 22 px, 10 px apart, the chevron at 16 px and 60 %), a line between them; a row opens Personalize at that page (the shell's
    "open personalize PAGE"), as a click on the page's does */
 typedef struct { GtkWidget *box, *row[10]; const char *k[10], *ic[10]; char *t[10]; int n, hov; } PsLinks;
-static double psl_rh(void) { return 9 + fmax(lh_of(RUI.fs, 400), lh_of(16, 400)) + 9; }
+static double psl_tw(double rowW, double *gw) { text_lines("›", 16, 400, 0, 0, gw); return rowW - 24 - 22 - 10 - 10 - *gw; }
+/* (the row as tall as its wrapped words: 1.6.5, docs/plan-1.6.5.md Part 16 item 8) */
+static double psl_rh(PsLinks *L, int i, double rowW)
+{
+	double gw, tw = psl_tw(rowW, &gw); int n = MAX(1, text_lines(L->t[i], RUI.fs, 400, tw, 0, NULL));
+	return 9 + fmax(n * lh_of(RUI.fs, 400), lh_of(16, 400)) + 9;
+}
 static gboolean psl_box_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 {
 	(void)d; double W = gtk_widget_get_allocated_width(w) / Z(), H = gtk_widget_get_allocated_height(w) / Z(); cairo_save(cr); cairo_scale(cr, Z(), Z());
@@ -341,10 +348,10 @@ static gboolean psl_row_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 	if (L->hov == i) { setc(cr, LK->selhov, 1); cairo_rectangle(cr, 0, top, W, rh); cairo_fill(cr); }
 	if (gtk_widget_has_visible_focus(w)) { rui_color(cr, "ac", 1); double fw = LK->focus_w[0]; cairo_set_line_width(cr, fw); cairo_rectangle(cr, 2 + fw / 2, top + 2 + fw / 2, W - 4 - fw, rh - 4 - fw); cairo_stroke(cr); }
 	cairo_restore(cr);
+	double gw, tw = psl_tw(W, &gw), lh = lh_of(RUI.fs, 400); int n = MAX(1, text_lines(L->t[i], RUI.fs, 400, tw, 0, NULL)); double th = n * lh;
 	double iw; text_lines(L->ic[i], RUI.fs, 400, 0, 0, &iw); fgc(cr, 1);
-	text_draw(cr, L->ic[i], 12 + (22 - iw) / 2, top + 9 + (ch - lh_of(RUI.fs, 400)) / 2, RUI.fs, 400, 0, 0, lh_of(RUI.fs, 400));
-	double gw; text_lines("›", 16, 400, 0, 0, &gw); double tw = W - 24 - 22 - 10 - 10 - gw;
-	text_draw(cr, L->t[i], 12 + 22 + 10, top + 9 + (ch - lh_of(RUI.fs, 400)) / 2, RUI.fs, 400, tw, 0, lh_of(RUI.fs, 400));
+	text_draw(cr, L->ic[i], 12 + (22 - iw) / 2, top + 9 + (ch - lh) / 2, RUI.fs, 400, 0, 0, lh);
+	text_draw(cr, L->t[i], 12 + 22 + 10, top + 9 + (ch - th) / 2, RUI.fs, 400, tw, 0, lh);
 	fgc(cr, .6); text_draw(cr, "›", W - 12 - gw, top + 9 + (ch - lh_of(16, 400)) / 2, 16, 400, 0, 0, lh_of(16, 400));
 	return TRUE;
 }
@@ -354,8 +361,8 @@ static gboolean psl_key(GtkWidget *w, GdkEventKey *e, gpointer d) { if (e->keyva
 static gboolean psl_cross(GtkWidget *w, GdkEventCrossing *e, gpointer d) { PsLinks *L = d; int i = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(w), "psl-i")); L->hov = e->type == GDK_ENTER_NOTIFY ? i : L->hov == i ? -1 : L->hov; for (int k = 0; k < L->n; k++) gtk_widget_queue_draw(L->row[k]); return FALSE; }
 static double psl_lay(void *d, double x, double y, double w)
 {
-	PsLinks *L = d; double W = fmin(w, 562), rh = psl_rh(), yy = 1;
-	for (int i = 0; i < L->n; i++) { double h = rh + (i ? 1 : 0); p_place(L->row[i], x + 1, y + yy, W - 2, h); yy += h; }
+	PsLinks *L = d; double W = fmin(w, 562), yy = 1;
+	for (int i = 0; i < L->n; i++) { double h = psl_rh(L, i, W - 2) + (i ? 1 : 0); p_place(L->row[i], x + 1, y + yy, W - 2, h); yy += h; }
 	p_place(L->box, x, y, W, yy + 1); return yy + 1;
 }
 static void psl_free(gpointer p) { PsLinks *L = p; for (int i = 0; i < L->n; i++) g_free(L->t[i]); g_free(L); }
@@ -414,7 +421,7 @@ static double cell_lay(Cell *c, double x, double y, double w)
 		if (inl) { cy = lt + lhh; inl = 0; }
 		if (it->k == 2 && it->grey == 6 && !*it->text) { it->h = 0; continue; }   /* (1.6.5, .pwhint: no room until it says something) */
 		cy += first ? it->mt : fmax(pmb, it->mt); first = 0; it->x = x; it->y = cy; it->wd = w;
-		if (it->k == 2) { double fs = it->grey >= 2 && it->grey != 5 ? 12 : LK->msg_fs[0], lh = lh_of(fs, 400); int n = text_lines(it->text, fs, 400, w, 0, NULL); it->h = it->grey == 6 ? n * 15 : it->grey >= 3 ? n * lh : fmax(LK->msg_mh[0], n * lh); place(it->w, x, cy, w, it->h); }   /* (grey 3, .dmi: no .msg's min-height; grey 4, a span of 12px #6b7280; grey 5, a block of the page's own writing, 13 px, its colour) */
+		if (it->k == 2) { double fs = it->grey == 7 ? RUI.fs : it->grey >= 2 && it->grey != 5 ? 12 : LK->msg_fs[0], lh = lh_of(fs, 400); int n = text_lines(it->text, fs, 400, w, 0, NULL); it->h = it->grey == 6 ? n * 15 : it->grey == 7 ? n * lh : it->grey >= 3 ? n * lh : fmax(LK->msg_mh[0], n * lh); place(it->w, x, cy, w, it->h); }   /* (grey 7: a plain div in a cell, its writing the page's own size and line box) */   /* (grey 3, .dmi: no .msg's min-height; grey 4, a span of 12px #6b7280; grey 5, a block of the page's own writing, 13 px, its colour) */
 		else if (it->k == 4) { double lh, h = ck_lines(it->text, w, &lh); it->h = fmax(19, h); rui_check_wrap(it->w, w, it->h); place(it->w, x, cy, 0, 0); }
 		else if (it->k == 6) { PangoLayout *l = lay(pctx(), it->text, 11, 400, w, 0); PangoFontDescription *f = pango_font_description_from_string("monospace"); pango_font_description_set_absolute_size(f, 11 * Z() * PANGO_SCALE); pango_layout_set_font_description(l, f); pango_font_description_free(f);
 			int n = pango_layout_get_line_count(l); g_object_unref(l); it->h = fmin(160, n * pre_lh()); place(it->w, x, cy, w, it->h); }
@@ -448,9 +455,9 @@ static void lay_all(void)
 	for (guint k = 0; k < ITEMS->len; k++) { Item *i = g_ptr_array_index(ITEMS, k);
 		y += first ? i->mt : i->nocol ? pmb + i->mt : fmax(pmb, i->mt); first = 0; i->x = x0; i->y = y; i->w = W;
 		switch (i->k) {
-		case I_H3: i->h = lh_of(LK->h3_fs[0], 700); break;
-		case I_H4: i->h = lh_of(i->minh > 0 ? i->minh : 13, 700); break;
-		case I_SGRP: i->h = lh_of(SGRP_FS, 700); break;
+		case I_H3: i->h = MAX(1, text_lines(i->text, LK->h3_fs[0], 700, W, 0, NULL)) * lh_of(LK->h3_fs[0], 700); break;
+		case I_H4: { double hx = i->minh > 0 ? i->minh : 13; char *u = g_utf8_strup(i->text, -1); i->h = MAX(1, text_lines(u, hx, 700, W, .04, NULL)) * lh_of(hx, 700); g_free(u); break; }
+		case I_SGRP: { char *u = g_utf8_strup(i->text, -1); i->h = MAX(1, text_lines(u, SGRP_FS, 700, W, .04, NULL)) * lh_of(SGRP_FS, 700); g_free(u); break; }
 		case I_MSG: { double fs = i->grey == 2 ? 12 : LK->msg_fs[0]; int n = text_lines(i->text, fs, 400, W, 0, NULL); i->h = fmax(LK->msg_mh[0], n * lh_of(fs, 400)); place(i->wg, x0, y, W, i->h); if (i->fixh > 0) i->h = i->fixh; break; }
 		case I_R2: { Cell *c = i->cell; double gap = LK->r2_gap[0], lw = 130; int n = text_lines(c->label, RUI.fs, 400, lw, 0, NULL); c->lh = n * lh_of(RUI.fs, 400);
 			double ch = cell_lay(c, x0 + lw + gap, y, W - lw - gap); double h = fmax(c->lh, ch);
@@ -492,18 +499,18 @@ static gboolean fx_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 			rrect(cr, x * Z(), y * Z(), wd * Z(), h * Z(), 4 * Z()); cairo_fill(cr); } }
 	for (guint k = 0; k < ITEMS->len; k++) { Item *i = g_ptr_array_index(ITEMS, k);
 		switch (i->k) {
-		case I_H3: fgc(cr, 1); text_draw(cr, i->text, i->x, i->y, LK->h3_fs[0], 700, 0, 0, i->h); break;
+		case I_H3: fgc(cr, 1); text_draw(cr, i->text, i->x, i->y, LK->h3_fs[0], 700, i->w, 0, lh_of(LK->h3_fs[0], 700)); break;
 		case I_H4: if (RUI.dark) rui_color(cr, "mut", 1); else cairo_set_source_rgb(cr, 107 / 255.0, 114 / 255.0, 128 / 255.0);
-			if (RUI.dark) setc(cr, LK->msg_dark, 1); { char *u = g_utf8_strup(i->text, -1); text_draw(cr, u, i->x, i->y, i->minh > 0 ? i->minh : 13, 700, 0, .04, i->h); g_free(u); } break;
-		case I_SGRP: fgc(cr, 1); { char *u = g_utf8_strup(i->text, -1); text_draw(cr, u, i->x, i->y, SGRP_FS, 700, 0, .04, i->h); g_free(u); } break;
+			if (RUI.dark) setc(cr, LK->msg_dark, 1); { double hx = i->minh > 0 ? i->minh : 13; char *u = g_utf8_strup(i->text, -1); text_draw(cr, u, i->x, i->y, hx, 700, i->w, .04, lh_of(hx, 700)); g_free(u); } break;
+		case I_SGRP: fgc(cr, 1); { char *u = g_utf8_strup(i->text, -1); text_draw(cr, u, i->x, i->y, SGRP_FS, 700, i->w, .04, lh_of(SGRP_FS, 700)); g_free(u); } break;
 		case I_MSG: if (g_object_get_data(G_OBJECT(i->wg), "set-color")) { GdkRGBA c; gdk_rgba_parse(&c, g_object_get_data(G_OBJECT(i->wg), "set-color")); cairo_set_source_rgb(cr, c.red, c.green, c.blue); }   /* (1.6.3: a .msg of its own colour: .ok, .bad, an error) */
-			else if (i->grey == 2) rui_color(cr, "mut", 1); else if (RUI.dark) setc(cr, LK->msg_dark, 1); else if (i->grey) cairo_set_source_rgb(cr, 107 / 255.0, 114 / 255.0, 128 / 255.0); else fgc(cr, 1);
-			{ double fs = i->grey == 2 ? 12 : LK->msg_fs[0]; text_draw(cr, i->text, i->x, i->y, fs, 400, i->w, 0, lh_of(fs, 400)); } break;
+			else if (i->grey == 2) rui_color(cr, "mut", 1); else if (RUI.dark) setc(cr, LK->msg_dark, 1); else if (i->grey && i->grey != 7) cairo_set_source_rgb(cr, 107 / 255.0, 114 / 255.0, 128 / 255.0); else fgc(cr, 1);
+			{ double fs = i->grey == 7 ? RUI.fs : i->grey == 2 ? 12 : LK->msg_fs[0]; text_draw(cr, i->text, i->x, i->y, fs, 400, i->w, 0, lh_of(fs, 400)); } break;
 		case I_R2: { Cell *c = i->cell; fgc(cr, 1); text_draw(cr, c->label, c->lx, c->ly, RUI.fs, 400, c->lw, 0, lh_of(RUI.fs, 400));
 			for (guint q = 0; q < c->items->len; q++) { CItem *it = g_ptr_array_index(c->items, q);
 				if (it->k == 2 && it->grey == 6) { if (*it->text) { const char *co = g_object_get_data(G_OBJECT(it->w), "set-color"); GdkRGBA c6; if (co && gdk_rgba_parse(&c6, co)) cairo_set_source_rgb(cr, c6.red, c6.green, c6.blue); else rui_color(cr, "mut", 1); text_draw(cr, it->text, it->x, it->y, 12, 400, it->wd, 0, 15); } continue; }   /* (1.6.5: .pwhint) */
-				if (it->k == 2) { if (it->grey == 5) fgc(cr, 1); else if (it->grey == 3 && !RUI.dark) cairo_set_source_rgb(cr, 0x4b / 255.0, 0x55 / 255.0, 0x63 / 255.0); else if (it->grey == 4) s_col(cr, "grey", 1); else if (it->grey >= 2) rui_color(cr, "mut", 1); else if (RUI.dark) setc(cr, LK->msg_dark, 1); else if (it->grey) cairo_set_source_rgb(cr, 107 / 255.0, 114 / 255.0, 128 / 255.0); else fgc(cr, 1);
-					{ double fs = it->grey >= 2 && it->grey != 5 ? 12 : LK->msg_fs[0]; text_draw(cr, it->text, it->x, it->y, fs, 400, it->wd, 0, lh_of(fs, 400)); } }
+				if (it->k == 2) { if (it->grey == 7) { const char *co = g_object_get_data(G_OBJECT(it->w), "set-color"); GdkRGBA c7; if (co && gdk_rgba_parse(&c7, co)) cairo_set_source_rgb(cr, c7.red, c7.green, c7.blue); else fgc(cr, 1); } else if (it->grey == 5) fgc(cr, 1); else if (it->grey == 3 && !RUI.dark) cairo_set_source_rgb(cr, 0x4b / 255.0, 0x55 / 255.0, 0x63 / 255.0); else if (it->grey == 4) s_col(cr, "grey", 1); else if (it->grey >= 2) rui_color(cr, "mut", 1); else if (RUI.dark) setc(cr, LK->msg_dark, 1); else if (it->grey) cairo_set_source_rgb(cr, 107 / 255.0, 114 / 255.0, 128 / 255.0); else fgc(cr, 1);
+					{ double fs = it->grey == 7 ? RUI.fs : it->grey >= 2 && it->grey != 5 ? 12 : LK->msg_fs[0]; text_draw(cr, it->text, it->x, it->y, fs, 400, it->wd, 0, lh_of(fs, 400)); } }
 				if (it->k == 3) { fgc(cr, 1); text_draw(cr, it->text, it->x, it->y, RUI.fs, it->weight == 700 ? 700 : 400, 0, 0, it->h); }
 				if (it->k == 6) { fgc(cr, 1); PangoLayout *l = lay(pctx(), it->text, 11, 400, it->wd, 0); PangoFontDescription *f = pango_font_description_from_string("monospace"); pango_font_description_set_absolute_size(f, 11 * Z() * PANGO_SCALE); pango_layout_set_font_description(l, f); pango_font_description_free(f);
 					PangoFontMetrics *m = pango_context_get_metrics(pctx(), pango_layout_get_font_description(l), NULL); double a = round(pango_font_metrics_get_ascent(m) / (double)PANGO_SCALE); pango_font_metrics_unref(m);
@@ -586,7 +593,7 @@ static gboolean sel_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 	if (gtk_widget_has_visible_focus(w)) { cairo_save(cr); cairo_scale(cr, Z(), Z()); rui_color(cr, "ac", 1); cairo_set_line_width(cr, 2); rrect(cr, -1, -1, W + 2, H + 2, LK->sel_r[0] + 1); cairo_stroke(cr); cairo_restore(cr); }
 	setc(cr, LK->sel_fg, a);
 	cairo_save(cr); cairo_rectangle(cr, 0, 0, R(W - 21), R(H)); cairo_clip(cr);
-	text_draw(cr, s->cur >= 0 && s->cur < s->n ? s->l[s->cur] : "", b + LK->sel_pad[3], b + LK->sel_pad[0] + 1, SEL_FS, 400, 0, 0, sel_inner() - 2);
+	text_draw(cr, s->cur >= 0 && s->cur < s->n ? s->l[s->cur] : "", b + LK->sel_pad[3] + 4, b + LK->sel_pad[0] + 1, SEL_FS, 400, 0, 0, sel_inner() - 2);   /* (Chromium's own 4 px inside a select's padding) */
 	cairo_restore(cr);
 	return TRUE;
 }
@@ -740,8 +747,16 @@ static int page_i(const char *k) { for (int i = 0; i < NPG; i++) if (!strcmp(PAG
 #define PGS (PAGES + PG0)
 static int SIDE_HOV = -1, SIDE_FOC = -1;
 static double side_w(void) { return LK->sn_pad[3] + LK->sn_flex[0] + LK->sn_pad[1] + LK->sn_bd_w[0]; }
-static double side_ih(void) { return LK->sni_pad[0] + lh_of(RUI.fs, 400) + LK->sni_pad[2]; }
-static double side_h(void) { return LK->sn_pad[0] + NPG * (side_ih() + LK->sni_mb[0]) + LK->sn_pad[2]; }
+static char *side_text(int i);
+static double SIDE_Y[64], SIDE_H[64];
+/* (each page's name wraps at the item's content width, as the page's .sn div does, and its row is as tall as its words: 1.6.5, docs/plan-1.6.5.md Part 16 item 8) */
+static void side_measure(void)
+{
+	double y = LK->sn_pad[0], lh = lh_of(RUI.fs, 400), tw = LK->sn_flex[0] - LK->sni_pad[1] - LK->sni_pad[3];
+	for (int i = 0; i < NPG && i < 64; i++) { char *t = side_text(i); int n = MAX(1, text_lines(t, RUI.fs, 400, tw, 0, NULL)); g_free(t);
+		SIDE_Y[i] = y; SIDE_H[i] = LK->sni_pad[0] + n * lh + LK->sni_pad[2]; y += SIDE_H[i] + LK->sni_mb[0]; }
+}
+static double side_h(void) { side_measure(); double y = LK->sn_pad[0]; for (int i = 0; i < NPG; i++) y += SIDE_H[i] + LK->sni_mb[0]; return y + LK->sn_pad[2]; }
 static int VIEWH;   /* (1.6.4 Part 22: .sg's height: the sidebar (.sn, a flex item stretched) as tall as it at least, Personalize's ten pages being shorter) */
 /* (1.6.5: the sidebar scrolls by itself, as the page's: SIDEB, its scroller; its edge right of the scroll bar: SEDGE) */
 static void side_size(void) { if (!SIDE) return; int w = R(side_w() - LK->sn_bd_w[0]); gtk_widget_set_size_request(SIDE, w, MAX(R(side_h()), VIEWH)); if (SEDGE) gtk_widget_set_size_request(SEDGE, MAX(1, R(side_w()) - w), -1); }
@@ -749,27 +764,27 @@ static gboolean sedge_draw(GtkWidget *w, cairo_t *cr, gpointer d) { (void)w; (vo
 static void side_show(int i)   /* (a page's name brought into view) */
 {
 	if (!SIDEB || i < 0) return; GList *c = gtk_container_get_children(GTK_CONTAINER(SIDEB)); GtkAdjustment *a = gtk_scrolled_window_get_vadjustment(GTK_SCROLLED_WINDOW(c->data)); g_list_free(c);
-	double y = R(LK->sn_pad[0] + i * (side_ih() + LK->sni_mb[0]) - 8), z = y + R(side_ih() + 16), v = gtk_adjustment_get_value(a), pg = VIEWH;
+	side_measure(); double y = R(SIDE_Y[i] - 8), z = y + R(SIDE_H[i] + 16), v = gtk_adjustment_get_value(a), pg = VIEWH;
 	if (pg <= 0) return;
 	if (y < v) gtk_adjustment_set_value(a, MAX(0, y)); else if (z > v + pg) gtk_adjustment_set_value(a, z - pg);
 }
-static char *side_text(int i) { return g_strdup_printf("%s  %s", PGS[i].icon, rui_tr(PGS[i].name)); }
+static char *side_text(int i) { return g_strdup_printf("%s %s", PGS[i].icon, rui_tr(PGS[i].name)); }   /* (CSS collapses the page's two spaces to one) */
 static gboolean side_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 {
-	(void)d; double ih = side_ih();
+	(void)d; side_measure();
 	cairo_save(cr); cairo_scale(cr, Z(), Z()); setc(cr, LK->sn_bg, 1); cairo_paint(cr); cairo_restore(cr);
 	int cur = page_i(CUR);
-	for (int i = 0; i < NPG; i++) { double x = LK->sn_pad[3], y = LK->sn_pad[0] + i * (ih + LK->sni_mb[0]), iw = LK->sn_flex[0];
+	for (int i = 0; i < NPG; i++) { double x = LK->sn_pad[3], y = SIDE_Y[i], ih = SIDE_H[i], iw = LK->sn_flex[0], tw = LK->sn_flex[0] - LK->sni_pad[1] - LK->sni_pad[3];
 		cairo_save(cr); cairo_scale(cr, Z(), Z());
 		if (i == cur) { rui_color(cr, "ac", 1); rrect(cr, x, y, iw, ih, LK->sni_r[0]); cairo_fill(cr); }
 		else if (i == SIDE_HOV) { setc(cr, LK->selhov, 1); rrect(cr, x, y, iw, ih, LK->sni_r[0]); cairo_fill(cr); }
 		if (i == SIDE_FOC && gtk_widget_has_visible_focus(w)) { rui_color(cr, "ac", 1); cairo_set_line_width(cr, LK->focus_w[0]); double o = LK->focus_off[0] + LK->focus_w[0] / 2; rrect(cr, x - o, y - o, iw + 2 * o, ih + 2 * o, LK->sni_r[0] + o); cairo_stroke(cr); }
 		cairo_restore(cr);
 		if (i == cur) rui_color(cr, "acfg", 1); else fgc(cr, 1);
-		char *t = side_text(i); cairo_save(cr); cairo_rectangle(cr, R(x), R(y), R(iw), R(ih)); cairo_clip(cr); text_draw(cr, t, x + LK->sni_pad[3], y + LK->sni_pad[0], RUI.fs, 400, 0, 0, lh_of(RUI.fs, 400)); cairo_restore(cr); g_free(t); }
+		char *t = side_text(i); cairo_save(cr); cairo_rectangle(cr, R(x), R(y), R(iw), R(ih)); cairo_clip(cr); text_draw(cr, t, x + LK->sni_pad[3], y + LK->sni_pad[0], RUI.fs, 400, tw, 0, lh_of(RUI.fs, 400)); cairo_restore(cr); g_free(t); }
 	return TRUE;
 }
-static int side_at(double y) { y = y / Z() - LK->sn_pad[0]; if (y < 0) return -1; double ih = side_ih() + LK->sni_mb[0]; int i = (int)(y / ih); return i < NPG && y - i * ih < side_ih() ? i : -1; }
+static int side_at(double y) { side_measure(); double yy = y / Z(); for (int i = 0; i < NPG && i < 64; i++) if (yy >= SIDE_Y[i] && yy < SIDE_Y[i] + SIDE_H[i]) return i; return -1; }
 static gboolean side_motion(GtkWidget *w, GdkEventMotion *e, gpointer d) { (void)d; int i = side_at(e->y); if (i != SIDE_HOV) { SIDE_HOV = i; gtk_widget_queue_draw(w); } return FALSE; }
 static gboolean side_leave(GtkWidget *w, GdkEventCrossing *e, gpointer d) { (void)e; (void)d; if (SIDE_HOV != -1) { SIDE_HOV = -1; gtk_widget_queue_draw(w); } return FALSE; }
 typedef struct { const char *k; char *t, *s, *p; const char *ic, *kw; int h, page, app; } SE;   /* (app: a page of Personalize, found from Settings) */
@@ -1162,7 +1177,7 @@ static void state_more(GString *s)
 	g_string_append_printf(s, "q %s\nres %d\nrcur %d\n", gtk_entry_get_text(GTK_ENTRY(SQ)), RES && dd_open() ? (int)RES->len : -1, RCUR);
 	if (RES && dd_open()) for (guint i = 0; i < RES->len; i++) { SE *e = g_ptr_array_index(RES, i); g_string_append_printf(s, "r %s|%s|%s\n", e->k, e->t, e->p); }
 	{ int ox, oy, x, y; gdk_window_get_origin(gtk_widget_get_window(SW->win), &ox, &oy); gtk_widget_translate_coordinates(SIDE, SW->win, 0, 0, &x, &y);
-	  for (int i = 0; i < NPG; i++) g_string_append_printf(s, "rect side-%s %d %d %d %d\n", PGS[i].k, ox + x + R(LK->sn_pad[3]), oy + y + R(LK->sn_pad[0] + i * (side_ih() + LK->sni_mb[0])), R(LK->sn_flex[0]), R(side_ih()));
+	  side_measure(); for (int i = 0; i < NPG; i++) g_string_append_printf(s, "rect side-%s %d %d %d %d\n", PGS[i].k, ox + x + R(LK->sn_pad[3]), oy + y + R(SIDE_Y[i]), R(LK->sn_flex[0]), R(SIDE_H[i]));
 	  if (DDA && dd_open() && RES) { gtk_widget_translate_coordinates(DDA, SW->win, 0, 0, &x, &y); for (guint i = 0; i < RES->len && i < 12; i++) g_string_append_printf(s, "rect res%u %d %d %d %d\n", i, ox + x, oy + y + R(i * row_h()), gtk_widget_get_allocated_width(DDA), R(row_h())); } }
 	for (int i = 0; i < NPG; i++) if (LIVE[i]) for (guint q = 0; q < LIVE[i]->len; q++) { Harv *h = g_ptr_array_index(LIVE[i], q); g_string_append_printf(s, "harv %s|%s|%s|%d\n", PGS[i].k, h->t, h->s, h->h); }
 	if (HIT) g_string_append_printf(s, "hit %s\n", HIT->k == I_R2 ? HIT->cell->label : HIT->text);

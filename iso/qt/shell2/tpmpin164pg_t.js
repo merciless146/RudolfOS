@@ -103,6 +103,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok('12. ...Set the PIN again… opens "Set the PIN again", saying it is sealed to Secure Boot as it is now', w && /Secure Boot changed since the PIN was set\. Setting it again seals it to Secure Boot as it is now/.test(w.text), w); await closeW('Set the PIN again');
   TPM = {chip: true, pin: true, state: 'locked', left: 0}; await open(); await until(() => rows().then(x => x && /not taking PINs/.test(x.l[0])), 4000); r = await rows();
   ok('13. "locked": the TPM is not taking PINs for a while; only Stop using the PIN…', /^The TPM is not taking PINs for a while/.test(r.l[0]) && r.btn.join('|') == 'Stop using the PIN…', r);
+  TPM = {chip: true, pin: true, state: 'unbound', left: 31}; await open(); await until(() => rows().then(x => x && /not tied to Secure Boot/.test(x.l[0])), 4000); r = await rows();
+  ok('13b. "unbound" (1.6.5: the TPM holds no SHA-256 measurement of Secure Boot): On, but not tied to it, said with what to do; only Stop using the PIN…', /^On, but not tied to Secure Boot: this computer's TPM holds no SHA-256 measurement of it/.test(r.l[0]) && /recovery key still open the disk\..*SHA-256.*set the PIN again\. \(grey\)$/.test(r.l[1]) && r.l.length == 2 && r.btn.join('|') == 'Stop using the PIN…', r);
   TPM = {chip: false, pin: true, state: 'nochip', left: -1}; await open(); await until(() => rows().then(x => x && /does not answer/.test(x.l[0])), 4000); r = await rows();
   ok('14. a PIN set but no TPM answering: said, Stop using the PIN… kept', /^The TPM does not answer/.test(r.l[0]) && r.btn.join('|') == 'Stop using the PIN…', r);
   // Stop using the PIN…

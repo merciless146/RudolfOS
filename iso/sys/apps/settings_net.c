@@ -183,7 +183,7 @@ static gboolean wrow_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 	WRow *r = d; double z = s_z(), Wd = gtk_widget_get_allocated_width(w) / z, H = gtk_widget_get_allocated_height(w) / z, c1 = Wd - 8 - 110 - 8 - 90;
 	if (r->cur) { cairo_save(cr); cairo_scale(cr, z, z); s_rrect(cr, 0, 0, Wd, H, 8); cairo_set_source_rgba(cr, 22 / 255.0, 163 / 255.0, 74 / 255.0, .08); cairo_fill(cr); cairo_restore(cr); }
 	bars(cr, 0, 4 + (r->h1 - 18) / 2, r->n->s);
-	s_col(cr, "fg", 1); ell(cr, r->n->n, c1 + 8, 4 + (r->h1 - 15) / 2, 13, 600, 110);
+	s_col(cr, "fg", 1); ell(cr, r->n->n, c1 + 8, 4 + (r->h1 - s_lh(RUI.fs, 600)) / 2, RUI.fs, 600, 110);
 	s_col(cr, "mut", 1); s_text(cr, r->kind, c1 + 8 + 110 + 8, 4 + 10, 12, 400, 90, s_lh(12, 400));
 	cairo_save(cr); cairo_scale(cr, z, z); s_col(cr, "acr", 1); cairo_rectangle(cr, 0, H - 1, Wd, 1); cairo_fill(cr); cairo_restore(cr); return TRUE;
 }
@@ -271,21 +271,21 @@ typedef struct Det Det;
 struct Det { GtkWidget *a; char *sum; int open; double (*inner)(Det *d, double x, double y, double w); void (*draw)(Det *d, cairo_t *cr, double w); void (*toggled)(Det *d); void *data; GtkWidget *kids[12]; int nk; char *text; };
 static double det_lay(void *p, double x, double y, double w)
 {
-	Det *d = p; double h = 1 + 6 + s_lh(13, 600) + 6 + 1; if (d->open && d->inner) h = 1 + 6 + s_lh(13, 600) + d->inner(d, x + 11, y + 1 + 6 + s_lh(13, 600), w - 22) + 6 + 1;
+	Det *d = p; double lh = s_lh(RUI.fs, 600), h = 1 + 6 + lh + 6 + 1; if (d->open && d->inner) h = 1 + 6 + lh + d->inner(d, x + 11, y + 1 + 6 + lh, w - 22) + 6 + 1;
 	for (int i = 0; i < d->nk; i++) gtk_widget_set_child_visible(d->kids[i], d->open); p_place(d->a, x, y, w, h); return h;
 }
 static gboolean det_draw(GtkWidget *w, cairo_t *cr, gpointer p)
 {
 	Det *d = p; double z = s_z(), Wd = gtk_widget_get_allocated_width(w) / z, H = gtk_widget_get_allocated_height(w) / z;
 	s_col(cr, "bd", 1); cairo_save(cr); cairo_scale(cr, z, z); cairo_set_line_width(cr, 1); s_rrect(cr, .5, .5, Wd - 1, H - 1, 7.5); cairo_stroke(cr); cairo_restore(cr);
-	s_col(cr, "fg", 1); { double tx = 11, ty = 7 + s_lh(13, 600) / 2; cairo_save(cr); cairo_scale(cr, z, z); cairo_new_path(cr);
+	s_col(cr, "fg", 1); { double tx = 11, ty = 7 + s_lh(RUI.fs, 600) / 2; cairo_save(cr); cairo_scale(cr, z, z); cairo_new_path(cr);
 		if (d->open) { cairo_move_to(cr, tx, ty - 2.5); cairo_line_to(cr, tx + 8, ty - 2.5); cairo_line_to(cr, tx + 4, ty + 4); } else { cairo_move_to(cr, tx + .5, ty - 4); cairo_line_to(cr, tx + 7, ty); cairo_line_to(cr, tx + .5, ty + 4); }
-		cairo_close_path(cr); cairo_fill(cr); cairo_restore(cr); s_text(cr, rui_tr(d->sum), tx + 14, 7, 13, 600, 0, s_lh(13, 600)); }
+		cairo_close_path(cr); cairo_fill(cr); cairo_restore(cr); s_text(cr, rui_tr(d->sum), tx + 14, 7, RUI.fs, 600, 0, s_lh(RUI.fs, 600)); }
 	if (d->open && d->draw) d->draw(d, cr, Wd - 22); return TRUE;
 }
 static gboolean det_press(GtkWidget *w, GdkEventButton *e, gpointer p)
 {
-	Det *d = p; if (e->button != 1 || e->type != GDK_BUTTON_PRESS || e->y / s_z() > 1 + 6 + s_lh(13, 600) + 3) return FALSE; gtk_widget_grab_focus(w);
+	Det *d = p; if (e->button != 1 || e->type != GDK_BUTTON_PRESS || e->y / s_z() > 1 + 6 + s_lh(RUI.fs, 600) + 3) return FALSE; gtk_widget_grab_focus(w);
 	d->open = !d->open; set_note("details %s %d", d->sum, d->open); if (d->toggled) d->toggled(d); p_relayout(); gtk_widget_queue_draw(w); set_state_soon(); return TRUE;
 }
 static void det_free(gpointer p) { Det *d = p; g_free(d->sum); g_free(d->text); g_free(d); }
@@ -299,7 +299,7 @@ static void det_kid(Det *d, GtkWidget *w) { if (d->nk < 12) { d->kids[d->nk++] =
 
 /* Radios of this network (wifi/radios, when opened) */
 static double rad_inner(Det *d, double x, double y, double w) { (void)x; (void)y; int n = s_lines(d->text ? d->text : "", 12, 400, w, NULL); return 10 + MAX(18, n * s_lh(12, 400)); }
-static void rad_draw(Det *d, cairo_t *cr, double w) { s_col(cr, "mut", 1); s_text(cr, d->text ? d->text : "", 11, 1 + 6 + s_lh(13, 600) + 10, 12, 400, w, s_lh(12, 400)); }
+static void rad_draw(Det *d, cairo_t *cr, double w) { s_col(cr, "mut", 1); s_text(cr, d->text ? d->text : "", 11, 1 + 6 + s_lh(RUI.fs, 600) + 10, 12, 400, w, s_lh(12, 400)); }
 static void rad_load(Det *d)
 {
 	if (!d->open) return; RuiJ *r = rui_get("/api/wifi/radios"); GString *b = g_string_new(NULL); char *ssid = NULL, *bands = NULL, *boff = NULL; GPtrArray *rl = g_ptr_array_new_with_free_func(g_free);
@@ -325,7 +325,7 @@ static double cty_inner(Det *d, double x, double y, double w)
 }
 static void cty_draw(Det *d, cairo_t *cr, double w)
 {
-	(void)d; const char *t = rui_tr("Which channels and transmit power your Wi-Fi may use depend on the country. Set yours if some networks do not show up."); double y0 = 1 + 6 + s_lh(13, 600);
+	(void)d; const char *t = rui_tr("Which channels and transmit power your Wi-Fi may use depend on the country. Set yours if some networks do not show up."); double y0 = 1 + 6 + s_lh(RUI.fs, 600);
 	s_col(cr, "mut", 1); s_text(cr, t, 11, y0 + 10, 12, 400, w, s_lh(12, 400)); double mh = MAX(18, s_lines(t, 12, 400, w, NULL) * s_lh(12, 400));
 	s_col(cr, "fg", 1); s_text(cr, rui_tr("Country code"), 11, y0 + 10 + mh + 4, 13, 400, 130, s_lh(13, 400));
 }
@@ -389,7 +389,7 @@ static double srow_lay(void *d, double x, double y, double w)
 static gboolean srow_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 {
 	SRow *r = d; double z = s_z(), Wd = gtk_widget_get_allocated_width(w) / z, H = gtk_widget_get_allocated_height(w) / z;
-	s_col(cr, "fg", 1); s_text(cr, r->t, 0, 4 + (44 - 15) / 2, 13, 400, Wd - 216, s_lh(13, 400));
+	s_col(cr, "fg", 1); s_text(cr, r->t, 0, 4 + (44 - s_lh(RUI.fs, 400)) / 2, RUI.fs, 400, Wd - 216, s_lh(RUI.fs, 400));
 	cairo_save(cr); cairo_scale(cr, z, z); s_col(cr, "acr", 1); cairo_rectangle(cr, 0, H - 1, Wd, 1); cairo_fill(cr); cairo_restore(cr); return TRUE;
 }
 static void srow_free(gpointer p) { SRow *r = p; if (r->t2) g_source_remove(r->t2); g_free(r->ssid); g_free(r->t); g_free(r); }
@@ -609,7 +609,7 @@ static void metered_part(void)
 typedef struct { GtkWidget *a, *b; char *nm, *line, *fcc; double th; } Mdm;
 static double mdm_text_h(Mdm *m, double w)
 {
-	double h = s_lines(m->nm, 13, 700, w, NULL) * s_lh(13, 700) + 10 + MAX(18, s_lines(m->line, 13, 400, w, NULL) * s_lh(13, 400));
+	double h = s_lines(m->nm, RUI.fs, 700, w, NULL) * s_lh(RUI.fs, 700) + 10 + MAX(18, s_lines(m->line, 13, 400, w, NULL) * s_lh(13, 400));
 	if (m->fcc) h += 10 + MAX(18, s_lines(m->fcc, 13, 400, w, NULL) * s_lh(13, 400)) + (m->b ? p_nat_h(m->b) : 0); return h;
 }
 static double mdm_lay(void *d, double x, double y, double w)
@@ -621,7 +621,7 @@ static gboolean mdm_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 {
 	Mdm *m = d; double z = s_z(), Wd = gtk_widget_get_allocated_width(w) / z, H = gtk_widget_get_allocated_height(w) / z, c1 = Wd - 8 - 110 - 8 - 90, in = H - 9, tx = c1 + 8;
 	s_col(cr, "fg", 1); s_text(cr, "📶", 0, 4 + (in - 25) / 2, 22, 400, 0, 25);
-	double ty = 4 + (in - m->th) / 2; s_text(cr, m->nm, tx, ty, 13, 700, 110, s_lh(13, 700)); ty += s_lines(m->nm, 13, 700, 110, NULL) * s_lh(13, 700) + 10;
+	double ty = 4 + (in - m->th) / 2; s_text(cr, m->nm, tx, ty, RUI.fs, 700, 110, s_lh(RUI.fs, 700)); ty += s_lines(m->nm, RUI.fs, 700, 110, NULL) * s_lh(RUI.fs, 700) + 10;
 	s_col(cr, "msg", 1); s_text(cr, m->line, tx, ty, 13, 400, 110, s_lh(13, 400)); ty += MAX(18, s_lines(m->line, 13, 400, 110, NULL) * s_lh(13, 400));
 	if (m->fcc) s_text(cr, m->fcc, tx, ty + 10, 13, 400, 110, s_lh(13, 400));
 	cairo_save(cr); cairo_scale(cr, z, z); s_col(cr, "acr", 1); cairo_rectangle(cr, 0, H - 1, Wd, 1); cairo_fill(cr); cairo_restore(cr); return TRUE;
@@ -896,7 +896,7 @@ static void on_vpna(GtkButton *b, gpointer d)
 }
 /* (a VPN's card: its name, state and button; what it is; who turned it on; who may, Rename, Remove; the kill switch) */
 typedef struct { GtkWidget *b, *sel, *rn, *rm, *ck; char *nm, *st, *in, *by, *kt; int adm; } VCard;
-static double kill_h(VCard *v, double w) { return MAX(17, s_lines(v->kt, 13, 400, w, NULL) * s_lh(13, 400)) + 4; }
+static double kill_h(VCard *v, double w) { return MAX(17, s_lines(v->kt, RUI.fs, 400, w, NULL) * s_lh(RUI.fs, 400)) + 4; }
 static double vc_inner(void *d, double x, double y, double w)
 {
 	VCard *v = d; double bw = p_nat_w(v->b), bh = p_nat_h(v->b); p_place(v->b, x + w - bw, y, 0, 0); double cy = y + bh;
@@ -910,8 +910,9 @@ static double vc_inner(void *d, double x, double y, double w)
 }
 static void vc_draw(void *d, cairo_t *cr, double w)
 {
-	VCard *v = d; double bw = p_nat_w(v->b), bh = p_nat_h(v->b), sw = 0; s_lines(v->st, 13, 400, 0, &sw);
-	s_col(cr, "fg", 1); s_text(cr, v->nm, 0, (bh - 15) / 2, 13, 700, w - bw - 8 - sw - 8, 15); s_text(cr, v->st, w - bw - 8 - sw, (bh - 15) / 2, 13, 400, 0, 15);
+	VCard *v = d; double bw = p_nat_w(v->b), bh = p_nat_h(v->b), sw = 0; s_lines(v->st, RUI.fs, 400, 0, &sw);
+	double lhn = s_lh(RUI.fs, 700), lhs = s_lh(RUI.fs, 400);
+	s_col(cr, "fg", 1); s_text(cr, v->nm, 0, (bh - lhn) / 2, RUI.fs, 700, w - bw - 8 - sw - 8, lhn); s_text(cr, v->st, w - bw - 8 - sw, (bh - lhs) / 2, RUI.fs, 400, 0, lhs);
 	double cy = bh + 4; s_col(cr, "msg", 1); s_text(cr, v->in, 0, cy, 13, 400, w, s_lh(13, 400)); cy += MAX(18, s_lines(v->in, 13, 400, w, NULL) * s_lh(13, 400)) + 4; s_text(cr, v->by, 0, cy, 13, 400, w, s_lh(13, 400));
 	cy += MAX(18, s_lines(v->by, 13, 400, w, NULL) * s_lh(13, 400));
 	if (v->adm) { double sh = p_nat_h(v->sel); s_text(cr, rui_tr("Who may turn it on and off"), 0, cy + 6 + 4 + (sh - 4 - 18) / 2 + 1.5, 13, 400, 0, s_lh(13, 400)); }
@@ -921,8 +922,8 @@ static void vc_free(gpointer p) { VCard *v = p; g_free(v->nm); g_free(v->st); g_
 typedef struct { int on; void (*cb)(int, void *); void *d; char *t; } Kck;
 static gboolean kck_draw(GtkWidget *w, cairo_t *cr, gpointer p)
 {
-	Kck *k = p; double z = s_z(), W_ = gtk_widget_get_allocated_width(w) / z; s_ckbox(cr, 4, 3, k->on, gtk_widget_is_sensitive(w)); double sp, a1; s_lines("a a", 13, 400, 0, &sp); s_lines("aa", 13, 400, 0, &a1);
-	PangoLayout *l = s_layout(k->t, 13, 400, W_); pango_layout_set_indent(l, (int)((4 + 13 + 3 + sp - a1) * z * PANGO_SCALE)); s_col(cr, "fg", 1); cairo_move_to(cr, 0, 1 * z); pango_cairo_show_layout(cr, l); g_object_unref(l); return TRUE;
+	Kck *k = p; double z = s_z(), W_ = gtk_widget_get_allocated_width(w) / z; s_ckbox(cr, 4, 3, k->on, gtk_widget_is_sensitive(w)); double sp, a1; s_lines("a a", RUI.fs, 400, 0, &sp); s_lines("aa", RUI.fs, 400, 0, &a1);
+	PangoLayout *l = s_layout(k->t, RUI.fs, 400, W_); pango_layout_set_indent(l, (int)((4 + 13 + 3 + sp - a1) * z * PANGO_SCALE)); s_col(cr, "fg", 1); cairo_move_to(cr, 0, 1 * z); pango_cairo_show_layout(cr, l); g_object_unref(l); return TRUE;
 }
 static gboolean kck_press(GtkWidget *w, GdkEventButton *e, gpointer p) { Kck *k = p; if (e->button != 1 || e->type != GDK_BUTTON_PRESS) return FALSE; gtk_widget_grab_focus(w); if (k->cb) k->cb(!k->on, k->d); return TRUE; }
 static void kck_free(gpointer p) { Kck *k = p; g_free(k->t); g_free(k); }
@@ -980,7 +981,7 @@ static gboolean lnk_press(GtkWidget *w, GdkEventButton *e, gpointer d) { (void)w
 /* ================================================================== the page */
 /* (.wfhd: "Networks in range" in bold at the left, Refresh at the right, 6px above and below) */
 static double hd_lay(void *d, double x, double y, double w) { GtkWidget *t = d, *b = g_object_get_data(G_OBJECT(t), "b"); double bh = p_nat_h(b), bw = p_nat_w(b); p_place(t, x, y, w - bw, bh); p_place(b, x + w - bw, y, 0, 0); return bh; }
-static gboolean hd_draw(GtkWidget *w, cairo_t *cr, gpointer d) { (void)d; double H = gtk_widget_get_allocated_height(w) / s_z(); s_col(cr, "fg", 1); s_text(cr, rui_tr("Networks in range"), 0, (H - 15) / 2, 13, 700, 0, 15); return TRUE; }
+static gboolean hd_draw(GtkWidget *w, cairo_t *cr, gpointer d) { (void)d; double H = gtk_widget_get_allocated_height(w) / s_z(); s_col(cr, "fg", 1); s_text(cr, rui_tr("Networks in range"), 0, (H - s_lh(RUI.fs, 700)) / 2, RUI.fs, 700, 0, s_lh(RUI.fs, 700)); return TRUE; }
 /* (a .rmrow of one button, 14px under) */
 static GtkWidget *row1(const char *l, GCallback cb, const char *name) { GtkWidget *b = rui_button(l, 0); g_signal_connect(b, "clicked", cb, NULL); p_put(b); p_label_named(name, b); p_custom(btn_lay, b, 14, 0); return b; }
 /* (.wfbd: the radios' button (36px), its note under it) */

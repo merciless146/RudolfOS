@@ -67,6 +67,31 @@ cards_free() {
 	*) echo "$(date) display: another program still drives the graphics card"
 		rudolfd --health security "another program still drives the graphics card although the graphics server (Xorg) has ended: restart the computer" >/dev/null 2>&1;; esac
 }
+# 1.6.5 (docs/plan-1.6.5.md Part 8, item 3): the X server (Xorg, and Xvfb on the software display) runs as the user rxorg, not as root
+# (rudolf-display-xuser.inc). NVIDIA's own driver aside: its Xorg stays root until somebody has tried it. **Never without a picture, and no way
+# back to root:** when it ends as it starts as that user, it is started as root, for the whole start, and the health log says so; but only while
+# none has run as that user yet. That is before the first desktop, when no account's program runs that could be why (or with NVIDIA's
+# driver, where the X server was root until then anyway). After that root is left for one case: the software display does not come up three
+# times, the third after every program of the accounts was ended. The start-up option rudolf.xroot=1: as before 1.6.5.
+XAS=""   # "": not decided; user; root        XNOW: this one
+x_start() {   # Xorg|Xvfb ARGS
+	XPROG=$1; shift; XNOW=user
+	if [ "$XAS" = root ] || grep -q 'rudolf.xroot=1' $RCMD || { [ $XPROG = Xorg ] && [ "$XCONF" != /usr/lib/rudolf/xorg.conf ]; }; then XNOW=root
+	elif [ -z "$XAS" ] && ! grep -q '^rxorg:' /etc/passwd; then XNOW=root; x_as_root "this system has no such user"; fi
+	rm -f /tmp/.X11-unix/X0 /tmp/.X0-lock
+	if [ $XNOW = user ]; then rudolf-display --xuser $XPROG "$@" &
+	else rudolf-display --xback; [ $XPROG = Xorg ] && set -- "$@" -logfile /run/rudolf/Xorg.log; $XPROG "$@" & fi
+	XPID=$!
+}
+# has it ended (and not only stood still)? It may be a moment on its way out
+x_ended() { for i in 1 2 3 4 5 6 7 8 9 10; do kill -0 $XPID 2>/dev/null || return 0; sleep 0.1; done; return 1; }
+# (its words: what it said at its end, never the line this session looks for in its own log: shell_unreadable)
+x_said() { [ "$XNOW" = user ] || return 0; rudolf-display --xlog say 2>/dev/null | tail -n 12 | cut -c1-300 | grep -v 'integrity block' | sed 's/^/the X server said: /'; }
+x_as_root() {   # WHY
+	XAS=root; echo "root $1" > /run/rudolf/x-as; echo "$(date) display: the X server as its own user: $1 - as root for this start"
+	rudolfd --health security "the X server could not run as its own user ($1), so it runs as root until the next start, as before 1.6.5" >/dev/null 2>&1
+}
+x_as_it_is() { case "$XNOW$XAS" in user*) XAS=user; echo rxorg > /run/rudolf/x-as;; root) echo "root by choice" > /run/rudolf/x-as;; esac; }
 start_soft() {
 	cards_free
 	set -- $(rudolf-display --size)
@@ -79,28 +104,51 @@ start_soft() {
 	echo "$W $H $SFPS $S ${FBW}x${FBH}" > /run/rudolf/screen-actual
 	x_auth
 	mkdir -p /run/xvfb; chmod 700 /run/xvfb   # (1.6.5: Xvfb's picture of the screen can be read by everyone who reaches it: root alone)
-	Xvfb :0 -screen 0 ${W}x${H}x24 -fbdir /run/xvfb -nolisten tcp $XAUTH -noreset -dpi 96 -nocursor +extension XFIXES +extension XTEST &
-	XPID=$!
-	for i in $(seq 50); do [ -e /tmp/.X11-unix/X0 ] && break; sleep 0.1; done
+	xvfb_go || xvfb_again
 	x_allow
 	DISPARGS=/run/xvfb/Xvfb_screen0; MODE=soft
 	keys_evdev
 }
-start_gpu() {
-	rm -f /tmp/.X11-unix/X0 /tmp/.X0-lock
-	x_auth
-	# 1.6.1 (plan Part 19): NVIDIA's own Xorg driver when it is in use (gpudriver), else the modesetting driver
-	XCONF=/usr/lib/rudolf/xorg.conf; [ -x /usr/lib/rudolf/gpudriver ] && XCONF=$(/usr/lib/rudolf/gpudriver xorg 2>/dev/null); [ -s "$XCONF" ] || XCONF=/usr/lib/rudolf/xorg.conf
-	Xorg :0 vt1 -config $XCONF -nolisten tcp $XAUTH -noreset -novtswitch -dpi 96 \
-		-logfile /run/rudolf/Xorg.log -verbose 3 &
-	XPID=$!
+xvfb_go() {   # 1: it ended as it started
+	x_start Xvfb :0 -screen 0 ${W}x${H}x24 -fbdir /run/xvfb -nolisten tcp $XAUTH -noreset -dpi 96 -nocursor +extension XFIXES +extension XTEST
+	for i in $(seq 50); do [ -e /tmp/.X11-unix/X0 ] && break; kill -0 $XPID 2>/dev/null || break; sleep 0.1; done
+	# (the socket comes before the keyboard's map, which can end it: asked, too)
+	{ [ -e /tmp/.X11-unix/X0 ] && (export XAUTHORITY=$XAUTHF; xd --xsize) >/dev/null 2>&1; } || ! x_ended || { x_said; return 1; }
+	x_as_it_is; return 0
+}
+xvfb_again() {
+	[ $XNOW = user ] || return 1
+	if [ "$XAS" = user ]; then
+		xvfb_go && return 0
+		echo "$(date) display: the software display does not come up: every program of the accounts is ended"
+		rudolfd --health crash "the software display did not come up, so every open program was ended and it was started again" >/dev/null 2>&1
+		rudolf-display --xback all; xvfb_go && return 0
+	fi
+	x_as_root "the software display's (Xvfb) ended as it started"; xvfb_go
+}
+# Xorg started, and the first question answered (see below)
+xorg_go() {
+	x_start Xorg :0 vt1 -config $XCONF -nolisten tcp $XAUTH -noreset -novtswitch -dpi 96 -verbose 3
 	for i in $(seq 150); do [ -e /tmp/.X11-unix/X0 ] && break; kill -0 $XPID 2>/dev/null || break; sleep 0.1; done
 	st "X server (Xorg)"
 	# (the review, 2026-12-31) the socket is there before the card is set up, so the first question waits for all of that (NVIDIA's first start,
 	# many monitors, an old computer): it has a minute. The display is given to its users only then: asked first, with 15 s, that was given up on
 	# a card that took 20, the next question was refused (nobody was on its list), and an X server that was well was ended.
 	# (with the cookie: nobody may use it without, root neither, until x_allow)
-	if [ -e /tmp/.X11-unix/X0 ] && kill -0 $XPID 2>/dev/null && (XD_T=${XD_FIRST:-60}; export XAUTHORITY=$XAUTHF; xd --xsize) >/dev/null 2>&1; then
+	[ -e /tmp/.X11-unix/X0 ] && kill -0 $XPID 2>/dev/null && (XD_T=${XD_FIRST:-60}; export XAUTHORITY=$XAUTHF; xd --xsize) >/dev/null 2>&1
+}
+start_gpu() {
+	x_auth
+	# 1.6.1 (plan Part 19): NVIDIA's own Xorg driver when it is in use (gpudriver), else the modesetting driver
+	XCONF=/usr/lib/rudolf/xorg.conf; [ -x /usr/lib/rudolf/gpudriver ] && XCONF=$(/usr/lib/rudolf/gpudriver xorg 2>/dev/null); [ -s "$XCONF" ] || XCONF=/usr/lib/rudolf/xorg.conf
+	xorg_go; XOK=$?
+	# (ended, not standing still, and as its own user with none before it: once more, as root)
+	if [ $XOK != 0 ] && [ $XNOW = user ] && [ -z "$XAS" ] && x_ended; then
+		x_said; XAS=root; xorg_go; XOK=$?
+		[ $XOK = 0 ] && x_as_root "Xorg ended as it started" || XAS=""   # (not as root either: that was not why)
+	fi
+	if [ $XOK = 0 ]; then
+		x_as_it_is; [ $XNOW = user ] && rudolf-display --xlog
 		# the chosen resolution and refresh rate: the monitor's mode of that size; a size the monitor does not
 		# have is scaled by the software display instead (Xorg's own scaling does not work on every card)
 		st "X server answers"; CARDSHUT=""   # (it drives the card: nobody else does)
@@ -129,6 +177,7 @@ start_gpu() {
 }
 x_gone() {   # WHY [hung]
 	REASON=$1; [ "$2" = hung ] && : > /run/rudolf/x-hung   # (sysext_ok)
+	[ "$XNOW" = user ] && { rudolf-display --xlog; x_said; }
 	# (1.6.1, plan Part 19) with NVIDIA's driver: back to the open driver from the next start; this one goes on in software
 	[ "$XCONF" != /usr/lib/rudolf/xorg.conf ] && { /usr/lib/rudolf/gpudriver failed "Xorg did not start with NVIDIA's driver" >/dev/null 2>&1; REASON="Xorg did not start with NVIDIA's driver: the open driver is used from the next start"; }
 	kill $XPID 2>/dev/null; sleep 0.5; kill -9 $XPID 2>/dev/null
@@ -1020,6 +1069,7 @@ while :; do
 		for VL in /run/rudolf/webkit-video.log /run/rudolf/native-desktop.log; do [ -f $VL ] && [ $(stat -L -c %s $VL 2>/dev/null || echo 0) -gt 4194304 ] && { tail -c 2097152 $VL > $VL.t; cat $VL.t > $VL; rm -f $VL.t; }; done
 		if [ $MODE = gpu ] && ! kill -0 $XPID 2>/dev/null; then
 			echo "$(date) Xorg stopped - switching to the software display"
+			[ "$XNOW" = user ] && { rudolf-display --xlog; x_said; }
 			rudolfd --health crash "the graphics server (Xorg) stopped; the software display took over"
 			REASON="Xorg stopped unexpectedly (see /run/rudolf/Xorg.log)"; kill $DISP 2>/dev/null
 			pkill -f '[-]-rudolf-kiosk'; start_soft
@@ -1029,6 +1079,7 @@ while :; do
 			VAGST=""; : > /run/rudolf/vagst     # (nor in the WebKit desktop, which this restart starts again without it)
 			disp_start
 		fi
+		[ /run/rudolf/xorg/Xorg.log -nt /run/rudolf/Xorg.log ] && rudolf-display --xlog   # (1.6.5: Xorg's log, from its own folder to where it is read)
 		disp_keep
 	done
 	echo "$(date) browser exited"

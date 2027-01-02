@@ -1492,14 +1492,15 @@ static void wm_minimise(Client *c)
 	if (FOCUS == c) { FOCUS = NULL; wm_focus(top_client()); }
 	bar_redraw(); state_write();
 }
-/* (the owner's photo) a maximised window where the page puts it (base_v24.html .mx: left 0, top 0 of #desk, its width and height #desk's
-   less 6 px, its edge and round corners kept): #desk is the screen beside the taskbar (below a bar at the top, 2 px apart; over a bar at
+/* (the owner's photo) a maximised window where the page puts it (base_v24.html maxFit: #desk filled to its edges, 1.6.5; its edge and round
+   corners kept): #desk is the screen beside the taskbar (below a bar at the top, 2 px apart; over a bar at
    the bottom by 4 px; beside one at the left or the right, 4 px apart) */
 static int desk_top(void) { return TOPRES + (!strcmp(S.tb, "top") ? BARH + (int)lround(2 * Z) : 0); }
 static void max_geom(Client *c)
 {
 	int top = !strcmp(S.tb, "top"), dt = desk_top(), dh = tb_side() ? SH - TOPRES : top ? SH - dt : SH - TOPRES - BARH + (int)lround(4 * Z);
-	c->x = desk_left(); c->y = dt; c->cw = (int)lround(desk_w() - 6 * Z); c->ch = (int)lround(dh - 6 * Z) - (th_of(c) - BW);
+	int under = tb_side() || top ? 0 : (int)lround(4 * Z);   /* (what of #desk a bar at the bottom covers) */
+	c->x = desk_left(); c->y = dt; c->cw = desk_w() - 2 * BW; c->ch = dh - under - th_of(c) - BW;
 	if (NMON > 1) { int k = mon_k(c); c->cw += MON[k].w - SW; c->ch += MON[k].h - SH; }   /* (1.6.1 Part 1: its own monitor's desk) */
 }
 static void max_geom_ext(Client *c) { max_geom(c); }
@@ -3563,6 +3564,7 @@ static TwVars tw_vars(void)
 	return v;
 }
 static double tw_rad(void) { return !strcmp(tw_vars().st, "retro") ? 0 : 8; }
+static double win_rad(const Client *c) { return c->max || c->full ? 0 : tw_rad(); }   /* (1.6.5, the owner, 2027-01-02: a maximized window fills the screen, its corners too: the page's .win.max) */
 /* (the owner's photo of 2026-11-15: the title bar as the page lays it out for every setting, not only the defaults) the bar's
    sizes in the page's pixels, as Chromium lays out .win>.tb (a flex row, 6px 8px inside, its items centred): the window's edge
    (1 px; 2 px white with high contrast, html.hc), the title in the Font size setting (S.fs: the bar grows past 34 px for large
@@ -3614,7 +3616,7 @@ static int xshape_set(Window w, cairo_region_t *rg)
 static void frame_shape(Client *c)
 {
 	GdkWindow *g = xshape_fn() ? NULL : gdk_x11_window_foreign_new_for_display(gdk_display_get_default(), c->frame); if (!g && !xshape_fn()) return;
-	int fw = fw_of(c), fh = fh_of(c); double r = c->full ? 0 : tw_rad() * Z;
+	int fw = fw_of(c), fh = fh_of(c); double r = win_rad(c) * Z;
 	cairo_region_t *rg = cairo_region_create();
 	for (int y = 0; y < fh; y++) { double dy = y < r ? r - y - .5 : y >= fh - r ? y - (fh - r) + .5 : 0, in = dy > 0 ? r - sqrt(fmax(0, r * r - dy * dy)) : 0;
 		int x0 = (int)floor(in + .5); cairo_rectangle_int_t rc = { x0, y, fw - 2 * x0, 1 }; cairo_region_union_rectangle(rg, &rc); }
@@ -3669,7 +3671,7 @@ static cairo_surface_t *frame_surface(Client *c)
 	if (c->csd) return csd_frame_surface(c);
 	int fw = fw_of(c), fh = fh_of(c), act = c == FOCUS && !FS_INACT; TwVars V = tw_vars(); const char *st = V.st; TwGeom G = tw_geom(); double eb = BW / Z, TB = (TH - BW) / Z;   /* (the edge and the bar on whole pixels of the screen, as Chromium snaps them under the display scaling) */
 	cairo_surface_t *sf = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, fw, fh); cairo_t *cr = cairo_create(sf);   /* (drawn aside, then filtered as the page is: cb_filter) */
-	cairo_scale(cr, Z, Z); double W = fw / Z, H = fh / Z, R = tw_rad();   /* (maximised too: the page's .win.max keeps its corners) */
+	cairo_scale(cr, Z, Z); double W = fw / Z, H = fh / Z, R = win_rad(c);
 	/* the window: its edge and its white */
 	/* (second run, N27) the page's html.dark .win: #0f172a with a #334155 edge, the other windows' bars #1e293b with #cbd5e1 writing;
 	   (the owner's photo) Oracle's window too, which is the page's window on Standard; high contrast: a 2 px white edge (html.hc .win) */
@@ -3761,7 +3763,7 @@ static cairo_surface_t *csd_frame_surface(Client *c)
 	int fw = fw_of(c), fh = fh_of(c); double eb = BW / Z; const char *wb, *wtb, *wbd; wt_names(&wb, &wtb, &wbd);   /* (1.6.3 Part 36: the theme's colours when it colours the windows) */
 	cairo_surface_t *sf = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, fw, fh); cairo_t *cr = cairo_create(sf); cairo_scale(cr, Z, Z);
 	srca(cr, cx(wb, 1)); cairo_paint(cr);
-	Box win; memset(&win, 0, sizeof win); win.bg = cx(wb, 1); win.bw = eb; win.bc = S.hc ? cx("#ffffff", 1) : cx(wbd, 1); win.rad = tw_rad();
+	Box win; memset(&win, 0, sizeof win); win.bg = cx(wb, 1); win.bw = eb; win.bc = S.hc ? cx("#ffffff", 1) : cx(wbd, 1); win.rad = win_rad(c);
 	box_paint(cr, 0, 0, fw / Z, fh / Z, &win); cairo_destroy(cr); cb_filter(sf); return sf;
 }
 /* the windows' shadows, on the desktop beneath them (0 10px 28px rgba(0,0,0,.28)). 1.6.5 Part 6, item 3: which windows have one is kept as it was drawn, and only where
@@ -3771,10 +3773,10 @@ typedef struct { int k, x, y, w, h, zero; double r; } WinSh;   /* (k: its monito
 static WinSh WSH[WINSH]; static int NWSH; static guint WSHT;
 static int winsh_list(WinSh *o)
 {
-	if (!WM_OK || LOCKED || comp_shading()) return 0; int n = 0; double r = tw_rad() * Z;
+	if (!WM_OK || LOCKED || comp_shading()) return 0; int n = 0;
 	for (GList *l = CLIENTS; l && n < WINSH; l = l->next) { Client *c = l->data; if (c->min || c->full || c->hidden || c->trans || c->lpclip) continue;   /* (a maximised window's too, as the page's .win.max; none while a transition shows part of it, as the page's clip-path cuts its box-shadow: 1.6.3 Part 8, item 2) */
 		if (c->off) continue;   /* (another workspace's; 1.6.1 Part 1: each monitor's own windows) */
-		o[n++] = (WinSh){ NMON > 1 ? mon_k(c) : 0, c->x, c->y, fw_of(c), fh_of(c), 0, r }; }
+		o[n++] = (WinSh){ NMON > 1 ? mon_k(c) : 0, c->x, c->y, fw_of(c), fh_of(c), 0, win_rad(c) * Z }; }
 	return n;
 }
 /* around the window, not under it: what comes to light there the X server asks for itself. But not from under a window whose picture it keeps (comp_ref: the overview's, a preview's; the
@@ -5148,17 +5150,25 @@ static void cm_measure(cairo_t *cr)
 	if (CMTITLE[0]) w = fmax(w, fmin(260, 40 + css_width(cr, CMTITLE, UIFAM, 600, 12)));
 	for (int i = 0; i < NCMI; i++) { CMI *m = &CMIT[i]; h += cm_row_h(m); if (m->sep) continue;
 		w = fmax(w, 6 + 18 + 8 + css_width(cr, m->label, UIFAM, 400, 13) + (m->key[0] ? 8 + 14 + cm_kbd_w(cr, m->key) : 0) + 10); }   /* (1.6.5, track A2 item 21: a row with no key has no pill, nor its room) */
-	CMIW = w; CMBW = w + 8 + 2; CMBH = h + 8 + 2;
+	double cw = S.hc ? 4 : 2;   /* (html.hc .ctx: a 2 px border, 2 px thicker on each side) */
+	CMIW = w; CMBW = w + 8 + cw; CMBH = h + 8 + cw;
 }
+/* (the inside of the menu's box: its border and 4 px of padding) */
+static double cm_in(void) { return 4 + (S.hc ? 2 : 1); }
 static int CM_LATE;      /* (rows the page adds after placing its menu) */
 static gboolean cm_draw(GtkWidget *wd, cairo_t *cr, gpointer d)
 {
 	(void)wd; (void)d; if (CMBG) { gdk_cairo_set_source_pixbuf(cr, CMBG, 0, 0); cairo_paint(cr); }
 	lp_draw_clip(cr, CMWIN, CMWX, CMWY);   /* (Part 17b: opening) */
 	cairo_translate(cr, -CMWX, -CMWY); cairo_scale(cr, Z, Z); int dark = menu_dark();
-	const char *wb, *wtb, *wbd; wt_names(&wb, &wtb, &wbd); Box b; memset(&b, 0, sizeof b); b.bg = cx(wb, 1); b.bw = 1; b.bc = cx(S.hc ? bdcol() : wbd, 1); b.rad = 8; shd_add(&b, 0, 10, 26, cx("#000000", .3), 0);
+	const char *wb, *wtb, *wbd; wt_names(&wb, &wtb, &wbd); Box b; memset(&b, 0, sizeof b); b.bg = cx(wb, 1); b.bw = 1; b.bc = cx(wbd, 1); b.rad = 8; shd_add(&b, 0, 10, 26, cx("#000000", .3), 0);
+	hc_edge(&b);   /* (styles25.css html.hc .ctx: a 2 px white border) */
 	box_paint(cr, CMX, CMY, CMBW, CMBH, &b);
-	RGBA ink = cx(dark ? "#e2e8f0" : "#000000", 1); double x = CMX + 5, y = CMY + 5;
+	/* (html.hc :focus-visible: the menu is focused, its 3 px #ff0 outline 2 px outside the edge, as the page's) */
+	if (S.hc) { double ax = CMX, ay = CMY, aw = CMBW, ah = CMBH; snap(&ax, &ay, &aw, &ah); double og = 2, ow = 3;
+		rrect(cr, ax - og - ow, ay - og - ow, aw + 2 * (og + ow), ah + 2 * (og + ow), 8 + og + ow); rrect(cr, ax - og, ay - og, aw + 2 * og, ah + 2 * og, 8 + og);
+		cairo_set_fill_rule(cr, CAIRO_FILL_RULE_EVEN_ODD); srca(cr, cx("#ffff00", 1)); cairo_fill(cr); cairo_set_fill_rule(cr, CAIRO_FILL_RULE_WINDING); }
+	RGBA ink = cx(dark ? "#e2e8f0" : "#000000", 1); double x = CMX + cm_in(), y = CMY + cm_in();
 	if (CMTITLE[0]) { css_text(cr, CMTITLE, UIFAM, 600, 12, x + 30, y + 4, 14, cx("#6b7280", 1), CMIW - 40); y += 22; }
 	for (int i = 0; i < NCMI; i++) { CMI *m = &CMIT[i];
 		if (m->sep) { double lx = x, ly = y + 3, lw = CMIW, lh = 1; snap(&lx, &ly, &lw, &lh); cairo_rectangle(cr, lx, ly, lw, fmax(1, lh)); srca(cr, cx(bdcol(), 1)); cairo_fill(cr); y += 7; continue; }
@@ -5180,8 +5190,8 @@ static gboolean cm_draw(GtkWidget *wd, cairo_t *cr, gpointer d)
 }
 static int cm_at(double px, double py)
 {
-	double x = (px + CMWX) / Z, y = (py + CMWY) / Z, ry = CMY + 5 + (CMTITLE[0] ? 22 : 0);
-	if (x < CMX + 5 || x >= CMX + 5 + CMIW) return -1;
+	double x = (px + CMWX) / Z, y = (py + CMWY) / Z, in = cm_in(), ry = CMY + in + (CMTITLE[0] ? 22 : 0);
+	if (x < CMX + in || x >= CMX + in + CMIW) return -1;
 	for (int i = 0; i < NCMI; i++) { double h = cm_row_h(&CMIT[i]); if (!CMIT[i].sep && y >= ry && y < ry + h) return i; ry += h; }
 	return -1;
 }
@@ -5270,7 +5280,7 @@ static void cm_open(double px, double py, const char *title, const CMI *items, i
 	int cox = ck ? MON[ck].x : 0, coy = ck ? MON[ck].y : 0; px -= cox; py -= coy;
 	double vw = (ck ? MON[ck].w : SW) / Z, vh = (ck ? MON[ck].h : SH) / Z; CMX = px / Z; CMY = py / Z;
 	double ph = CMBH - CM_LATE * 25; CM_LATE = 0;   /* (a window's menu: placed by the page before its Print row was added, apps25b.js) */
-	ph = round(ph); CMX = fmax(2, fmin(CMX, vw - round(CMBW) - 4)); CMY = fmax(2, CMY + ph > vh - 4 ? CMY - ph : CMY);
+	ph = round(ph); CMX = fmax(2, fmin(CMX, vw - round(CMBW) - 4)); CMY = fmax(2, fmin(CMY + ph > vh - 4 ? CMY - ph : CMY, vh - 4 - round(CMBH)));   /* (1.6.5: and never past the bottom with that row, as the page: its last row's edge was off the screen) */
 	if (tb_side() == 1 && CMX < BARW / Z + 4) CMX = BARW / Z + 4; else if (tb_side() == 2 && CMX + round(CMBW) > vw - BARW / Z - 4) CMX = fmax(2, vw - BARW / Z - 4 - round(CMBW));   /* (1.6.2, tbside62.js: off a taskbar at the left or the right) */   /* (offsetWidth and offsetHeight: whole pixels) */   /* (the page's cmenu: kept on the screen, above the pointer when it would not fit below) */
 	cm_hooks(); CM_T0 = gtk_get_current_event_time();
 	if (!CMWIN) { CMWIN = gtk_window_new(GTK_WINDOW_POPUP); gtk_window_set_title(GTK_WINDOW(CMWIN), "Menu"); CMAREA = gtk_drawing_area_new(); gtk_widget_set_can_focus(CMAREA, TRUE);
@@ -12016,8 +12026,8 @@ static void state_write(void)
 	g_string_append(s, "sounds"); for (int i = 0; i < SNDN; i++) g_string_append_printf(s, " %s:%d", SNDK[i], SND_PLAYED[i]); g_string_append_c(s, '\n');   /* (report 2) */
 	/* (the page's menu and dialogs as the shell shows them) */
 	if (CMWIN && gtk_widget_get_visible(CMWIN)) { g_string_append_printf(s, "cmenu %d %d %d %d %s\n", (int)lround(CMX * Z), (int)lround(CMY * Z), (int)lround(CMBW * Z), (int)lround(CMBH * Z), CMTITLE[0] ? CMTITLE : "-");
-		double ry = CMY + 5 + (CMTITLE[0] ? 22 : 0); for (int i = 0, k = 0; i < NCMI; i++) { if (!CMIT[i].sep && CMIT[i].icon[0]) g_string_append_printf(s, "cmicon %d %s\n", k, CMIT[i].icon); if (!CMIT[i].sep) k++; }
-		for (int i = 0; i < NCMI; i++) { if (!CMIT[i].sep) g_string_append_printf(s, "cmitem %d %d %d %s|%s\n", (int)lround((CMX + 5 + 50) * Z), (int)lround((ry + 12) * Z), CMIT[i].dis, CMIT[i].act, CMIT[i].label); ry += cm_row_h(&CMIT[i]); }
+		double ry = CMY + cm_in() + (CMTITLE[0] ? 22 : 0); for (int i = 0, k = 0; i < NCMI; i++) { if (!CMIT[i].sep && CMIT[i].icon[0]) g_string_append_printf(s, "cmicon %d %s\n", k, CMIT[i].icon); if (!CMIT[i].sep) k++; }
+		for (int i = 0; i < NCMI; i++) { if (!CMIT[i].sep) g_string_append_printf(s, "cmitem %d %d %d %s|%s\n", (int)lround((CMX + cm_in() + 50) * Z), (int)lround((ry + 12) * Z), CMIT[i].dis, CMIT[i].act, CMIT[i].label); ry += cm_row_h(&CMIT[i]); }
 		g_string_append_printf(s, "cmlit %s\n", CMHOV >= 0 && CMHOV < NCMI ? CMIT[CMHOV].label : "-"); }
 	g_string_append_printf(s, "dialog %s %s|%s\n", DGK == DLG_RENAME ? "rename" : DGK == DLG_OPENWITH ? "openwith" : "-", DGK ? DGNAME : "-", DGMSG); g_string_append_printf(s, "dialognew %s\ndialogval %s|%d\n", DGK == DLG_RENAME && DGNEW[0] ? DGNEW : "-", DGK == DLG_RENAME ? DGVAL : "-", DGBUSY);
 	for (int i = 0; DGK && i < NDGB; i++) g_string_append_printf(s, "dgbtn %d %d %d\n", i, (int)lround((DGB[i].x + DGB[i].w / 2) * Z), (int)lround((DGB[i].y + DGB[i].h / 2) * Z));

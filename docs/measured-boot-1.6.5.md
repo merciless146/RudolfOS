@@ -94,6 +94,8 @@ An administrator, a program that became root, or a system started from a stick c
 - So the running system cannot try a new seal itself. It is proved at the next start (section 4).
 
 **5. No seal without SHA-256.** Some TPMs keep their registers in SHA-1 only. Then no seal is made, and the page says why.
+The same where the firmware never extended PCR 7 (still zero). Built first, for 1.6.4's PIN too (branch `pcr165-bank`): a PIN set
+before on such a computer keeps opening the disk, and Settings says that it is not tied to Secure Boot.
 
 **6. The handover keeps its own empty start-up image.** With `.pcrsig` the stub gives the kernel a small extra image, and leaves the
 firmware a note of where it was. 1.5.9 found that such a note could stop the next kernel at once (`rudolf-kexec.c`). It did not happen

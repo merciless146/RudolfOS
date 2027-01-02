@@ -51,13 +51,16 @@ static char *mdm_line(RuiJ *m)
 
 /* ---- a check box or a radio button inline in its own line (the page's <label><input> words</label>: not label.ck) */
 typedef struct { GtkWidget *a; char *t; int radio, on, sens; double ml; void (*cb)(int on, void *d); void *d; } Ick;
-static double ick_lay(void *d, double x, double y, double w) { Ick *k = d; double tw = 0; s_lines(k->t, 13, 400, 0, &tw); double sp, a1; s_lines("a a", 13, 400, 0, &sp); s_lines("aa", 13, 400, 0, &a1);
-	p_place(k->a, x, y, MIN(w, k->ml + 13 + 3 + (sp - a1) + tw), 19); return 19; }
+/* (the label's words wrap in the row's width at the interface font's size, each line after the first as tall as a line; the first line is
+   19 px tall as the page's radio or check box beside it) */
+static double ick_left(Ick *k) { double sp, a1; s_lines("a a", RUI.fs, 400, 0, &sp); s_lines("aa", RUI.fs, 400, 0, &a1); return k->ml + 13 + 3 + (sp - a1); }
+static double ick_h(Ick *k, double w) { double left = ick_left(k), lh = s_lh(RUI.fs, 400); int n = MAX(1, s_lines(k->t, RUI.fs, 400, w - left, NULL)); return 19 + (n - 1) * lh; }
+static double ick_lay(void *d, double x, double y, double w) { Ick *k = d; double h = ick_h(k, w); p_place(k->a, x, y, w, h); return h; }
 static gboolean ick_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 {
-	Ick *k = d; double sp, a1; s_lines("a a", 13, 400, 0, &sp); s_lines("aa", 13, 400, 0, &a1); (void)w;
+	Ick *k = d; double W = gtk_widget_get_allocated_width(w) / s_z();
 	if (k->radio) s_radio(cr, k->ml, 3, k->on, k->sens); else s_ckbox(cr, k->ml, 3, k->on, k->sens);
-	s_col(cr, "fg", k->sens ? 1 : .5); s_text(cr, k->t, k->ml + 13 + 3 + (sp - a1), 4, 13, 400, 0, s_lh(13, 400));
+	s_col(cr, "fg", k->sens ? 1 : .5); s_text(cr, k->t, ick_left(k), 4, RUI.fs, 400, W - ick_left(k), s_lh(RUI.fs, 400));
 	if (gtk_widget_has_focus(w)) { cairo_save(cr); cairo_scale(cr, s_z(), s_z()); s_col(cr, "fg", .6); cairo_set_line_width(cr, 1); cairo_rectangle(cr, k->ml - 1.5, 1.5, 16, 16); cairo_stroke(cr); cairo_restore(cr); }
 	return TRUE;
 }

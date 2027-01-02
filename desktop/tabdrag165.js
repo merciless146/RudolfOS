@@ -54,14 +54,14 @@ function tabLet(e){const k=wsPx(),x=e.clientX/k,y=e.clientY/k,{W,L,i,j,m,sq,b}=T
  const other=[...document.querySelectorAll('#bar,.mbar')].find(q=>{const r=wsRect(q);return q!==own&&r.width&&x>=r.left&&x<r.right&&y>=r.top&&y<r.bottom});
  if(other){const T=other.querySelector('#tasks,[id^=mtasks]'),B=tabRow(T),col=tabCol(),o=q=>q.offsetParent===T?0:col?T.offsetTop:T.offsetLeft,to=tabPlaceAt(B.map(q=>({at:(col?q.offsetTop:q.offsetLeft)-o(q),w:col?q.offsetHeight:q.offsetWidth})),-1,tabAlong(T,x,y)),n=MONS[wsBarK(other)].ws;
   L.forEach(w=>wsMove(w,n));tabPut(nodes,B,to);return}
- tabLand(MRU.find(o=>L.includes(o))||W,x,y)}
+ const V=MRU.find(o=>L.includes(o))||W,at=tileTake(e,V);if(at)tileSet(V,at.z,at.k);else tabLand(V,x,y)}   /* (at an edge or a corner: tile165.js) */
 /* NODES put at place J among the tabs REST (another monitor's taskbar follows the main one's order: mon61.js) */
 function tabPut(nodes,rest,j){const at=b=>b&&(b.__o?b.__o.tb:b),next=at(rest[j]),prev=at(rest[j-1]);if(next)next.before(...nodes);else if(prev)prev.after(...nodes);tbRefresh()}
 /* W opens at x, y at its normal size, its title bar under the pointer, whole on the screen; on another monitor, in the workspace shown there.
    (of a tab of several windows: the one used last) */
 function tabLand(W,x,y){if(!W||!wins.includes(W))return;const el=W.el;
  if(MON_ON){const k=MONS.findIndex((m,k)=>{const b=monBox(k),o=wsRect(document.body);return x-o.left>=b.x&&x-o.left<b.x+b.w&&y-o.top>=b.y&&y-o.top<b.y+b.h});if(k>=0&&MONS[k].ws!=W.ws)wsMove(W,MONS[k].ws)}
- if(el.classList.contains('max'))maxToggle(W);if(typeof lpStop=='function')lpStop(el);
+ if(el.classList.contains('max'))maxToggle(W);tileBack(W);if(typeof lpStop=='function')lpStop(el);
  el.style.display='flex';const d=wsDeskSize(W.ws);if(el.offsetWidth>d.w-8)el.style.width=Math.max(200,d.w-8)+'px';if(el.offsetHeight>d.h-8)el.style.height=Math.max(120,d.h-8)+'px';
  el.style.left=el.style.top='0px';const r=wsRect(el),w=el.offsetWidth,h=el.offsetHeight,t=el.querySelector('.tb'),th=t?t.offsetTop+t.offsetHeight/2:16;
  el.style.left=Math.round(Math.max(0,Math.min(d.w-w,x-r.left-w/2)))+'px';el.style.top=Math.round(Math.max(0,Math.min(d.h-h,y-r.top-th)))+'px';W.focus()}

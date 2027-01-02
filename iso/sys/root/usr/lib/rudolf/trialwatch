@@ -10,10 +10,12 @@
 P=${TW_P:-/persist}; RUN=${TW_RUN:-/run/rudolf}; PROC=${TW_PROC:-/proc}; STEP=${TW_STEP:-1}; WAIT=${TW_WAIT:-150}
 T=$P/pkg/sysext/trying; D=$P/var/log/trial; [ -s "$T" ] || exit 0
 umask 077; rm -rf "$D.1"; [ -d "$D" ] && mv "$D" "$D.1"; mkdir -p "$D"; cp "$T" "$D/on-trial"; n=0; last=
+# (1.6.5, docs/plan-1.6.5.md Part 8) the X server as its own user writes in a folder of its own; rudolf-display brings the log here, read with care
+xlog() { [ -e "$RUN/xorg/Xorg.log" ] && [ "$RUN" = /run/rudolf ] && rudolf-display --xlog 2>/dev/null; return 0; }
 keep() { dmesg > "$D/kernel.log.t" 2>/dev/null && mv "$D/kernel.log.t" "$D/kernel.log"; cp "$RUN/startup-times" "$RUN/gpudriver.log" "$RUN/sysext.log" "$D/" 2>/dev/null
 	tail -c 60000 "$RUN/Xorg.log" > "$D/Xorg.log" 2>/dev/null; sync; }
 while :; do
-	now="$(dmesg 2>/dev/null | tail -n 1) $(wc -c "$RUN/startup-times" "$RUN/gpudriver.log" "$RUN/Xorg.log" 2>/dev/null | tail -n 1)"
+	xlog; now="$(dmesg 2>/dev/null | tail -n 1) $(wc -c "$RUN/startup-times" "$RUN/gpudriver.log" "$RUN/Xorg.log" 2>/dev/null | tail -n 1)"
 	[ "$now" = "$last" ] || { keep; last=$now; }
 	[ -s "$T" ] || { echo "the desktop answered after $n s" > "$D/end"; exit 0; }
 	if [ "$n" -ge "$WAIT" ]; then keep

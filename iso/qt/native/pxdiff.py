@@ -9,10 +9,16 @@ from PIL import Image, ImageChops
 a, b, ra, rb, tol, out = sys.argv[1], sys.argv[2], [int(v) for v in sys.argv[3].split(',')], [int(v) for v in sys.argv[4].split(',')], int(sys.argv[5]), sys.argv[6]
 SH = int(sys.argv[7]) if len(sys.argv) > 7 else 0
 A = Image.open(a).convert('RGB'); B = Image.open(b).convert('RGB')
+# PXDIFF_GAMMA=1 (1.6.5 Part 16 item 8, High contrast's menus): Native's shell surfaces get High contrast from the X screen's gamma
+# ramps (rudolf-native.c gamma_apply: contrast(1.35)), which Xvfb's screenshots do not show; apply the same curve to B so the comparison is
+# what the display shows, Chromium's html filter contrast(1.35) saturate(1.2) being already in A.
+def gamma(I):
+    return I.point(lambda v: max(0, min(255, round(((v / 255.0 - .5) * 1.35 + .5) * 255))))
 w, h = min(ra[2], rb[2]), min(ra[3], rb[3])
 def cut(I, r):
     x, y = max(0, r[0]), max(0, r[1]); return I.crop((x, y, x + w, y + h))
 ca, cb = cut(A, ra), cut(B, rb)
+if os.environ.get('PXDIFF_GAMMA') == '1': cb = gamma(cb)
 def mask(x, y):
     d = ImageChops.difference(ca, y); r, g, bl = d.split()
     return ImageChops.lighter(ImageChops.lighter(r, g), bl).point(lambda v: 255 if v > tol else 0)

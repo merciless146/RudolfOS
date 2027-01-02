@@ -502,14 +502,17 @@ static void draw_perf(void)
 	h4("Where the memory goes");
 	if (!MEMB) msg("Not available.", 0);
 	else { double tot = rui_jnum(MEMB, "total", 0), used = tot - rui_jnum(MEMB, "free", 0); if (used <= 0) used = 1;
-		static const char *const R[][3] = { {"Programs and web pages", "programs", "The desktop, Oracle's tabs and every app, in memory now."}, {"Files in memory (cache)", "cache", ""}, {"Kernel", "kernel", "Linux itself: its tables, stacks and modules."},
+		static const char *const R[][3] = { {"Programs and web pages", "programs", "The desktop, Oracle's tabs and every app, in memory now."}, {"Files in memory (cache)", "cache", "Recently used files and the system's own; given back as soon as anything needs the memory."},
+			{"Temporary files in memory", "shared", "Files that programs keep in memory instead of on the disk (the Debian apps' /tmp is such a folder), and pictures programs share with the screen. It stays in use until they are deleted or their program ends."}, {"Kernel", "kernel", "Linux itself: its tables, stacks and modules."},
 			{"Graphics", "graphics", "Memory the graphics chip uses for the screen and for pages and games."}, {"SSD buffer", "ssd", "An SSD without memory of its own borrows some of the computer's; it makes the drive faster."},
-			{"Compressed memory", "compressed", "What compressed memory itself takes to hold what was moved into it."}, {"Other drivers and kernel", "other", "Not itemised: mostly the graphics driver's spare pages (at most 64 MB), network buffers and what Linux takes while starting. Rudolf OS cannot measure these separately while the system is protected (Secure Boot)."} };
-		for (unsigned i = 0; i < G_N_ELEMENTS(R); i++) { double v = rui_jnum(MEMB, R[i][1], 0); if (!v && strcmp(R[i][1], "other")) continue;
+			{"Compressed memory", "compressed", "What compressed memory itself takes to hold what was moved into it."}, {"Other drivers and kernel", "other", "Not itemised: mostly the graphics driver's spare pages (at most 64 MB), network buffers and what Linux takes while starting. Rudolf OS cannot measure these separately while the system is protected (Secure Boot)."},
+			{"Kept free by Linux", "kept", "Free memory Linux holds back so that it never runs out in the middle of something. Programs cannot have it, so it counts as in use."} };
+		for (unsigned i = 0; i < G_N_ELEMENTS(R); i++) { double v = rui_jnum(MEMB, R[i][1], 0), sh = rui_jnum(MEMB, "shared", 0); if (!strcmp(R[i][1], "cache")) v = fmax(0, v - sh);
+			if (!strcmp(R[i][1], "kept")) { double fr = rui_jnum(MEMB, "free", 0); v = fmin(fr, fmax(0, fr + rui_jnum(MEMB, "cache", 0) - sh - rui_jnum(MEMB, "available", 0))); }   /* (as tm26.js) */
+			if (!v && strcmp(R[i][1], "other")) continue;
 			GtkWidget *row = gtk_grid_new(); gtk_grid_set_column_spacing(GTK_GRID(row), (int)lround(rui_px(8))); gtk_widget_set_margin_top(row, (int)lround(rui_px(3))); gtk_widget_set_margin_bottom(row, (int)lround(rui_px(3)));
 			GtkWidget *n = rui_label(R[i][0]); gtk_widget_set_size_request(n, (int)lround(rui_px(200)), -1);
-			char why[400]; if (!strcmp(R[i][1], "cache")) { double sh = rui_jnum(MEMB, "shared", 0); snprintf(why, sizeof why, "Recently used files and the system's own; given back as soon as anything needs the memory%s%s%s.", sh ? " (" : "", sh ? fmtB(sh) : "", sh ? " of it is shared memory, which is not)" : ""); }
-			else snprintf(why, sizeof why, "%s", R[i][2]); gtk_widget_set_tooltip_text(row, why);
+			gtk_widget_set_tooltip_text(row, R[i][2]);
 			GtkWidget *bar = gtk_drawing_area_new(); gtk_widget_set_hexpand(bar, TRUE); gtk_widget_set_size_request(bar, -1, (int)lround(rui_px(10))); gtk_widget_set_valign(bar, GTK_ALIGN_CENTER);
 			double *pc = g_new(double, 1); *pc = fmax(1, round(v * 100 / used));
 			g_signal_connect_data(bar, "draw", G_CALLBACK(membar_draw), pc, (GClosureNotify)(void (*)(void))g_free, 0);

@@ -14,6 +14,10 @@ const STEPS = String.raw`(function(){
  const go=async p=>{X.openPath(p);await until(()=>pkey(X.__ph.tabs()[0].panes[0].path)==pkey(p)&&!(typeof hdNeeds=='function'&&hdNeeds(p)));await wait(60)};
  const Q=()=>{const w=wins.find(w=>w.el.isConnected&&w.body.classList.contains('rpq'));return w||null},qs=s=>{const w=Q();return w&&w.body.querySelector(s)},shown=s=>{const e=qs(s);return !!e&&!e.hidden};
  const act={rep:'.rpr',skip:'.rps',both:'.rpk',cancel:'.rpx'};
+ /* (the page reads the home again by itself every 15 s. On a slow machine that fell between a question and its answer, and the page rightly said that a
+    file had changed (25); or it was under way when a step asked for one, which then did nothing, and the page did not know the name was taken (37). So
+    it is held here: a step reads again when it says so, and waits for one under way) */
+ const HR=hdRefresh;hdRefresh=async o=>{if(o&&o.tick)return;await until(()=>!HD.busy,20000);return HR(o)};
  const quiet=async()=>{for(let i=0;i<4;i++){if(fsDirty)fsFlush();const c=HD.chain;await c;await RPT_();if(HD.chain===c&&!fsDirty)return}};
  const RPT_=()=>typeof RPT=='object'?RPT.q:null;
  const fresh=async()=>{const w=Q();if(w)w.close();wins.filter(x=>x.xfer).forEach(x=>x.close());await quiet();TR.length=0;trSave();await quiet();await T({reset:true,faults:[]});await homeLoad();if(!CHOME)chAttach();await wait(30);EXPL.forEach(f=>f());await T({zero:1})};

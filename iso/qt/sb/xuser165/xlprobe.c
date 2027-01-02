@@ -1,4 +1,4 @@
-/* Rudolf OS 1.6.5 (docs/xorg-rootless-1.6.5.md): TESTS ONLY: what a program of the desktop sees of the X server.
+/* Rudolf OS 1.6.5 (docs/plan-1.6.5.md Part 8, item 3): TESTS ONLY: what a program of the desktop sees of the X server.
  *   xlprobe shm           a picture of 1024 x 768 shown 60 times, through shared memory (0600, as GTK, Qt and Chromium make it)
  *                         and through the socket; says whether the shared one was allowed, and the time of each
  *   xlprobe shmfd         the same shared memory handed over as a file (MIT-SHM 1.2)

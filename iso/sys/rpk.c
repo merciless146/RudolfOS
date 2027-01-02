@@ -70,7 +70,10 @@
  *                                 a revocation; then copies config.h and tcc/ into the empty root's folder DIR, with .dvdcss,
  *                                 .sha256, .glibc and .version (its PKGINFO's)
  * which rudolf-dvdcss build runs; after the package is installed or updated rpk runs  rudolf-dvdcss build , after it is removed
- *  rudolf-dvdcss remove  (RPK_DVDCSS: a test's stand-in). */
+ *  rudolf-dvdcss remove  (RPK_DVDCSS: a test's stand-in).
+ * 1.6.5 (docs/plan-1.6.5.md Part 14, item 3): kind  rclone  is the Library's rudolf-rclone (that name only), the program File
+ * Explorer's Google Drive, OneDrive and Dropbox go through. An administrator installs and removes it (--rclone); it is checked, put
+ * where only root can write and no account can run it, and never mounted:  rpk-rclone.inc ,  rudolf-rclone.h ,  rpk rclone-check . */
 #define _GNU_SOURCE
 #include <ctype.h>
 #include <dirent.h>
@@ -88,6 +91,7 @@
 #include <sys/utsname.h>
 #include <openssl/evp.h>
 #include "rudolf-dvdcss.h"
+#include "rudolf-rclone.h"
 /* (1.6.0) names are checked to 40 characters and paths fit their buffers: GCC's guesses about longer ones are noise */
 #pragma GCC diagnostic ignored "-Wformat-truncation"
 
@@ -109,6 +113,7 @@ static src_t SRC[16]; static int NSRC;
 static unsigned char KEYS[16][32]; static int NKEYS, KLIB[16], KSYS[16];   /* KSYS: (1.6.0) the key is in /etc/rudolf/rpk-keys itself */
 static int VSYSFILE;
 static char VKEY[48];   /* (1.6.4 Part 2) the key (base64) whose signature verify() last accepted, for the security log and Settings */
+static int RCOK;   /* (1.6.5 Part 14, item 3) "--rclone" given (as --dvdcss, below), or an update of the one installed */
 static int DCOK;   /* (1.6.4 Part 18, item 6) "--dvdcss" given (rudolfd, after an administrator's password), or an update of the one installed */
 static int SXOK;   /* (1.6.0) "--system" given (rudolfd, after an administrator's password): a system extension may be installed or removed */   /* (1.6.0) a key from /etc/rudolf/rpk-keys itself made the last signature verify() accepted */
 /* 1.5.9: the revocations the signed package lists carry, and the certificate verify_rpk last accepted */
@@ -410,6 +415,7 @@ static pkg_t *replacement(const char *old)
 static int list_installed(char names[][48], int max);
 static void umount_pkg(const char *name);
 static int installed_info(const char *name, info_t *in);
+static int rclone_drop(void);   /* (1.6.5 Part 14: rpk-rclone.inc) */
 /* 1.5.9: installed packages the Library revoked (the package, or its developer's key) are disabled: unmounted, kept
    with the reason (status shows it; removing them is the person's choice) */
 static void revoke_installed(void)
@@ -422,6 +428,7 @@ static void revoke_installed(void)
 			: !strcmp(iget(&in, "signed"), "developer") && revoked("key", iget(&in, "certkey"), NULL) ? "the Rudolf OS Library revoked its developer's key" : NULL;
 		char dis[400]; snprintf(dis, sizeof dis, "%s/db/%s.disabled", ROOT, n[i]);
 		if (!why || !access(dis, F_OK)) continue;
+		if (!strcmp(iget(&in, "kind"), "rclone") && rclone_drop()) say("  its program could not be taken away");   /* (1.6.5 Part 14: it is not in the mount) */
 		umount_pkg(n[i]); FILE *o = fopen(dis, "w"); if (o) { fprintf(o, "%s\n", why); fclose(o); }
 		say("Disabled %s: %s", n[i], why); lib_health("disabled %s %s: %s", n[i], iget(&in, "version"), why);
 	}
@@ -457,6 +464,7 @@ static int mount_pkg(const char *name)
 {
 	{ info_t in; if (!installed_info(name, &in) && !strcmp(iget(&in, "kind"), "sysext")) return 0; }   /* (1.6.0: laid over the system at start, not here) */
 	{ info_t in; if (!installed_info(name, &in) && !strcmp(iget(&in, "kind"), "dvdcss")) return 0; }   /* (1.6.4 Part 18, item 6: never where an account sees TinyCC) */
+	{ info_t in; if (!installed_info(name, &in) && !strcmp(iget(&in, "kind"), "rclone")) return 0; }   /* (1.6.5 Part 14: never where an account can run it) */
 	char file[400], dir[300]; snprintf(file, sizeof file, "%s/store/%s.rpk", ROOT, name); snprintf(dir, sizeof dir, "%s/%s", MNT, name);
 	if (is_mounted(dir)) return 0;
 	{ char dis[400]; snprintf(dis, sizeof dis, "%s/db/%s.disabled", ROOT, name); if (!access(dis, F_OK)) return 0; }   /* (1.5.9: revoked) */
@@ -858,6 +866,7 @@ static int dvdcss_export(const char *name, const char *dir)
 	if (bad) { say("refused: %s", bad); return 1; }
 	say("exported %s %s: libdvdcss %s, TinyCC's bundle", name, iget(&pi, "version"), iget(&pi, "dvdcss")); return 0;
 }
+#include "rpk-rclone.inc"   /* (1.6.5 Part 14, item 3) kind rclone */
 /* verifies a downloaded or local package file and installs it in place of any older copy */
 static int MISMATCH;   /* (1.6.0) the last install_file was refused because the download did not match the list */
 /* (1.6.3 Part 19, item 2) rpk sysext-stage: every check of an install, then the file kept in this folder (the new slot's
@@ -878,12 +887,12 @@ static int install_file(const char *path, const char *want_name, const char *wan
 		if (FROMFILE || LOOK) sx_health("refused a system extension from a file before anything was written: %s", why); return -1; }
 	int cls = VCLASS;   /* 0 only for an unsigned package from the disc's own list, which the system trusts */
 	char tmpd[300]; snprintf(tmpd, sizeof tmpd, "%s/tmp/%s", ROOT, LOOK ? "look-file" : "look"); mkdirs(tmpd);
-	char *a[] = {"mount", "-t", "squashfs", "-o", "loop,ro", (char *)path, tmpd, NULL};
+	char *a[] = {"mount", "-t", "squashfs", "-o", "loop,ro,nodev,nosuid,noexec", (char *)path, tmpd, NULL};   /* (1.6.5: it is only looked at here) */
 	if (spawn(a, 1)) { say("  refused: the package image cannot be opened"); return -1; }
 	info_t in; char ip[400]; snprintf(ip, sizeof ip, "%s/PKGINFO", tmpd);
 	int bad = read_info(ip, &in) || !valid_name(iget(&in, "name")) || !*iget(&in, "version") || (want_name && strcmp(iget(&in, "name"), want_name));
-	const char *kd = iget(&in, "kind"); if (strcmp(kd, "cli") && strcmp(kd, "app") && strcmp(kd, "webapp") && strcmp(kd, "addon") && strcmp(kd, "sysext") && strcmp(kd, "debs") && strcmp(kd, "dvdcss")) bad = 1;
-	int sx = !strcmp(kd, "sysext"), db = !strcmp(kd, "debs"), dc = !strcmp(kd, "dvdcss");
+	const char *kd = iget(&in, "kind"); if (strcmp(kd, "cli") && strcmp(kd, "app") && strcmp(kd, "webapp") && strcmp(kd, "addon") && strcmp(kd, "sysext") && strcmp(kd, "debs") && strcmp(kd, "dvdcss") && strcmp(kd, "rclone")) bad = 1;
+	int sx = !strcmp(kd, "sysext"), db = !strcmp(kd, "debs"), dc = !strcmp(kd, "dvdcss"), rc = !strcmp(kd, "rclone");
 	if (*iget(&in, "signed")) bad = 1;   /* rpk writes that line itself */
 	char name[48]; snprintf(name, sizeof name, "%s", iget(&in, "name"));
 	char dbf[400], dbt[420]; snprintf(dbf, sizeof dbf, "%s/db/%s.info", ROOT, name); snprintf(dbt, sizeof dbt, "%s.new", dbf);
@@ -894,10 +903,14 @@ static int install_file(const char *path, const char *want_name, const char *wan
 	if (!bad && revoked("pkg", iget(&in, "name"), iget(&in, "version"))) refuse = "this package was revoked by the Rudolf OS Library";
 	/* (1.5.9) an outside developer's package: only names under the prefix its certificate gives */
 	if (!bad && !refuse && cls == 3 && strncmp(iget(&in, "name"), CERT.prefix, strlen(CERT.prefix))) refuse = "its name is not one its developer certificate allows";
-	if (!bad && lib && !sx && !db && !dc && strcmp(kd, "addon") && strcmp(kd, "webapp")) refuse = "a Rudolf OS Library package can only hold files for the desktop";
+	if (!bad && lib && !sx && !db && !dc && !rc && strcmp(kd, "addon") && strcmp(kd, "webapp")) refuse = "a Rudolf OS Library package can only hold files for the desktop";
 	/* (1.6.4 Part 18, item 6) DVD playback: what it holds; an administrator's (or an update of the one installed) */
 	if (!bad && !refuse && dc) refuse = dvdcss_fits(&in, tmpd, cls);
 	if (!bad && !refuse && dc && !DCOK && !LOOK) refuse = "DVD playback (libdvdcss) adds code every account's DVDs run through: an administrator installs it (rpk install --dvdcss)";
+	/* (1.6.5 Part 14, item 3) rclone: the same, and nothing else may have its name */
+	if (!bad && !refuse && rc) refuse = rclone_fits(&in, tmpd, cls);
+	if (!bad && !refuse && rc && !RCOK && !LOOK) refuse = "rclone is for every account of this computer: an administrator installs it (rpk install --rclone)";
+	if (!bad && !refuse && !rc && !strcmp(name, RCLONE_PKG)) refuse = "only rclone itself may have that name";
 	/* (1.6.4 Part 9, item 4) Debian packages, for Rudolf OS's Debian only: PKGINFO's lists, and nothing but debs/ and source/ */
 	if (!bad && !refuse && db) refuse = debs_fits(&in, tmpd, cls);
 	if (!bad && !refuse && lib && !sx && has_kmod(tmpd, 0)) refuse = "a Rudolf OS Library package can never hold kernel modules";
@@ -935,16 +948,19 @@ static int install_file(const char *path, const char *want_name, const char *wan
 		char *c[] = {"cp", (char *)path, dn, NULL}; if (spawn(c, 1) || rename(dn, d)) { unlink(dn); snprintf(STAGE_WHY, sizeof STAGE_WHY, "it could not be kept (is the disk full?)"); say("  could not keep %s in %s", name, STAGE); return -1; }
 		say("staged %s %s", name, sv); free(S.list); return 0;
 	}
+	if (!bad && !refuse && rc) refuse = rclone_stage(&in, tmpd);   /* (beside the one in use; put in its place below, once the package is kept) */
 	if (bad || refuse) snprintf(STAGE_WHY, sizeof STAGE_WHY, "%s", refuse ? refuse : "its package information is missing or invalid");
 	if (!bad && !refuse) { char cmd[900]; snprintf(cmd, sizeof cmd, "%s/db", ROOT); mkdirs(cmd); char *c[] = {"cp", ip, dbt, NULL}; bad = spawn(c, 1) != 0;
 		if (!bad) { FILE *o = fopen(dbt, "a"); if (o) { fprintf(o, "\nsigned = %s\n", cls == 3 ? "developer" : lib ? "library" : "system");
 			if (cls == 3) fprintf(o, "certkey = %s\ndeveloper = %s\ngithub = %s\n", CERT.key, CERT.name, CERT.github); fclose(o); } else bad = 1; } }
 	{ char *u[] = {"umount", "-d", tmpd, NULL}; spawn(u, 1); }
 	if (refuse) { unlink(dbt); free(S.list); say("  refused: %s", refuse); if (sx) sx_health("refused the system extension %s %s: %s", name, iget(&in, "version"), refuse); else if (lib) lib_health("refused %s %s, signed by the Rudolf OS Library: %s", name, iget(&in, "version"), refuse); return -1; }
+	if (bad && rc) { char rn[400]; rclone_new(rn); rclone_rm(rn); }
 	if (bad) { unlink(dbt); free(S.list); say("  refused: the package information is missing or invalid"); return -1; }
 	char store[400], st2[420]; snprintf(store, sizeof store, "%s/store", ROOT); mkdirs(store);
 	snprintf(store, sizeof store, "%s/store/%s.rpk", ROOT, name); snprintf(st2, sizeof st2, "%s.new", store);
-	char *c[] = {"cp", (char *)path, st2, NULL}; if (spawn(c, 1)) { unlink(dbt); free(S.list); say("  could not store the package (is the disk full?)"); return -1; }
+	char *c[] = {"cp", (char *)path, st2, NULL}; if (spawn(c, 1)) { unlink(dbt); if (rc) { unlink(st2); char rn[400]; rclone_new(rn); rclone_rm(rn); } free(S.list); say("  could not store the package (is the disk full?)"); return -1; }
+	if (rc && rclone_commit()) { unlink(dbt); unlink(st2); free(S.list); say("  rclone could not be put in its place: nothing was changed"); return -1; }
 	char was[64] = ""; { info_t cur; if (!installed_info(name, &cur)) snprintf(was, sizeof was, "%s", iget(&cur, "version")); }
 	umount_pkg(name);
 	rename(st2, store); rename(dbt, dbf);
@@ -1078,7 +1094,7 @@ static int install_name(const char *name)
 		if (!installed_info(name, &oi)) { if (!strcmp(iget(&oi, "signed"), "library")) return rename_to(name, rp) ? -1 : 0; }
 		else if (!k) { say("%s is now called %s", name, rp->name); return install_name(rp->name); } }
 	if (!k) { say("No package called \"%s\". Try: rpk search", name); return -1; }
-	info_t cur; if (!installed_info(name, &cur) && strverscmp(iget(&cur, "version"), k->version) >= 0) { say("%s %s is already installed", name, iget(&cur, "version")); bring_along(name); return 0; }
+	info_t cur; if (!installed_info(name, &cur) && strverscmp(iget(&cur, "version"), k->version) >= 0 && !(!strcmp(iget(&cur, "version"), k->version) && rclone_mend(name, &cur))) { say("%s %s is already installed", name, iget(&cur, "version")); bring_along(name); return 0; }
 	say("Getting %s %s (%lld KB) from %s", name, k->version, (k->size + 1023) / 1024, SRC[k->src].loc);
 	char dl[400]; snprintf(dl, sizeof dl, "%s/tmp", ROOT); mkdirs(dl); snprintf(dl, sizeof dl, "%s/tmp/%s.download", ROOT, name);
 	int net = strcmp(SRC[k->src].type, "disc");
@@ -1099,6 +1115,9 @@ static int remove_pkg(const char *name)
 {
 	info_t in; if (installed_info(name, &in)) { say("%s is not installed", name); return -1; }
 	if (!strcmp(iget(&in, "kind"), "sysext") && !SXOK) { say("%s is a system extension: an administrator removes it in Settings › Update and recovery (rpk remove --system)", name); return -1; }
+	if (!strcmp(iget(&in, "kind"), "rclone")) {   /* (1.6.5 Part 14, item 3) every account's clouds need it; the program goes first */
+		if (!RCOK) { say("%s is for every account of this computer: an administrator removes it (rpk remove --rclone)", name); return -1; }
+		if (rclone_drop()) { say("%s could not be removed: its program could not be taken away", name); return -1; } }
 	umount_pkg(name);
 	char p[400]; snprintf(p, sizeof p, "%s/store/%s.rpk", ROOT, name); unlink(p); snprintf(p, sizeof p, "%s/db/%s.info", ROOT, name); unlink(p);
 	snprintf(p, sizeof p, "%s/db/%s.disabled", ROOT, name); unlink(p);
@@ -1142,6 +1161,7 @@ static int run_pkg(const char *name, const char *cmd, char **args, int nargs)
 		snprintf(prog, sizeof prog, "%s/%s", dir, e);
 	} else if (!strcmp(kind, "debs")) die("%s holds Debian packages, which Rudolf OS's Debian uses (nothing in it runs here)", name);
 	else if (!strcmp(kind, "dvdcss")) die("%s is what DVD playback is built with: nothing in it is run from here", name);
+	else if (!strcmp(kind, "rclone")) die("%s is what File Explorer's clouds go through: it is not started from here", name);
 	else die("%s is a %s package: open it from the desktop", name, kind);
 	char lib[700], path[900]; const char *ol = getenv("LD_LIBRARY_PATH"), *op = getenv("PATH");
 	snprintf(lib, sizeof lib, "%s/lib%s%s", dir, ol && *ol ? ":" : "", ol ? ol : ""); setenv("LD_LIBRARY_PATH", lib, 1);
@@ -1296,6 +1316,8 @@ int main(int argc, char **argv)
 	if (argc > 2 && !strcmp(argv[2], "--system")) { SXOK = 1; for (int i = 2; i < argc - 1; i++) argv[i] = argv[i + 1]; argc--; argv[argc] = NULL; }
 	/* (1.6.4 Part 18, item 6) --dvdcss after the command: DVD playback too (rudolfd gives it once an administrator's password is checked) */
 	if (argc > 2 && !strcmp(argv[2], "--dvdcss")) { DCOK = 1; for (int i = 2; i < argc - 1; i++) argv[i] = argv[i + 1]; argc--; argv[argc] = NULL; }
+	/* (1.6.5 Part 14, item 3) --rclone after the command: the same for rclone */
+	if (argc > 2 && !strcmp(argv[2], "--rclone")) { RCOK = 1; for (int i = 2; i < argc - 1; i++) argv[i] = argv[i + 1]; argc--; argv[argc] = NULL; }
 	if (!strcmp(c, "run")) { if (argc < 3) die("usage: rpk run NAME [COMMAND] [ARGS]"); if (!valid_name(argv[2])) die("bad package name"); return run_pkg(argv[2], argc > 3 ? argv[3] : NULL, argv + 4, argc > 4 ? argc - 4 : 0); }
 	mkdirs(ROOT); mkdirs(MNT);
 	{ char p[300]; snprintf(p, sizeof p, "%s/index", ROOT); mkdirs(p); }
@@ -1357,6 +1379,7 @@ int main(int argc, char **argv)
 	/* (1.6.4 Part 9, item 4) for rudolf-debian, while rpk install may hold the lock: no lock here (it only reads, and copies) */
 	if (!strcmp(c, "debs-list")) { load_available(); return debs_list(); }
 	if (!strcmp(c, "dvdcss-export")) { if (argc < 4 || !valid_name(argv[2])) die("usage: rpk dvdcss-export NAME DIR"); load_available(); return dvdcss_export(argv[2], argv[3]); }
+	if (!strcmp(c, "rclone-check")) { load_available(); const char *w = rclone_state(); info_t in; if (w) { say("%s", w); return 1; } installed_info(RCLONE_PKG, &in); say("ok %s", iget(&in, "rclone")); return 0; }   /* (1.6.5 Part 14) */
 	if (!strcmp(c, "debs-export")) { if (argc < 4 || !valid_name(argv[2])) die("usage: rpk debs-export NAME DIR"); load_available(); return debs_export(argv[2], argv[3]); }
 	/* (1.6.4 Part 2) sysext-look FILE: the checks of an install (and what it holds), as JSON, nothing written; ext add */
 	if (!strcmp(c, "sysext-look")) {
@@ -1411,10 +1434,11 @@ int main(int argc, char **argv)
 		char n[MAXP][48]; int k = list_installed(n, MAXP), done = 0, bad = 0;
 		for (int i = 0; i < k; i++) { info_t in; pkg_t *b = best(n[i]);
 			{ pkg_t *rp = replacement(n[i]); if (rp && !installed_info(n[i], &in) && !strcmp(iget(&in, "signed"), "library")) { done++; if (rename_to(n[i], rp)) bad++; continue; } }   /* (1.6.2: renamed) */
-			if (installed_info(n[i], &in) || !b || strverscmp(b->version, iget(&in, "version")) <= 0) continue; done++;
+			if (installed_info(n[i], &in) || !b || (strverscmp(b->version, iget(&in, "version")) <= 0 && !(!strcmp(b->version, iget(&in, "version")) && rclone_mend(n[i], &in)))) continue; done++;   /* (1.6.5 Part 14: a damaged rclone is got again) */
 			SXOK = !strcmp(iget(&in, "kind"), "sysext");   /* (1.6.0: an extension an administrator installed gets its updates as the apps do) */
 			DCOK = !strcmp(iget(&in, "kind"), "dvdcss");   /* (1.6.4 Part 18, item 6: so does DVD playback) */
-			if (install_name(n[i])) bad++; SXOK = 0; DCOK = 0; }
+			RCOK = !strcmp(iget(&in, "kind"), "rclone");   /* (1.6.5 Part 14, item 3: and rclone) */
+			if (install_name(n[i])) bad++; SXOK = 0; DCOK = 0; RCOK = 0; }
 		/* (1.6.5 Part 20) a package that names add-ons since its last update, or whose add-on could not be had then */
 		for (int i = 0; i < k; i++) done += bring_along(n[i]);
 		say(done ? "Updated %d package(s)." : "Everything is up to date.", done - bad);

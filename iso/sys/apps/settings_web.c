@@ -241,12 +241,14 @@ static void on_fprm(GtkButton *b, gpointer d)
 }
 /* (a radio button inline in its own line, the page's <div><label><input type=radio> words</label></div>: as settings_mob.c draws it) */
 typedef struct { GtkWidget *a; char *t; int on; void (*cb)(int on, void *d); void *d; } Rad;
-static double rad_lay(void *d, double x, double y, double w) { Rad *k = d; double tw = 0; s_lines(k->t, 13, 400, 0, &tw); double sp, a1; s_lines("a a", 13, 400, 0, &sp); s_lines("aa", 13, 400, 0, &a1);
-	p_place(k->a, x, y, MIN(w, 5 + 13 + 3 + (sp - a1) + tw), 19); return 19; }
+/* (the label's words wrap at the interface font's size, as settings_mob.c's inline radio buttons) */
+static double rad_left(void) { double sp, a1; s_lines("a a", RUI.fs, 400, 0, &sp); s_lines("aa", RUI.fs, 400, 0, &a1); return 5 + 13 + 3 + (sp - a1); }
+static double rad_h(const Rad *k, double w) { double left = rad_left(), lh = s_lh(RUI.fs, 400); int n = MAX(1, s_lines(k->t, RUI.fs, 400, w - left, NULL)); return 19 + (n - 1) * lh; }
+static double rad_lay(void *d, double x, double y, double w) { Rad *k = d; double h = rad_h(k, w); p_place(k->a, x, y, w, h); return h; }
 static gboolean rad_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 {
-	Rad *k = d; double sp, a1; s_lines("a a", 13, 400, 0, &sp); s_lines("aa", 13, 400, 0, &a1);
-	s_radio(cr, 5, 3, k->on, 1); s_col(cr, "fg", 1); s_text(cr, k->t, 5 + 13 + 3 + (sp - a1), 4, 13, 400, 0, s_lh(13, 400));
+	Rad *k = d; double W = gtk_widget_get_allocated_width(w) / s_z(), left = rad_left();
+	s_radio(cr, 5, 3, k->on, 1); s_col(cr, "fg", 1); s_text(cr, k->t, left, 4, RUI.fs, 400, W - left, s_lh(RUI.fs, 400));
 	if (gtk_widget_has_focus(w)) { cairo_save(cr); cairo_scale(cr, s_z(), s_z()); s_col(cr, "fg", .6); cairo_set_line_width(cr, 1); cairo_rectangle(cr, 5 - 1.5, 1.5, 16, 16); cairo_stroke(cr); cairo_restore(cr); }
 	return TRUE;
 }

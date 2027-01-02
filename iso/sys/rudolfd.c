@@ -2447,7 +2447,10 @@ static void api_native(struct req *r, const char *what)
 static int pkg_names_ok(const char *s)
 {
 	if (!s || !*s || strlen(s) > 400) return 0;
-	for (; *s; s++) if (!islower((unsigned char)*s) && !isdigit((unsigned char)*s) && !strchr("-_,", *s)) return 0;
+	for (const char *b = s; *s; s++) {
+		if (!islower((unsigned char)*s) && !isdigit((unsigned char)*s) && !strchr("-_,", *s)) return 0;
+		if ((*s == '-' || *s == '_') && (s == b || s[-1] == ',')) return 0;   /* (1.6.5 Part 14: each name begins with a letter or a digit, as rpk's own rule says) */
+	}
 	return 1;
 }
 static void b64(str *s, const unsigned char *d, size_t n)

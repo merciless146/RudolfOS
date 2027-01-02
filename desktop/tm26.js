@@ -188,12 +188,15 @@ function taskmgr26() {
     let m; try { m = await rd('memory/breakdown') } catch (e) { el.textContent = 'Not available.'; return }
     const used = m.total - m.free, rows = [
       ['Programs and web pages', m.programs, 'The desktop, Oracle\'s tabs and every app, in memory now.'],
-      ['Files in memory (cache)', m.cache, 'Recently used files and the system\'s own; given back as soon as anything needs the memory' + (m.shared ? ' (' + fmtB(m.shared) + ' of it is shared memory, which is not)' : '') + '.'],
+      ['Files in memory (cache)', Math.max(0, m.cache - (m.shared || 0)), 'Recently used files and the system\'s own; given back as soon as anything needs the memory.'],
+      /* (1.6.5, the owner's Asus: 8 GB in use with nothing running: 2.8 GB of it files in Debian's /tmp, and what Linux keeps free, neither shown) */
+      ['Temporary files in memory', m.shared || 0, 'Files that programs keep in memory instead of on the disk (the Debian apps\' /tmp is such a folder), and pictures programs share with the screen. It stays in use until they are deleted or their program ends.'],
       ['Kernel', m.kernel, 'Linux itself: its tables, stacks and modules.'],
       ['Graphics', m.graphics, 'Memory the graphics chip uses for the screen and for pages and games.'],
       ['SSD buffer', m.ssd, 'An SSD without memory of its own borrows some of the computer\'s; it makes the drive faster.'],
       ['Compressed memory', m.compressed, 'What compressed memory itself takes to hold what was moved into it.'],
-      ['Other drivers and kernel', m.other, 'Not itemised: mostly the graphics driver\'s spare pages (at most 64 MB), network buffers and what Linux takes while starting. Rudolf OS cannot measure these separately while the system is protected (Secure Boot).']];
+      ['Other drivers and kernel', m.other, 'Not itemised: mostly the graphics driver\'s spare pages (at most 64 MB), network buffers and what Linux takes while starting. Rudolf OS cannot measure these separately while the system is protected (Secure Boot).'],
+      ['Kept free by Linux', Math.min(m.free, Math.max(0, m.free + m.cache - (m.shared || 0) - m.available)), 'Free memory Linux holds back so that it never runs out in the middle of something. Programs cannot have it, so it counts as in use.']];
     el.replaceChildren();
     for (const [n, v, why] of rows) { if (!v && n != 'Other drivers and kernel') continue;
       const r = document.createElement('div'); r.className = 'tmmrow'; r.title = why;

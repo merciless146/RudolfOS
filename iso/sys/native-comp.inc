@@ -136,7 +136,7 @@ static void comp_shaded(NcShades *o)
 	cairo_surface_t *t = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 1, 1); cairo_t *cr = cairo_create(t); srca(cr, e); cairo_paint(cr); cairo_destroy(cr); cb_filter(t);   /* (the edge's colour as frame_surface has it: the colour vision's setting too) */
 	cairo_surface_flush(t); const unsigned char *d = cairo_image_surface_get_data(t); o->look = (NcLook){ tw_rad() * Z, 14 * Z, .28, { d[2] / 255.0, d[1] / 255.0, d[0] / 255.0 }, (int)lround(40 * Z), (int)lround(10 * Z), BW, 0 }; cairo_surface_destroy(t);
 	for (int k = 0; k < 3; k++) o->mon[k] = NMON > 1 && k < NMON ? (NcBox){ MON[k].x - MON[0].x, MON[k].y - MON[0].y, MON[k].w, MON[k].h } : (NcBox){ 0, 0, SW, SH };
-	for (GList *l = CLIENTS; l && o->n < NC_SHADES; l = l->next) { Client *c = l->data; o->win[o->n] = (uint32_t)c->frame; o->f[o->n++] = (uint8_t)((c->full ? 0 : c->trans ? 2 : 3) | mon_k(c) << 2 | 16); }
+	for (GList *l = CLIENTS; l && o->n < NC_SHADES; l = l->next) { Client *c = l->data; o->win[o->n] = (uint32_t)c->frame; o->f[o->n++] = (uint8_t)((c->full ? 0 : (c->trans ? 0 : 1) | (c->max ? 0 : 2)) | mon_k(c) << 2 | 16); }
 }
 /* the transitions running that the compositor draws, and a window about to be shown whose opening it will draw */
 static void comp_run_list(NcRuns *o)
