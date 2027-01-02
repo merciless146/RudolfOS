@@ -27,6 +27,8 @@ update, which is why it waits for 1.6.4's PCR 7 step to have had a release.
   `measured-boot-check.yml`). Where it differs from the items above: the policy travels inside each start-up file, so the update ships
   nothing beside it; the PIN is still asked for; and the start-up closes the TPM's key before the system starts. Next: step 2, signing
   and checking with test keys.
+- **Before step 2 (2027-01-02, task MB; branch `pcr165-bank`):** a PIN is set only where the TPM holds a SHA-256 measurement of Secure Boot
+  (the design's section 2, point 5), for 1.6.4's seal as for the new one.
 
 ### Part 2. An outside penetration test (the owner, 2026-12-06: "the outside pentest in 1.6.5")
 An independent tester engaged against a beta. The tester works from `docs/pentest-benchmark.md` (re-run for that release by
