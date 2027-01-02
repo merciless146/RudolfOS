@@ -1,8 +1,8 @@
 rudolf-system 1
-serial 2027010119
-version 1.6.5.270101
-released 2027-01-01
-expires 2027-01-15
+serial 2027010200
+version 1.6.5.270102
+released 2027-01-02
+expires 2027-01-16
 urgent 0
 chromium 159.0.8154.112
 kernel 6.18.71-rudolf
@@ -10,16 +10,16 @@ notes 1.6.5: Excel files kept whole by SpreadsheetPro, notifications that stay i
 datafmt 2
 readsfmt 1-2
 squashfs xz zstd zlib
-L	vmlinuz	13450360	18bccb996372023143b3daa9a504a97d17a46e9fe6675d4b4f5525fb82403288	https://github.com/merciless146/RudolfOS/releases/download/r2027010119/vmlinuz
-L	base	386629632	7f71c4721bfa8dd792603f349b78e2c619253e81cc85d75e36e2800ca8624529	https://github.com/merciless146/RudolfOS/releases/download/r2027010119/base.sfs
-L	chromium	149532672	dd589ae34ff52d67e71f91881bddac5c941299f0831b9df219e506559f280103	https://github.com/merciless146/RudolfOS/releases/download/r2027010119/chromium.sfs
-L	desktop	10960896	23d82ca45ff2832c15895ba3d6890bed1c714031cce79275dc9c55957fa6a3c4	https://github.com/merciless146/RudolfOS/releases/download/r2027010119/desktop.sfs
-L	modules	106864640	6e96eae114257cf85c900afcffa8e252bf3e84b4eba4ea771d97db1c482b3686	https://github.com/merciless146/RudolfOS/releases/download/r2027010119/modules.sfs
-V	base	93653	754cc222c4adeb82a169312a707d07053fd15037ece8acc041dfb4fa9f251613	807b39d1fff5e2f7e57894f1f7c071cdb3cef46bf64074273be7746be26a5a2e
+L	vmlinuz	13450360	18bccb996372023143b3daa9a504a97d17a46e9fe6675d4b4f5525fb82403288	https://github.com/merciless146/RudolfOS/releases/download/r2027010200/vmlinuz
+L	base	386646016	9e1f9c090daaca8ac63bd49a43ab22ec520646f28660999405ca1d9c57f53730	https://github.com/merciless146/RudolfOS/releases/download/r2027010200/base.sfs
+L	chromium	149532672	dd589ae34ff52d67e71f91881bddac5c941299f0831b9df219e506559f280103	https://github.com/merciless146/RudolfOS/releases/download/r2027010200/chromium.sfs
+L	desktop	10989568	2b1ce00bf469dbfbc186b822dcf2377691d9a861cfa018c0b5e6d817f35a57bb	https://github.com/merciless146/RudolfOS/releases/download/r2027010200/desktop.sfs
+L	modules	106864640	6e96eae114257cf85c900afcffa8e252bf3e84b4eba4ea771d97db1c482b3686	https://github.com/merciless146/RudolfOS/releases/download/r2027010200/modules.sfs
+V	base	93657	1516d8f5f465348e7f92bd2624d056c482d87b876c4cd98ee4f895ed6c34ea83	807b39d1fff5e2f7e57894f1f7c071cdb3cef46bf64074273be7746be26a5a2e
 V	chromium	36220	a70aff2b6a7704c78155f399638530a66714d0af6c434b6c509efc958b380252	da3143e0b76e95a8fb9b20d6cd921581143496db9de69f0900a337920b32f7f8
-V	desktop	2654	0f94c1b006bc7f6c3e4cbf59c5b1ada29f311c97a6dee147c0368f3057d8e7c5	87740e930fa940e945b466b788c81d6144756377e3b6f6745285f12cd5c1e97d
+V	desktop	2661	9fc1b6b67e0cbc3aad84b1b28954397ffa3b469ab7ca60b3edf017968f95db4a	87740e930fa940e945b466b788c81d6144756377e3b6f6745285f12cd5c1e97d
 V	modules	25884	2f2ab0de0974565f5ef8d81646150c2e6fe456b71b0bc50a1caba7ac657ac09c	aa6505275e92cee6be4301648b1e5555f4e24ca88fba4736e975aca28cdd3780
-S	source	41547440	b08b55363bc46383b606e91540d4ebb0e86cfe472e23603c1330b0099fc81739	https://github.com/merciless146/RudolfOS/releases/download/r2027010119/rudolf-os-2027010119-source.tar.xz
+S	source	41543904	d732f37c0df5d08d7c19f69c02c63d7d13261a079df102cf9ed78e6d4da73fb7	https://github.com/merciless146/RudolfOS/releases/download/r2027010200/rudolf-os-2027010200-source.tar.xz
 C	base	zstd	1048576
 C	chromium	zstd	1048576
 C	desktop	zstd	1048576
