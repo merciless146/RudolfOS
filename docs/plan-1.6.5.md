@@ -1923,7 +1923,7 @@ rules of the engine stay: no `eval`, each function written with its one-line hel
      with shapes, pictures in a chart; each is asked about before a save. Drawing stacked charts as stacked: not built.
    - **Found on the way, mended with item 2:** with the first or last row of a range taken out, `=SUM(A1:A9)` became `=SUM(A1:#REF!)`; Excel
      makes it `=SUM(A1:A8)`.
-   - **Left after item 1**, each asked about before a save: pivot tables, tables, pictures,
+   - **Left after item 1**, each asked about before a save: pivot tables, pictures (tables: kept since Part 25, item 9),
      protection, page breaks, sparklines, macros, rules with a formula or icons, rows after 100,000 and columns after ZZ. Unmentioned to the
      person: the file's author and title (SpreadsheetPro's own are written).
 2. **`SUBTOTAL` and `AGGREGATE`**, rows hidden by a filter left out, as Excel does; AutoSum in a filtered list writes `SUBTOTAL`.
@@ -2766,10 +2766,13 @@ WordPro had 11, of Excel's 44 SpreadsheetPro had 26, of PowerPoint's 22 PresentP
    the show waits while what was opened is looked at, and goes on from a bar in PresentPro's window. The rules for addresses are one file for SpreadsheetPro and PresentPro (`desktop/offlink165.js`). Links in a table's cells
    are kept, shown and followed, but not made here (a table's cells are typed in a window of plain text). Not built: links in a PDF made here, links of an .ODP.
 8. **PresentPro's formatting copied and pasted** (Ctrl+Shift+C, Ctrl+Shift+V; before this Ctrl+Shift+C copies the object) **and a font window** (Ctrl+T).
-   **Built, waiting on the owner's merge** (2027-01-01, `off165-ppformat`, `desktop/ppformat165.js`): of words, objects, pictures and tables. Superscript and subscript are in the Font window and kept in .PPTX both ways. Not built: small and
+   **Done** (2027-01-01, #1724, merged; `desktop/ppformat165.js`): of words, objects, pictures and tables. Superscript and subscript are in the Font window and kept in .PPTX both ways. Not built: small and
    all capitals, other kinds of underline, space between letters; the alignment and the bullets of words (an object's own sides and spacing are copied); pasting from one PresentPro window into another on Native, where each window is a
    program of its own.
 9. **SpreadsheetPro's tables** (Ctrl+T): a range with a heading row, stripes and a filter, growing with what is typed under it, kept in .XLSX (the names of its columns in formulas may be a second step).
+   **Built, waiting on the owner's merge** (2027-01-02, `off165-sptables`, `desktop/sptable165.js`): Ctrl+T, 21 looks, ▾ buttons of each table's own, a row of totals, growing with what is typed or pasted under or beside it, Tab in its last
+   cell, one formula for a column. What adds up a whole column follows when the table grows. The names of columns are there too: a formula typed with them (`=SUM(Table1[Price])`) becomes cell addresses and is written in an .XLSX by the names
+   again; one from Excel keeps its own text. Not built: dragging a table's corner (Ctrl+T changes its cells), a table without headings from Excel (plain cells, asked about before a save as until now), the names shown in the formula bar.
 10. **SpreadsheetPro's Quick Fill** (Ctrl+E): the rest of a column filled after the example of a cell or two, by rules worked out on this computer; it shows what it will write before it does.
 11. **The last action again** (F4 in SpreadsheetPro while no cell is typed; Ctrl+Y where there is nothing to redo, in all three).
 12. **Spelling in SpreadsheetPro** (F7), with what WordPro uses. Nothing leaves the computer.
@@ -2780,7 +2783,7 @@ WordPro had 11, of Excel's 44 SpreadsheetPro had 26, of PowerPoint's 22 PresentP
 **Left as they are:** Super+Space, not Ctrl+Shift, for the keyboard's language (Ctrl+Shift begins many of the keys above). F11: the desktop in Chromium mode, the window's own on Native.
 The native office programs (`iso/sys/apps/wordpro.c`, `sheetpro.c`, `presentpro.c`) are not in use yet: each takes these keys before it is.
 
-**Tests:** `offkeys165_t.js` presses the keys on the page; `offkeys165_t.sh` on Native with an X keyboard; `ppfind165_t.js` item 6; `pplinks165_t.js` item 7; `ppformat165_t.js` item 8. Each later item adds its key there, and its file formats' round trip to its app's own test.
+**Tests:** `offkeys165_t.js` presses the keys on the page; `offkeys165_t.sh` on Native with an X keyboard; `ppfind165_t.js` item 6; `pplinks165_t.js` item 7; `ppformat165_t.js` item 8; `sptable165_t.js` item 9. Each later item adds its key there, and its file formats' round trip to its app's own test.
 
 ### Part 26. Runik, Rudolf OS's own typeface (the owner, 2026-12-31, with two photos of a handwritten alphabet: "review, complete, and refine this handwritten concept for a unique font/type-set that will be available for Rudolf and Rudolf's OfficePro applications. The name will be "Runik".")
 All three engines. *Built 2026-12-31 (`runik165`): items 1 to 4.*

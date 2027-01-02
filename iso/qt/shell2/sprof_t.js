@@ -43,9 +43,9 @@ const srv = http.createServer((q, s) => { const f = path.join(WWW, path.normaliz
   const same = (n, o, but = {}) => { const d = []; for (const a of new Set([...Object.keys(inn.cells), ...Object.keys(o.cells)])) { const w = {...inn.cells[a], ...(but[a] || {})}, g = o.cells[a] || {}; for (const k of ['f', 't', 'ref', 'cm']) if ((w[k] || null) !== (g[k] || null)) d.push([a, k, w[k], g[k]]);
       const x = w.v, y = g.v; if (!(typeof x == 'number' && typeof y == 'number' ? Math.abs(x - y) < 1e-9 : JSON.stringify(x) === JSON.stringify(y))) d.push([a, 'v', x, y]) } eq(n, d, []) };
   /* J2: nothing matches, which Excel writes in the cell as #VALUE!. H4: a total needs no mark that it works through lists */
-  const tbl = {B6: {f: 'SUBTOTAL(109,$B$2:$B$5)'}, E17: {f: '$B$6'}, J2: {v: {e: '#VALUE!'}}, H4: {t: null, ref: null, cm: null}}; let o = await save('out.xlsx');
-  same('2. saved: every formula, mark, array and value as in the file (a table\'s names as plain references)', o, tbl);
-  eq('...names: a number, a range, a formula', o.names, {RATE: '0.08', TOTAL: "'List'!$B$2:$B$5", TWICE: 'SUM(List!$B$2:$B$5)*2', '_xlnm._FilterDatabase': "'List'!$A$1:$C$5"});
+  const tbl = {J2: {v: {e: '#VALUE!'}}, H4: {t: null, ref: null, cm: null}}; let o = await save('out.xlsx');
+  same('2. saved: every formula, mark, array and value as in the file (a table\'s names too, since 1.6.5 Part 25, item 9)', o, tbl);
+  eq('...names: a number, a range, a formula', o.names, {RATE: '0.08', TOTAL: "'List'!$B$2:$B$5", TWICE: 'SUM(List!$B$2:$B$5)*2'});
   ok('...the part that says "fills by itself" is there', o.parts.includes('xl/metadata.xml'));
   await open('out.xlsx'); same('...opened again and saved again: the same', await save('out2.xlsx'), tbl);
   // ---- 3. .RSHEET keeps them too ----
