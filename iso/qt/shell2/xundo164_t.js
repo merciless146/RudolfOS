@@ -153,6 +153,8 @@ const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); con
     ACCTS.length=0;ACCTS.push({n:'ann',h:await pwMake('a1'),r:'user',id:'u-ann'});saveUser();USER=ACCTS[0];await userLogin(USER,'a1');return 1})()`);
   await q(`SETTLE()`);
   const m = DISK.get('u-ann'), dk = re => [...m.keys()].find(k => re.test(k));   /* (the names' case on the disk: item 15's) */ m.set('Documents/arc.zip', {b: Buffer.from(ZIP64, 'base64'), v: 'vz'}); m.set('Documents/big.bin', {b: Buffer.alloc(2 * 1048576, 7), v: 'vb'});
+  /* (1.6.5: this account's C:\ is taken up into its home 2 s after it is signed in, with requests of its own; on a slow computer they came in among those of an Undo, which are counted below: over before anything is done) */
+  await p.waitForFunction(() => USER && USER.chome && CHOME, null, {timeout: 60000}).catch(() => console.log('(the C: drive was not taken up)')); await q(`SETTLE()`);
   await q(`(async()=>{await hdRefresh();await SETTLE();wins.slice().forEach(w=>w.close());window.__dir=homePath('DOCUMENTS');explorer(__dir);await new Promise(r=>setTimeout(r,500));return 1})()`); await q(HELP);
   r = await q(`(async()=>{const o=await uuXMENU('arc.zip','Extract here');await uuuntil(()=>/Extracted/.test(uuXS()));await SETTLE();return {o,said:uuXS()}})()`);
   ok('11. on the disk: Extract here writes the folder to the account\'s home', r.o && !!dk(/^Documents\/arc\/one\.txt$/i) && !!dk(/^Documents\/arc\/sub\/two\.txt$/i), {r, keys: [...m.keys()]});
