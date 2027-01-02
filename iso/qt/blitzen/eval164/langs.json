@@ -1,0 +1,547 @@
+{
+ "version": 1,
+ "about": "1.6.5 Part 23, item 1: how well Blitzen writes each language. 20 tasks asked the same way in every language (out: what the program prints; given: what beside it makes a text this task's answer, for langlook.py), and 20 pages. The right answers are in langs-refs.json. Neither file is one Blitzen looks things up in (langlook.py checks it).",
+ "languages": {
+  "python": {
+   "name": "Python",
+   "ask": "Write a Python program that {}."
+  },
+  "cpp": {
+   "name": "C++",
+   "ask": "Write a C++ program that {}."
+  },
+  "rust": {
+   "name": "Rust",
+   "ask": "Write a Rust program that {}."
+  },
+  "blood": {
+   "name": "Blood",
+   "ask": "Write a program in Blood (Anomaly's programming language) that {}."
+  },
+  "rattle": {
+   "name": "Rattle",
+   "ask": "Write a program in Rattle (Anthropic's programming language) that {}.",
+   "unmeasured": "no official ready-made compiler; building it takes 4 to 6 hours on 12 cores with 32 GB of memory, more than GitHub's ordinary test machine has"
+  },
+  "html": {
+   "name": "HTML",
+   "ask": "Write an HTML page {}."
+  }
+ },
+ "programs": [
+  {
+   "id": "evens",
+   "ask": "adds up all the even numbers from 1 to 100 and prints only the total",
+   "out": "2550",
+   "given": [
+    "even"
+   ]
+  },
+  {
+   "id": "factorial",
+   "ask": "works out the factorial of 12 and prints only the number",
+   "out": "479001600",
+   "given": [
+    "factorial"
+   ]
+  },
+  {
+   "id": "fib",
+   "ask": "prints the first 10 Fibonacci numbers, starting from 0, on one line with one space between them",
+   "out": "0 1 1 2 3 5 8 13 21 34"
+  },
+  {
+   "id": "primes",
+   "ask": "prints all the prime numbers below 50 on one line with one space between them",
+   "out": "2 3 5 7 11 13 17 19 23 29 31 37 41 43 47"
+  },
+  {
+   "id": "reverse",
+   "ask": "reverses the word \"winter\" and prints only the reversed word",
+   "out": "retniw",
+   "given": [
+    "winter"
+   ]
+  },
+  {
+   "id": "vowels",
+   "ask": "counts the vowels (a, e, i, o, u) in the text \"the snow falls softly on the northern hills\" and prints only the count",
+   "out": "9",
+   "given": [
+    "vowels",
+    "snow"
+   ]
+  },
+  {
+   "id": "fizzbuzz",
+   "ask": "prints the numbers from 1 to 15, one on each line, but \"Fizz\" instead of a multiple of 3, \"Buzz\" instead of a multiple of 5 and \"FizzBuzz\" instead of a multiple of both",
+   "out": "1\n2\nFizz\n4\nBuzz\nFizz\n7\n8\nFizz\nBuzz\n11\nFizz\n13\n14\nFizzBuzz"
+  },
+  {
+   "id": "gcd",
+   "ask": "finds the greatest common divisor of 252 and 198 and prints only the number",
+   "out": "18",
+   "given": [
+    "252",
+    "198"
+   ]
+  },
+  {
+   "id": "largest",
+   "ask": "puts the numbers 14, 3, 77, 21 and 58 in a list, finds the largest and prints only that number",
+   "out": "77",
+   "given": [
+    "14",
+    "21",
+    "58",
+    "largest"
+   ]
+  },
+  {
+   "id": "sort",
+   "ask": "sorts the numbers 9, 4, 7, 1 and 8 from smallest to largest and prints them on one line with one space between them",
+   "out": "1 4 7 8 9"
+  },
+  {
+   "id": "binary",
+   "ask": "prints the number 202 written in binary, only the digits 0 and 1 and nothing before them",
+   "out": "11001010",
+   "given": [
+    "202"
+   ]
+  },
+  {
+   "id": "collatz",
+   "ask": "starts from 27, halves the number when it is even, otherwise multiplies it by 3 and adds 1, until it is 1, and prints only how many steps that took",
+   "out": "111",
+   "given": [
+    "27",
+    "steps"
+   ]
+  },
+  {
+   "id": "palindrome",
+   "ask": "says for each of the words \"level\", \"river\" and \"radar\", in that order and each on its own line, \"yes\" if it reads the same backwards and \"no\" if it does not",
+   "out": "yes\nno\nyes",
+   "given": [
+    "level",
+    "river",
+    "radar"
+   ]
+  },
+  {
+   "id": "digits",
+   "ask": "adds up the digits of the number 98765 and prints only the sum",
+   "out": "35",
+   "given": [
+    "98765"
+   ]
+  },
+  {
+   "id": "wordcount",
+   "ask": "counts how often each word is in the text \"red blue red green blue red\" and prints each word once with its count, like \"red 3\", one on each line, in the order in which the words first appear",
+   "out": "red 3\nblue 2\ngreen 1"
+  },
+  {
+   "id": "triangle",
+   "ask": "prints a triangle of stars with 5 rows: one * in the first row, two in the second, and so on, with no spaces",
+   "out": "*\n**\n***\n****\n*****"
+  },
+  {
+   "id": "table7",
+   "ask": "prints the multiplication table of 7 from 1 to 10, one on each line, written like \"7 x 1 = 7\"",
+   "out": "7 x 1 = 7\n7 x 2 = 14\n7 x 3 = 21\n7 x 4 = 28\n7 x 5 = 35\n7 x 6 = 42\n7 x 7 = 49\n7 x 8 = 56\n7 x 9 = 63\n7 x 10 = 70"
+  },
+  {
+   "id": "rectangle",
+   "ask": "has a type of its own (a struct or a class) for a rectangle with a width and a height, makes one of width 6 and height 9, and prints its area on the first line and its perimeter on the second, only the numbers",
+   "out": "54\n30",
+   "given": [
+    "6",
+    "9"
+   ]
+  },
+  {
+   "id": "celsius",
+   "ask": "has a function that turns degrees Celsius into whole degrees Fahrenheit, and prints the result for 0, 20 and 100, each on its own line, only the numbers",
+   "out": "32\n68\n212",
+   "given": [
+    "0",
+    "20",
+    "100"
+   ]
+  },
+  {
+   "id": "caesar",
+   "ask": "moves every letter of the word \"reindeer\" 3 places forward in the alphabet (a becomes d) and prints only the new word",
+   "out": "uhlqghhu",
+   "given": [
+    "reindeer"
+   ]
+  }
+ ],
+ "pages": [
+  {
+   "id": "html-heading",
+   "ask": "with a main heading (h1) that says \"Winter Market\" and one paragraph under it",
+   "need": [
+    [
+     "h1",
+     {
+      "text": "winter market"
+     }
+    ],
+    [
+     "p",
+     {
+      "min": 1
+     }
+    ]
+   ]
+  },
+  {
+   "id": "html-list",
+   "ask": "with a bulleted list of exactly four fruits",
+   "need": [
+    [
+     "ul li",
+     {
+      "n": 4
+     }
+    ]
+   ]
+  },
+  {
+   "id": "html-table",
+   "ask": "with a table that has a header row with the two columns Name and Age, and three rows of people under it",
+   "need": [
+    [
+     "table th",
+     {
+      "n": 2
+     }
+    ],
+    [
+     "table td",
+     {
+      "n": 6
+     }
+    ]
+   ]
+  },
+  {
+   "id": "html-form",
+   "ask": "with a form that has a text field named \"name\", an e-mail field named \"email\" and a submit button",
+   "need": [
+    [
+     "form input[name=\"name\"]",
+     {
+      "min": 1
+     }
+    ],
+    [
+     "form input[type=\"email\"][name=\"email\"]",
+     {
+      "min": 1
+     }
+    ],
+    [
+     "form button:not([type=\"button\"]), form input[type=\"submit\"]",
+     {
+      "min": 1
+     }
+    ]
+   ]
+  },
+  {
+   "id": "html-counter",
+   "ask": "with a button with the id \"add\" and a number with the id \"count\" that starts at 0 and goes up by 1 at each click",
+   "need": [
+    [
+     "#count",
+     {
+      "text": "^3$"
+     }
+    ],
+    [
+     "button#add, input#add",
+     {
+      "n": 1
+     }
+    ]
+   ],
+   "click": [
+    "#add",
+    "#add",
+    "#add"
+   ]
+  },
+  {
+   "id": "html-total",
+   "ask": "where a script adds up the numbers 12, 30 and 8 and writes the sum into an element with the id \"total\"",
+   "need": [
+    [
+     "#total",
+     {
+      "text": "\\b50\\b"
+     }
+    ]
+   ]
+  },
+  {
+   "id": "html-makelist",
+   "ask": "where a script fills an empty list with the id \"days\" with the seven days of the week, one list item each",
+   "need": [
+    [
+     "#days li",
+     {
+      "n": 7
+     }
+    ]
+   ]
+  },
+  {
+   "id": "html-toggle",
+   "ask": "with a button with the id \"show\" and a paragraph with the id \"secret\" that is hidden at first and can be seen after a click on the button",
+   "need": [
+    [
+     "#secret",
+     {
+      "visible": true
+     }
+    ],
+    [
+     "#show",
+     {
+      "n": 1
+     }
+    ]
+   ],
+   "click": [
+    "#show"
+   ]
+  },
+  {
+   "id": "html-select",
+   "ask": "with a drop-down list (select) with the id \"size\" and exactly the three choices Small, Medium and Large, where Medium is chosen at first",
+   "need": [
+    [
+     "select#size option",
+     {
+      "n": 3
+     }
+    ],
+    [
+     "select#size option:checked",
+     {
+      "text": "medium"
+     }
+    ]
+   ]
+  },
+  {
+   "id": "html-nav",
+   "ask": "with a navigation bar (nav) that has three links: Home, About and Contact",
+   "need": [
+    [
+     "nav a",
+     {
+      "n": 3
+     }
+    ]
+   ]
+  },
+  {
+   "id": "html-radio",
+   "ask": "that asks \"Do you like snow?\" with two radio buttons, Yes and No, of which only one can be chosen at a time",
+   "need": [
+    [
+     "input[type=\"radio\"]",
+     {
+      "n": 2,
+      "samename": true
+     }
+    ],
+    [
+     "body",
+     {
+      "text": "do you like snow\\?"
+     }
+    ]
+   ]
+  },
+  {
+   "id": "html-progress",
+   "ask": "with a progress bar (the progress element) at 70 of 100",
+   "need": [
+    [
+     "progress",
+     {
+      "n": 1,
+      "ratio": 0.7
+     }
+    ]
+   ]
+  },
+  {
+   "id": "html-article",
+   "ask": "with a header, a main part that holds an article with a heading and two paragraphs, and a footer, each with its own HTML element",
+   "need": [
+    [
+     "header",
+     {
+      "min": 1
+     }
+    ],
+    [
+     "main article p",
+     {
+      "n": 2
+     }
+    ],
+    [
+     "article h1, article h2, article h3",
+     {
+      "min": 1
+     }
+    ],
+    [
+     "footer",
+     {
+      "min": 1
+     }
+    ]
+   ]
+  },
+  {
+   "id": "html-canvas",
+   "ask": "with a canvas with the id \"pic\", 200 wide and 100 high, on which a script draws a filled red rectangle",
+   "need": [
+    [
+     "canvas#pic",
+     {
+      "n": 1,
+      "prop": {
+       "width": 200,
+       "height": 100
+      },
+      "red": true
+     }
+    ]
+   ]
+  },
+  {
+   "id": "html-svg",
+   "ask": "with an inline SVG picture that has one circle and one rectangle",
+   "need": [
+    [
+     "svg circle",
+     {
+      "n": 1
+     }
+    ],
+    [
+     "svg rect",
+     {
+      "n": 1
+     }
+    ]
+   ]
+  },
+  {
+   "id": "html-greet",
+   "ask": "with a text field with the id \"who\", a button with the id \"go\" and an element with the id \"hello\" that says \"Hello, \" and the name in the field after a click on the button; the field has the name Ada in it at first",
+   "need": [
+    [
+     "#hello",
+     {
+      "text": "hello, ada"
+     }
+    ],
+    [
+     "input#who",
+     {
+      "n": 1
+     }
+    ]
+   ],
+   "click": [
+    "#go"
+   ]
+  },
+  {
+   "id": "html-remove",
+   "ask": "with a list with the id \"todo\" of three tasks, where a click on a task takes it out of the list",
+   "need": [
+    [
+     "#todo li",
+     {
+      "n": 2
+     }
+    ]
+   ],
+   "click": [
+    "#todo li"
+   ]
+  },
+  {
+   "id": "html-dark",
+   "ask": "with a button with the id \"dark\" that gives the body the class \"dark\" when it is clicked",
+   "need": [
+    [
+     "body.dark",
+     {
+      "n": 1
+     }
+    ],
+    [
+     "#dark",
+     {
+      "n": 1
+     }
+    ]
+   ],
+   "click": [
+    "#dark"
+   ]
+  },
+  {
+   "id": "html-details",
+   "ask": "with a part that can be opened and closed (the details element) with the summary \"More\" and a text in it",
+   "need": [
+    [
+     "details > summary",
+     {
+      "n": 1,
+      "text": "^more$"
+     }
+    ],
+    [
+     "details",
+     {
+      "text": "more\\s*\\S+"
+     }
+    ]
+   ]
+  },
+  {
+   "id": "html-squares",
+   "ask": "where a script makes a table with the id \"squares\" of 5 rows, each with a number from 1 to 5 and its square",
+   "need": [
+    [
+     "#squares tr",
+     {
+      "min": 5
+     }
+    ],
+    [
+     "#squares td",
+     {
+      "n": 10,
+      "text": "25"
+     }
+    ]
+   ]
+  }
+ ]
+}

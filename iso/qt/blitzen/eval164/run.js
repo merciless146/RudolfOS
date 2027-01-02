@@ -7,6 +7,9 @@
 //   ai/chat         passed to the real model engine (llama.cpp's llama-server, started by run-eval.sh with rudolf-ai's own
 //                   arguments and the model of the signed blitzen-1 list), streamed back; "seed" is added so a run repeats
 // Writes results.json (each case: the answer, the buttons under it, what was looked up, the prompt's size, the timings).
+// A case with "code" (1.6.5, Part 23, item 1: langs.json by langrun.py) asks for a program in that language: what Blitzen writes is
+// built and run by langrun.py in its sandbox, and its error sent back at most twice, in Blitzen's own words. Python and C++ go through
+// Blitzen's own check (ai/run answers here as rudolfd does); the languages it has no check for yet are sent the same way from here.
 //   node run.js CASES.json RESULTS.json [only-id,...]      (env: LLAMA=127.0.0.1:8099, LLAMA_KEY, RK=rudolf-know, KD=its dir,
 //                                                          KLOGS=folder for the case's logs, PORT=8600, CHROME=...)
 const {chromium} = require('playwright'); const http = require('http'), fs = require('fs'), path = require('path'), cp = require('child_process');
@@ -16,6 +19,10 @@ const LL = (process.env.LLAMA || '127.0.0.1:8099').split(':'), KEY = process.env
 const RK = process.env.RK, KD = process.env.KD, KLOGS = process.env.KLOGS, PORT = +(process.env.PORT || 8600), SEED = +(process.env.SEED || 164);
 const T = {'.wasm': 'application/wasm', '.js': 'text/javascript', '.mjs': 'text/javascript', '.html': 'text/html', '.json': 'application/json', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png'};
 let cur = null;   // the case being asked: {c, chats:[], inflight, searches:[]}
+const LANGRUN = path.join(__dirname, 'langrun.py');
+const langrun = (args, input) => new Promise(r => { const k = cp.spawn('python3', [LANGRUN, ...args], {stdio: ['pipe', 'pipe', 'inherit']}); let o = ''; k.stdout.on('data', d => o += d); k.on('close', () => { try { r(JSON.parse(o)) } catch (e) { r({ok: false, error: 'langrun.py gave no answer'}) } }); k.stdin.on('error', () => {}); k.stdin.end(input) });
+// what Blitzen says to itself when a program failed, read from its code (blitzen26.js, check) so it cannot drift
+const mendWords = (() => { const m = /content:(`That program [\s\S]*?whole corrected program\.`)/.exec(fs.readFileSync(path.join(ROOT, 'desktop/blitzen26.js'), 'utf8')); if (!m) throw new Error("the words of Blitzen's mend were not found in blitzen26.js"); return new Function('res', 'err', 'return ' + m[1]) })();
 const json = (s, o, st) => { s.writeHead(st || 200, {'content-type': 'application/json'}); s.end(JSON.stringify(o)) };
 // the case's logs, as rudolf-know reads the system's logs (its test folder: one .log per log)
 const LOGNAMES = {health: 'health.log', rudolfd: 'rudolfd.log', session: 'session.log', page: 'page.log', wifi: 'wifi.log', wifiKernel: 'kernel.log'};
@@ -56,6 +63,8 @@ const srv = http.createServer((q, s) => { const u = decodeURIComponent(q.url.spl
       if (a == 'ai/know/learn' || a == 'ai/know/status') return json(s, {ok: true, learn: false, account: false});
       // (a case with "dev": Developer mode on, a repository and a development link set, as rudolfd-dev.inc answers; no token is ever in it)
       if (a == 'ai/dev/settings' && c && c.dev) return json(s, {ok: true, developer: true, repo: 'me/RudolfOS', base: 'main', github: true, devlink: 'me/rudolfos-devlink', devlinkToken: true});
+      if (a == 'ai/run' && c && c.code) { const l = qs.get('lang'); if (l != 'python' && l != 'cpp') return json(s, {error: 'no such language'}, 400); cur.inflight++;
+        return void langrun(['run', l], body).then(o => { cur && cur.inflight--; json(s, o) }) }
       if (a == 'ai/guard') return json(s, {ok: false}, 404);   // (rudolfd's detector stands out: the page's own shapes, blzScrub, hide keys)
       return json(s, {ok: true}) }
     const f = path.join(WWW, path.normalize(u)); if (!f.startsWith(WWW) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { s.writeHead(404); return s.end() }
@@ -79,18 +88,25 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
       res.push(r); if (process.env.B2LOG) console.log('B2RESULT ' + JSON.stringify(r)); console.log(`${c.id}: change, ${r.prompt_tokens} prompt tokens, ${r.answer_tokens} answer tokens, ${r.seconds.toFixed(0)} s${r.error ? ', ' + r.error : ''}`);
       fs.writeFileSync(OUT, JSON.stringify({seed: SEED, page_errors: errs, results: res}, null, 1)); continue }
     await p.evaluate(() => { document.querySelectorAll('.rmodal').forEach(o => o.remove()); wins.filter(w => BLZ.wins.has(w)).forEach(w => w.close()); BLZ.wins.clear() });
-    await p.evaluate(async ([ask, ctx, why, before, lang]) => { const W = await blitzenApp(); window.__W = W; window.__rev = setInterval(() => { const ok = document.querySelector('.bzrev .ok'); if (ok) ok.click() }, 200);
+    await p.evaluate(async ([ask, ctx, why, before, lang, norun]) => { const W = await blitzenApp(); window.__W = W; window.__rev = setInterval(() => { const ok = document.querySelector('.bzrev .ok'); if (ok) ok.click() }, 200);
       // a case's "before": the chat so far, [the person, Blitzen] each; its "why": the ⚡ Why? button on a message, its text whole
       (before || []).forEach(([u, a]) => W.blz.chat.msgs.push({role: 'user', content: u}, {role: 'assistant', content: a}));
       if (why) { bzWhy(ask, {detail: why.detail}); return 1 }
-      const o = lang ? {lang} : {};   // (a case's "lang": the language chosen in Blitzen's own list)
-      if (ctx) W.blz.ask(ask, {...o, context: ctx.text, contextName: ctx.name}); else W.blz.ask(ask, o); return 1 }, [c.ask, c.context || null, c.why || null, c.before || null, c.lang || null]);
+      const o = lang ? {lang} : {}; if (norun) o.norun = true;   // (a case's "lang": the language chosen in Blitzen's own list)
+      if (ctx) W.blz.ask(ask, {...o, context: ctx.text, contextName: ctx.name}); else W.blz.ask(ask, o); return 1 }, [c.ask, c.context || null, c.why || null, c.before || null, c.lang || null, !!c.code && c.code != 'python' && c.code != 'cpp']);
     // done: the engine was asked (or the page answered by itself: 1.6.4, blzsafe164.js), nothing is in flight, and no Blitzen
     // window is busy, for 2 s running
     let quiet = 0, timedOut = false;
     for (;;) { await wait(500); if (Date.now() - t0 > 15 * 60000) { timedOut = true; break }
       const [busy, said] = await p.evaluate(n => [[...BLZ.wins].some(w => w.blz && w.blz.busy()) || !!document.querySelector('.bzrev'), [...BLZ.wins].some(w => w.blz && w.blz.chat.msgs.slice(n).some(m => m.role == 'assistant'))], 2 * (c.before || []).length);
       quiet = (cur.chats.length || said) && !cur.inflight && !busy ? quiet + 1 : 0; if (quiet >= 4) break }
+    // the languages Blitzen does not run: what it wrote is run here, and its error sent back as Blitzen would (nothing looked up for it)
+    if (c.code && c.code != 'python' && c.code != 'cpp' && !timedOut) for (let n = 0; n < 2; n++) {
+      const a = await p.evaluate(() => { const m = window.__W.blz.chat.msgs.at(-1); return m && m.role == 'assistant' ? m.content : '' }), v = a ? await langrun(['try', c.code, c.id], a) : {};
+      if (v.ok === false) console.log(`${c.id}: ${v.error}`); if (!v.found || !v.code) break;
+      const say = mendWords({timeout: v.timeout}, String(v.out || '').trim().split('\n').slice(-25).join('\n'));
+      const done = await Promise.race([p.evaluate(async t => { const k = BLZK.look, W = window.__W, l = W.blzk && W.blzk.look; BLZK.look = false; if (l) W.blzk.look = () => false; try { await W.blz.ask(t, {norun: true}) } finally { BLZK.look = k; if (l) W.blzk.look = l } return 1 }, say), wait(15 * 60000)]);
+      if (!done) { timedOut = true; break } }
     await wait(400);
     const page = await p.evaluate(() => { clearInterval(window.__rev); const W = [...BLZ.wins].filter(w => w.blz).at(-1); if (!W) return null;
       const m = W.blz.chat.msgs; return {msgs: m.map(x => ({role: x.role, content: x.content})), buttons: [...W.body.querySelectorAll('.bzact button,.blzsrc button,.blzcode .bcr')].map(x => x.textContent),

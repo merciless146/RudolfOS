@@ -1,0 +1,742 @@
+{
+ "evens": {
+  "right": {
+   "python": "print(sum(n for n in range(1, 101) if n % 2 == 0))",
+   "cpp": "#include <iostream>\n#include <vector>\n#include <string>\n#include <algorithm>\n#include <map>\nint main() { int s = 0; for (int i = 2; i <= 100; i += 2) s += i; std::cout << s << \"\\n\"; }",
+   "rust": "fn main() {\n    let s: u32 = (1..=100).filter(|n| n % 2 == 0).sum();\n    println!(\"{}\", s);\n}",
+   "blood": "namespace app\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    let s: u64 = 0\n    for i in 1..=100 {\n        if i % 2 == 0 { s += i }\n    }\n    std.sys.Stdio.write_out(\"${s}\\n\")?\n}"
+  },
+  "wrong": {
+   "python": [
+    "101",
+    "100"
+   ],
+   "cpp": [
+    "i = 2",
+    "i = 1"
+   ],
+   "rust": [
+    "1..=100",
+    "1..100"
+   ],
+   "blood": [
+    "1..=100",
+    "1..100"
+   ]
+  }
+ },
+ "factorial": {
+  "right": {
+   "python": "r = 1\nfor i in range(2, 13):\n    r *= i\nprint(r)",
+   "cpp": "#include <iostream>\n#include <vector>\n#include <string>\n#include <algorithm>\n#include <map>\nint main() { long long r = 1; for (int i = 2; i <= 12; i++) r *= i; std::cout << r << \"\\n\"; }",
+   "rust": "fn fact(n: u64) -> u64 { if n < 2 { 1 } else { n * fact(n - 1) } }\nfn main() { println!(\"{}\", fact(12)); }",
+   "blood": "namespace app\n\npub fn fact(n: u64) -> u64 {\n    if n < 2 { 1 } else { n * fact(n - 1) }\n}\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    std.sys.Stdio.write_out(\"${fact(12)}\\n\")?\n}"
+  },
+  "wrong": {
+   "python": [
+    "13",
+    "12"
+   ],
+   "cpp": [
+    "<= 12",
+    "< 12"
+   ],
+   "rust": [
+    "fact(12)",
+    "fact(11)"
+   ],
+   "blood": [
+    "fact(12)",
+    "fact(11)"
+   ]
+  }
+ },
+ "fib": {
+  "right": {
+   "python": "a, b = 0, 1\nout = []\nfor _ in range(10):\n    out.append(str(a))\n    a, b = b, a + b\nprint(\" \".join(out))",
+   "cpp": "#include <iostream>\n#include <vector>\n#include <string>\n#include <algorithm>\n#include <map>\nint main() { int a = 0, b = 1; for (int i = 0; i < 10; i++) { std::cout << (i ? \" \" : \"\") << a; int c = a + b; a = b; b = c; } std::cout << \"\\n\"; }",
+   "rust": "fn main() {\n    let (mut a, mut b) = (0u32, 1u32);\n    let mut v = Vec::new();\n    for _ in 0..10 { v.push(a.to_string()); let c = a + b; a = b; b = c; }\n    println!(\"{}\", v.join(\" \"));\n}",
+   "blood": "namespace app\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    let a: u64 = 0\n    let b: u64 = 1\n    let line = \"\"\n    for i in 0..10 {\n        if i > 0 { line.push(\" \") }\n        line.push(\"${a}\")\n        let c = a + b\n        a = b\n        b = c\n    }\n    std.sys.Stdio.write_out(\"${line}\\n\")?\n}"
+  },
+  "wrong": {
+   "python": [
+    "0, 1",
+    "1, 1"
+   ],
+   "cpp": [
+    "a = 0, b",
+    "a = 1, b"
+   ],
+   "rust": [
+    "0u32, 1u32",
+    "1u32, 1u32"
+   ],
+   "blood": [
+    "a: u64 = 0",
+    "a: u64 = 1"
+   ]
+  }
+ },
+ "primes": {
+  "right": {
+   "python": "print(*[n for n in range(2, 50) if all(n % d for d in range(2, n))])",
+   "cpp": "#include <iostream>\n#include <vector>\n#include <string>\n#include <algorithm>\n#include <map>\nint main() { bool first = true; for (int n = 2; n < 50; n++) { bool p = true; for (int d = 2; d * d <= n; d++) if (n % d == 0) p = false; if (p) { if (!first) std::cout << \" \"; std::cout << n; first = false; } } std::cout << \"\\n\"; }",
+   "rust": "fn main() {\n    let v: Vec<String> = (2..50u32).filter(|n| (2..*n).all(|d| n % d != 0)).map(|n| n.to_string()).collect();\n    println!(\"{}\", v.join(\" \"));\n}",
+   "blood": "namespace app\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    let line = \"\"\n    for n in 2..50 {\n        let prime = true\n        for d in 2..n {\n            if n % d == 0 { prime = false }\n        }\n        if prime {\n            if n > 2 { line.push(\" \") }\n            line.push(\"${n}\")\n        }\n    }\n    std.sys.Stdio.write_out(\"${line}\\n\")?\n}"
+  },
+  "wrong": {
+   "python": [
+    "(2, 50)",
+    "(1, 50)"
+   ],
+   "cpp": [
+    "int n = 2",
+    "int n = 1"
+   ],
+   "rust": [
+    "(2..50u32)",
+    "(1..50u32)"
+   ],
+   "blood": [
+    "2..50",
+    "2..47"
+   ]
+  }
+ },
+ "reverse": {
+  "right": {
+   "python": "print(\"winter\"[::-1])",
+   "cpp": "#include <iostream>\n#include <vector>\n#include <string>\n#include <algorithm>\n#include <map>\nint main() { std::string s = \"winter\"; std::reverse(s.begin(), s.end()); std::cout << s << \"\\n\"; }",
+   "rust": "fn main() { println!(\"{}\", \"winter\".chars().rev().collect::<String>()); }",
+   "blood": "namespace app\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    let word = \"winter\"\n    let back = \"\"\n    let n = word.len()\n    for i in 0..n {\n        let at = n - 1 - i\n        back.push(word[at..at + 1])\n    }\n    std.sys.Stdio.write_out(\"${back}\\n\")?\n}"
+  },
+  "wrong": {
+   "python": [
+    "[::-1]",
+    "[::1]"
+   ],
+   "cpp": [
+    "std::reverse(s.begin(), s.end()); ",
+    ""
+   ],
+   "rust": [
+    ".rev()",
+    ""
+   ],
+   "blood": [
+    "n - 1 - i",
+    "i"
+   ]
+  }
+ },
+ "vowels": {
+  "right": {
+   "python": "print(sum(c in \"aeiou\" for c in \"the snow falls softly on the northern hills\"))",
+   "cpp": "#include <iostream>\n#include <vector>\n#include <string>\n#include <algorithm>\n#include <map>\nint main() { std::string s = \"the snow falls softly on the northern hills\"; int n = 0; for (char c : s) if (std::string(\"aeiou\").find(c) != std::string::npos) n++; std::cout << n << \"\\n\"; }",
+   "rust": "fn main() {\n    let n = \"the snow falls softly on the northern hills\".chars().filter(|c| \"aeiou\".contains(*c)).count();\n    println!(\"{}\", n);\n}",
+   "blood": "namespace app\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    let text = \"the snow falls softly on the northern hills\"\n    let count: u64 = 0\n    for i in 0..text.len() {\n        if \"aeiou\".contains(text[i..i + 1]) { count += 1 }\n    }\n    std.sys.Stdio.write_out(\"${count}\\n\")?\n}"
+  },
+  "wrong": {
+   "python": [
+    "\"aeiou\"",
+    "\"aei\""
+   ],
+   "cpp": [
+    "\"aeiou\"",
+    "\"aei\""
+   ],
+   "rust": [
+    "\"aeiou\"",
+    "\"aei\""
+   ],
+   "blood": [
+    "\"aeiou\"",
+    "\"aei\""
+   ]
+  }
+ },
+ "fizzbuzz": {
+  "right": {
+   "python": "for i in range(1, 16):\n    print(\"Fizz\" * (i % 3 == 0) + \"Buzz\" * (i % 5 == 0) or i)",
+   "cpp": "#include <iostream>\n#include <vector>\n#include <string>\n#include <algorithm>\n#include <map>\nint main() { for (int i = 1; i <= 15; i++) { if (i % 15 == 0) std::cout << \"FizzBuzz\"; else if (i % 3 == 0) std::cout << \"Fizz\"; else if (i % 5 == 0) std::cout << \"Buzz\"; else std::cout << i; std::cout << \"\\n\"; } }",
+   "rust": "fn main() {\n    for i in 1..=15 {\n        if i % 15 == 0 { println!(\"FizzBuzz\"); } else if i % 3 == 0 { println!(\"Fizz\"); } else if i % 5 == 0 { println!(\"Buzz\"); } else { println!(\"{}\", i); }\n    }\n}",
+   "blood": "namespace app\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    for i in 1..=15 {\n        let s = if i % 15 == 0 { \"FizzBuzz\" } else if i % 3 == 0 { \"Fizz\" } else if i % 5 == 0 { \"Buzz\" } else { \"${i}\" }\n        std.sys.Stdio.write_out(\"${s}\\n\")?\n    }\n}"
+  },
+  "wrong": {
+   "python": [
+    "% 5",
+    "% 6"
+   ],
+   "cpp": [
+    "% 15",
+    "% 16"
+   ],
+   "rust": [
+    "% 15",
+    "% 16"
+   ],
+   "blood": [
+    "% 15",
+    "% 16"
+   ]
+  }
+ },
+ "gcd": {
+  "right": {
+   "python": "def gcd(a, b):\n    return a if b == 0 else gcd(b, a % b)\nprint(gcd(252, 198))",
+   "cpp": "#include <iostream>\n#include <vector>\n#include <string>\n#include <algorithm>\n#include <map>\nint gcd(int a, int b) { return b ? gcd(b, a % b) : a; }\nint main() { std::cout << gcd(252, 198) << \"\\n\"; }",
+   "rust": "fn gcd(a: u32, b: u32) -> u32 { if b == 0 { a } else { gcd(b, a % b) } }\nfn main() { println!(\"{}\", gcd(252, 198)); }",
+   "blood": "namespace app\n\npub fn gcd(a: u64, b: u64) -> u64 {\n    if b == 0 { a } else { gcd(b, a % b) }\n}\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    std.sys.Stdio.write_out(\"${gcd(252, 198)}\\n\")?\n}"
+  },
+  "wrong": {
+   "python": [
+    "(252, 198)",
+    "(252, 196)"
+   ],
+   "cpp": [
+    "(252, 198)",
+    "(252, 196)"
+   ],
+   "rust": [
+    "(252, 198)",
+    "(252, 196)"
+   ],
+   "blood": [
+    "(252, 198)",
+    "(252, 196)"
+   ]
+  }
+ },
+ "largest": {
+  "right": {
+   "python": "print(max([14, 3, 77, 21, 58]))",
+   "cpp": "#include <iostream>\n#include <vector>\n#include <string>\n#include <algorithm>\n#include <map>\nint main() { std::vector<int> v{14, 3, 77, 21, 58}; std::cout << *std::max_element(v.begin(), v.end()) << \"\\n\"; }",
+   "rust": "fn main() { let v = vec![14, 3, 77, 21, 58]; println!(\"{}\", v.iter().max().unwrap()); }",
+   "blood": "namespace app\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    let v: Vec<u64> = [14, 3, 77, 21, 58]\n    let most: u64 = 0\n    for x in v {\n        if x > most { most = x }\n    }\n    std.sys.Stdio.write_out(\"${most}\\n\")?\n}"
+  },
+  "wrong": {
+   "python": [
+    "max",
+    "min"
+   ],
+   "cpp": [
+    "max_element",
+    "min_element"
+   ],
+   "rust": [
+    ".max()",
+    ".min()"
+   ],
+   "blood": [
+    "77, ",
+    ""
+   ]
+  }
+ },
+ "sort": {
+  "right": {
+   "python": "print(*sorted([9, 4, 7, 1, 8]))",
+   "cpp": "#include <iostream>\n#include <vector>\n#include <string>\n#include <algorithm>\n#include <map>\nint main() { std::vector<int> v{9, 4, 7, 1, 8}; std::sort(v.begin(), v.end()); for (size_t i = 0; i < v.size(); i++) std::cout << (i ? \" \" : \"\") << v[i]; std::cout << \"\\n\"; }",
+   "rust": "fn main() {\n    let mut v = vec![9, 4, 7, 1, 8];\n    v.sort();\n    println!(\"{}\", v.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(\" \"));\n}",
+   "blood": "namespace app\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    let v: Vec<u64> = [9, 4, 7, 1, 8]\n    v.sort()\n    let line = \"\"\n    for i in 0..v.len() {\n        if i > 0 { line.push(\" \") }\n        line.push(\"${v[i]}\")\n    }\n    std.sys.Stdio.write_out(\"${line}\\n\")?\n}"
+  },
+  "wrong": {
+   "python": [
+    "sorted(",
+    "list("
+   ],
+   "cpp": [
+    "std::sort(v.begin(), v.end()); ",
+    ""
+   ],
+   "rust": [
+    "v.sort();",
+    ""
+   ],
+   "blood": [
+    "    v.sort()\n",
+    ""
+   ]
+  }
+ },
+ "binary": {
+  "right": {
+   "python": "print(format(202, \"b\"))",
+   "cpp": "#include <iostream>\n#include <vector>\n#include <string>\n#include <algorithm>\n#include <map>\nint main() { int n = 202; std::string s; while (n) { s += char('0' + n % 2); n /= 2; } std::reverse(s.begin(), s.end()); std::cout << s << \"\\n\"; }",
+   "rust": "fn main() { println!(\"{:b}\", 202); }",
+   "blood": "namespace app\n\npub fn bits(n: u64) -> str {\n    if n < 2 { return \"${n}\" }\n    let s = bits(n / 2)\n    s.push(\"${n % 2}\")\n    s\n}\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    std.sys.Stdio.write_out(\"${bits(202)}\\n\")?\n}"
+  },
+  "wrong": {
+   "python": [
+    "202",
+    "203"
+   ],
+   "cpp": [
+    "202",
+    "203"
+   ],
+   "rust": [
+    "202",
+    "203"
+   ],
+   "blood": [
+    "202",
+    "203"
+   ]
+  }
+ },
+ "collatz": {
+  "right": {
+   "python": "n, steps = 27, 0\nwhile n != 1:\n    n = n // 2 if n % 2 == 0 else 3 * n + 1\n    steps += 1\nprint(steps)",
+   "cpp": "#include <iostream>\n#include <vector>\n#include <string>\n#include <algorithm>\n#include <map>\nint main() { long n = 27; int k = 0; while (n != 1) { n = n % 2 ? 3 * n + 1 : n / 2; k++; } std::cout << k << \"\\n\"; }",
+   "rust": "fn main() {\n    let (mut n, mut k) = (27u64, 0);\n    while n != 1 { n = if n % 2 == 0 { n / 2 } else { 3 * n + 1 }; k += 1; }\n    println!(\"{}\", k);\n}",
+   "blood": "namespace app\n\npub fn steps(n: u64) -> u64 {\n    if n == 1 { return 0 }\n    if n % 2 == 0 { 1 + steps(n / 2) } else { 1 + steps(3 * n + 1) }\n}\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    std.sys.Stdio.write_out(\"${steps(27)}\\n\")?\n}"
+  },
+  "wrong": {
+   "python": [
+    "27, 0",
+    "27, 1"
+   ],
+   "cpp": [
+    "k = 0",
+    "k = 1"
+   ],
+   "rust": [
+    "27u64, 0",
+    "27u64, 1"
+   ],
+   "blood": [
+    "return 0",
+    "return 1"
+   ]
+  }
+ },
+ "palindrome": {
+  "right": {
+   "python": "for w in [\"level\", \"river\", \"radar\"]:\n    print(\"yes\" if w == w[::-1] else \"no\")",
+   "cpp": "#include <iostream>\n#include <vector>\n#include <string>\n#include <algorithm>\n#include <map>\nint main() { for (std::string w : {\"level\", \"river\", \"radar\"}) std::cout << (std::equal(w.begin(), w.end(), w.rbegin()) ? \"yes\" : \"no\") << \"\\n\"; }",
+   "rust": "fn main() {\n    for w in [\"level\", \"river\", \"radar\"] {\n        let same = w.chars().eq(w.chars().rev());\n        println!(\"{}\", if same { \"yes\" } else { \"no\" });\n    }\n}",
+   "blood": "namespace app\n\npub fn same(w: str) -> bool {\n    let n = w.len()\n    for i in 0..n {\n        if w.byte(i) != w.byte(n - 1 - i) { return false }\n    }\n    true\n}\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    let words: Vec<str> = [\"level\", \"river\", \"radar\"]\n    for w in words {\n        let s = if same(w) { \"yes\" } else { \"no\" }\n        std.sys.Stdio.write_out(\"${s}\\n\")?\n    }\n}"
+  },
+  "wrong": {
+   "python": [
+    "\"no\"",
+    "\"yes\""
+   ],
+   "cpp": [
+    "\"no\"",
+    "\"yes\""
+   ],
+   "rust": [
+    "\"no\"",
+    "\"yes\""
+   ],
+   "blood": [
+    "\"no\"",
+    "\"yes\""
+   ]
+  }
+ },
+ "digits": {
+  "right": {
+   "python": "print(sum(int(c) for c in str(98765)))",
+   "cpp": "#include <iostream>\n#include <vector>\n#include <string>\n#include <algorithm>\n#include <map>\nint main() { int n = 98765, s = 0; while (n) { s += n % 10; n /= 10; } std::cout << s << \"\\n\"; }",
+   "rust": "fn main() { println!(\"{}\", 98765.to_string().chars().map(|c| c.to_digit(10).unwrap()).sum::<u32>()); }",
+   "blood": "namespace app\n\npub fn digits(n: u64) -> u64 {\n    if n == 0 { 0 } else { n % 10 + digits(n / 10) }\n}\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    std.sys.Stdio.write_out(\"${digits(98765)}\\n\")?\n}"
+  },
+  "wrong": {
+   "python": [
+    "98765",
+    "9876"
+   ],
+   "cpp": [
+    "98765",
+    "9876"
+   ],
+   "rust": [
+    "98765",
+    "9876"
+   ],
+   "blood": [
+    "98765",
+    "9876"
+   ]
+  }
+ },
+ "wordcount": {
+  "right": {
+   "python": "counts = {}\nfor w in \"red blue red green blue red\".split():\n    counts[w] = counts.get(w, 0) + 1\nfor w, n in counts.items():\n    print(w, n)",
+   "cpp": "#include <iostream>\n#include <vector>\n#include <string>\n#include <algorithm>\n#include <map>\n#include <sstream>\nint main() { std::istringstream in(\"red blue red green blue red\"); std::vector<std::string> order; std::map<std::string, int> n; std::string w; while (in >> w) if (n[w]++ == 0) order.push_back(w); for (auto &x : order) std::cout << x << \" \" << n[x] << \"\\n\"; }",
+   "rust": "fn main() {\n    let mut v: Vec<(&str, u32)> = Vec::new();\n    for w in \"red blue red green blue red\".split(' ') {\n        if let Some(e) = v.iter_mut().find(|e| e.0 == w) { e.1 += 1; } else { v.push((w, 1)); }\n    }\n    for (w, n) in v { println!(\"{} {}\", w, n); }\n}",
+   "blood": "namespace app\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    let words = \"red blue red green blue red\".split(\" \")\n    for i in 0..words.len() {\n        let before: u64 = 0\n        let all: u64 = 0\n        for k in 0..words.len() {\n            if words[k] == words[i] {\n                all += 1\n                if k < i { before += 1 }\n            }\n        }\n        if before == 0 {\n            std.sys.Stdio.write_out(\"${words[i]} ${all}\\n\")?\n        }\n    }\n}"
+  },
+  "wrong": {
+   "python": [
+    "blue red\"",
+    "blue\""
+   ],
+   "cpp": [
+    "blue red\"",
+    "blue\""
+   ],
+   "rust": [
+    "blue red\"",
+    "blue\""
+   ],
+   "blood": [
+    "blue red\"",
+    "blue\""
+   ]
+  }
+ },
+ "triangle": {
+  "right": {
+   "python": "for i in range(1, 6):\n    print(\"*\" * i)",
+   "cpp": "#include <iostream>\n#include <vector>\n#include <string>\n#include <algorithm>\n#include <map>\nint main() { for (int i = 1; i <= 5; i++) std::cout << std::string(i, '*') << \"\\n\"; }",
+   "rust": "fn main() { for i in 1..=5 { println!(\"{}\", \"*\".repeat(i)); } }",
+   "blood": "namespace app\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    let row = \"\"\n    for _ in 0..5 {\n        row.push(\"*\")\n        std.sys.Stdio.write_out(\"${row}\\n\")?\n    }\n}"
+  },
+  "wrong": {
+   "python": [
+    "6",
+    "5"
+   ],
+   "cpp": [
+    "<= 5",
+    "< 5"
+   ],
+   "rust": [
+    "1..=5",
+    "1..5"
+   ],
+   "blood": [
+    "0..5",
+    "0..4"
+   ]
+  }
+ },
+ "table7": {
+  "right": {
+   "python": "for i in range(1, 11):\n    print(f\"7 x {i} = {7 * i}\")",
+   "cpp": "#include <iostream>\n#include <vector>\n#include <string>\n#include <algorithm>\n#include <map>\nint main() { for (int i = 1; i <= 10; i++) std::cout << \"7 x \" << i << \" = \" << 7 * i << \"\\n\"; }",
+   "rust": "fn main() { for i in 1..=10 { println!(\"7 x {} = {}\", i, 7 * i); } }",
+   "blood": "namespace app\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    for i in 1..=10 {\n        std.sys.Stdio.write_out(\"7 x ${i} = ${7 * i}\\n\")?\n    }\n}"
+  },
+  "wrong": {
+   "python": [
+    "11",
+    "10"
+   ],
+   "cpp": [
+    "<= 10",
+    "< 10"
+   ],
+   "rust": [
+    "1..=10",
+    "1..10"
+   ],
+   "blood": [
+    "1..=10",
+    "1..10"
+   ]
+  }
+ },
+ "rectangle": {
+  "right": {
+   "python": "class Rectangle:\n    def __init__(self, width, height):\n        self.width, self.height = width, height\n    def area(self):\n        return self.width * self.height\n    def perimeter(self):\n        return 2 * (self.width + self.height)\nr = Rectangle(6, 9)\nprint(r.area())\nprint(r.perimeter())",
+   "cpp": "#include <iostream>\n#include <vector>\n#include <string>\n#include <algorithm>\n#include <map>\nstruct Rect { int w, h; int area() const { return w * h; } int perimeter() const { return 2 * (w + h); } };\nint main() { Rect r{6, 9}; std::cout << r.area() << \"\\n\" << r.perimeter() << \"\\n\"; }",
+   "rust": "struct Rect { w: u32, h: u32 }\nimpl Rect {\n    fn area(&self) -> u32 { self.w * self.h }\n    fn perimeter(&self) -> u32 { 2 * (self.w + self.h) }\n}\nfn main() { let r = Rect { w: 6, h: 9 }; println!(\"{}\\n{}\", r.area(), r.perimeter()); }",
+   "blood": "namespace app\n\npub struct Rect { w: u64, h: u64 }\n\npub fn Rect.area(r: Rect) -> u64 { r.w * r.h }\n\npub fn Rect.perimeter(r: Rect) -> u64 { 2 * (r.w + r.h) }\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    let r = Rect { w: 6, h: 9 }\n    std.sys.Stdio.write_out(\"${r.area()}\\n${r.perimeter()}\\n\")?\n}"
+  },
+  "wrong": {
+   "python": [
+    "return 2 *",
+    "return"
+   ],
+   "cpp": [
+    "return 2 *",
+    "return"
+   ],
+   "rust": [
+    "{ 2 *",
+    "{ 1 *"
+   ],
+   "blood": [
+    "{ 2 *",
+    "{ 1 *"
+   ]
+  }
+ },
+ "celsius": {
+  "right": {
+   "python": "def fahrenheit(c):\n    return c * 9 // 5 + 32\nfor c in (0, 20, 100):\n    print(fahrenheit(c))",
+   "cpp": "#include <iostream>\n#include <vector>\n#include <string>\n#include <algorithm>\n#include <map>\nint f(int c) { return c * 9 / 5 + 32; }\nint main() { for (int c : {0, 20, 100}) std::cout << f(c) << \"\\n\"; }",
+   "rust": "fn f(c: i32) -> i32 { c * 9 / 5 + 32 }\nfn main() { for c in [0, 20, 100] { println!(\"{}\", f(c)); } }",
+   "blood": "namespace app\n\npub fn fahrenheit(c: u64) -> u64 { c * 9 / 5 + 32 }\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    std.sys.Stdio.write_out(\"${fahrenheit(0)}\\n${fahrenheit(20)}\\n${fahrenheit(100)}\\n\")?\n}"
+  },
+  "wrong": {
+   "python": [
+    "+ 32",
+    "+ 30"
+   ],
+   "cpp": [
+    "+ 32",
+    "+ 30"
+   ],
+   "rust": [
+    "+ 32",
+    "+ 30"
+   ],
+   "blood": [
+    "+ 32",
+    "+ 30"
+   ]
+  }
+ },
+ "caesar": {
+  "right": {
+   "python": "print(\"\".join(chr((ord(c) - 97 + 3) % 26 + 97) for c in \"reindeer\"))",
+   "cpp": "#include <iostream>\n#include <vector>\n#include <string>\n#include <algorithm>\n#include <map>\nint main() { std::string s = \"reindeer\"; for (char &c : s) c = char('a' + (c - 'a' + 3) % 26); std::cout << s << \"\\n\"; }",
+   "rust": "fn main() { println!(\"{}\", \"reindeer\".bytes().map(|b| ((b - b'a' + 3) % 26 + b'a') as char).collect::<String>()); }",
+   "blood": "namespace app\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    let word = \"reindeer\"\n    let abc = \"abcdefghijklmnopqrstuvwxyz\"\n    let out = \"\"\n    for i in 0..word.len() {\n        for k in 0..abc.len() {\n            if abc.byte(k) == word.byte(i) {\n                let at = (k + 3) % 26\n                out.push(abc[at..at + 1])\n            }\n        }\n    }\n    std.sys.Stdio.write_out(\"${out}\\n\")?\n}"
+  },
+  "wrong": {
+   "python": [
+    "+ 3)",
+    "+ 4)"
+   ],
+   "cpp": [
+    "+ 3)",
+    "+ 4)"
+   ],
+   "rust": [
+    "+ 3)",
+    "+ 4)"
+   ],
+   "blood": [
+    "+ 3)",
+    "+ 4)"
+   ]
+  }
+ },
+ "html-heading": {
+  "right": {
+   "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head><meta charset=\"utf-8\"><title>Page</title></head>\n<body>\n<h1>Winter Market</h1>\n<p>Open every evening.</p>\n</body>\n</html>"
+  },
+  "wrong": {
+   "html": [
+    "h1>",
+    "h2>"
+   ]
+  }
+ },
+ "html-list": {
+  "right": {
+   "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head><meta charset=\"utf-8\"><title>Page</title></head>\n<body>\n<ul><li>Apple</li><li>Pear</li><li>Plum</li><li>Fig</li></ul>\n</body>\n</html>"
+  },
+  "wrong": {
+   "html": [
+    "<li>Fig</li>",
+    ""
+   ]
+  }
+ },
+ "html-table": {
+  "right": {
+   "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head><meta charset=\"utf-8\"><title>Page</title></head>\n<body>\n<table><tr><th>Name</th><th>Age</th></tr><tr><td>Ann</td><td>31</td></tr><tr><td>Bo</td><td>42</td></tr><tr><td>Cy</td><td>53</td></tr></table>\n</body>\n</html>"
+  },
+  "wrong": {
+   "html": [
+    "<tr><td>Cy</td><td>53</td></tr>",
+    ""
+   ]
+  }
+ },
+ "html-form": {
+  "right": {
+   "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head><meta charset=\"utf-8\"><title>Page</title></head>\n<body>\n<form><label>Name <input name=\"name\" type=\"text\"></label><label>Email <input name=\"email\" type=\"email\"></label><button type=\"submit\">Send</button></form>\n</body>\n</html>"
+  },
+  "wrong": {
+   "html": [
+    "type=\"email\"",
+    "type=\"text\""
+   ]
+  }
+ },
+ "html-counter": {
+  "right": {
+   "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head><meta charset=\"utf-8\"><title>Page</title></head>\n<body>\n<button id=\"add\">Add</button> <span id=\"count\">0</span>\n<script>let n = 0; document.getElementById(\"add\").onclick = () => { n++; document.getElementById(\"count\").textContent = n; };</script>\n</body>\n</html>"
+  },
+  "wrong": {
+   "html": [
+    "n++",
+    "n += 2"
+   ]
+  }
+ },
+ "html-total": {
+  "right": {
+   "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head><meta charset=\"utf-8\"><title>Page</title></head>\n<body>\n<p>Total: <b id=\"total\"></b></p>\n<script>document.getElementById(\"total\").textContent = [12, 30, 8].reduce((a, b) => a + b, 0);</script>\n</body>\n</html>"
+  },
+  "wrong": {
+   "html": [
+    "30",
+    "31"
+   ]
+  }
+ },
+ "html-makelist": {
+  "right": {
+   "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head><meta charset=\"utf-8\"><title>Page</title></head>\n<body>\n<ul id=\"days\"></ul>\n<script>for (const d of [\"Monday\", \"Tuesday\", \"Wednesday\", \"Thursday\", \"Friday\", \"Saturday\", \"Sunday\"]) { const li = document.createElement(\"li\"); li.textContent = d; document.getElementById(\"days\").appendChild(li); }</script>\n</body>\n</html>"
+  },
+  "wrong": {
+   "html": [
+    ", \"Sunday\"",
+    ""
+   ]
+  }
+ },
+ "html-toggle": {
+  "right": {
+   "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head><meta charset=\"utf-8\"><title>Page</title></head>\n<body>\n<button id=\"show\">Show</button>\n<p id=\"secret\" hidden>Here I am.</p>\n<script>document.getElementById(\"show\").onclick = () => { document.getElementById(\"secret\").hidden = false; };</script>\n</body>\n</html>"
+  },
+  "wrong": {
+   "html": [
+    "hidden = false",
+    "hidden = true"
+   ]
+  }
+ },
+ "html-select": {
+  "right": {
+   "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head><meta charset=\"utf-8\"><title>Page</title></head>\n<body>\n<select id=\"size\"><option>Small</option><option selected>Medium</option><option>Large</option></select>\n</body>\n</html>"
+  },
+  "wrong": {
+   "html": [
+    " selected",
+    ""
+   ]
+  }
+ },
+ "html-nav": {
+  "right": {
+   "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head><meta charset=\"utf-8\"><title>Page</title></head>\n<body>\n<nav><a href=\"#\">Home</a> <a href=\"#a\">About</a> <a href=\"#c\">Contact</a></nav>\n</body>\n</html>"
+  },
+  "wrong": {
+   "html": [
+    "nav>",
+    "div>"
+   ]
+  }
+ },
+ "html-radio": {
+  "right": {
+   "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head><meta charset=\"utf-8\"><title>Page</title></head>\n<body>\n<p>Do you like snow?</p><label><input type=\"radio\" name=\"snow\" value=\"yes\"> Yes</label><label><input type=\"radio\" name=\"snow\" value=\"no\"> No</label>\n</body>\n</html>"
+  },
+  "wrong": {
+   "html": [
+    "name=\"snow\" value=\"no\"",
+    "name=\"rain\" value=\"no\""
+   ]
+  }
+ },
+ "html-progress": {
+  "right": {
+   "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head><meta charset=\"utf-8\"><title>Page</title></head>\n<body>\n<progress value=\"70\" max=\"100\">70%</progress>\n</body>\n</html>"
+  },
+  "wrong": {
+   "html": [
+    "\"70\"",
+    "\"60\""
+   ]
+  }
+ },
+ "html-article": {
+  "right": {
+   "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head><meta charset=\"utf-8\"><title>Page</title></head>\n<body>\n<header>News</header><main><article><h2>Snow</h2><p>It snowed.</p><p>It stopped.</p></article></main><footer>Bye</footer>\n</body>\n</html>"
+  },
+  "wrong": {
+   "html": [
+    "<p>It stopped.</p>",
+    ""
+   ]
+  }
+ },
+ "html-canvas": {
+  "right": {
+   "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head><meta charset=\"utf-8\"><title>Page</title></head>\n<body>\n<canvas id=\"pic\" width=\"200\" height=\"100\"></canvas>\n<script>const c = document.getElementById(\"pic\").getContext(\"2d\"); c.fillStyle = \"red\"; c.fillRect(20, 20, 100, 50);</script>\n</body>\n</html>"
+  },
+  "wrong": {
+   "html": [
+    "\"red\"",
+    "\"blue\""
+   ]
+  }
+ },
+ "html-svg": {
+  "right": {
+   "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head><meta charset=\"utf-8\"><title>Page</title></head>\n<body>\n<svg width=\"120\" height=\"60\"><circle cx=\"30\" cy=\"30\" r=\"20\"/><rect x=\"60\" y=\"10\" width=\"40\" height=\"40\"/></svg>\n</body>\n</html>"
+  },
+  "wrong": {
+   "html": [
+    "<rect",
+    "<ellipse"
+   ]
+  }
+ },
+ "html-greet": {
+  "right": {
+   "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head><meta charset=\"utf-8\"><title>Page</title></head>\n<body>\n<input id=\"who\" value=\"Ada\"> <button id=\"go\">Go</button> <p id=\"hello\"></p>\n<script>document.getElementById(\"go\").onclick = () => { document.getElementById(\"hello\").textContent = \"Hello, \" + document.getElementById(\"who\").value; };</script>\n</body>\n</html>"
+  },
+  "wrong": {
+   "html": [
+    "\"Hello, \"",
+    "\"Bye, \""
+   ]
+  }
+ },
+ "html-remove": {
+  "right": {
+   "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head><meta charset=\"utf-8\"><title>Page</title></head>\n<body>\n<ul id=\"todo\"><li>Shovel</li><li>Bake</li><li>Rest</li></ul>\n<script>document.querySelectorAll(\"#todo li\").forEach(li => li.onclick = () => li.remove());</script>\n</body>\n</html>"
+  },
+  "wrong": {
+   "html": [
+    "li.remove()",
+    "li.click"
+   ]
+  }
+ },
+ "html-dark": {
+  "right": {
+   "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head><meta charset=\"utf-8\"><title>Page</title></head>\n<body>\n<button id=\"dark\">Dark</button>\n<script>document.getElementById(\"dark\").addEventListener(\"click\", () => document.body.classList.toggle(\"dark\"));</script>\n</body>\n</html>"
+  },
+  "wrong": {
+   "html": [
+    "toggle(\"dark\")",
+    "toggle(\"night\")"
+   ]
+  }
+ },
+ "html-details": {
+  "right": {
+   "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head><meta charset=\"utf-8\"><title>Page</title></head>\n<body>\n<details><summary>More</summary><p>There is more snow in the north.</p></details>\n</body>\n</html>"
+  },
+  "wrong": {
+   "html": [
+    "summary>",
+    "b>"
+   ]
+  }
+ },
+ "html-squares": {
+  "right": {
+   "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head><meta charset=\"utf-8\"><title>Page</title></head>\n<body>\n<table id=\"squares\"></table>\n<script>for (let i = 1; i <= 5; i++) { const r = document.getElementById(\"squares\").insertRow(); r.insertCell().textContent = i; r.insertCell().textContent = i * i; }</script>\n</body>\n</html>"
+  },
+  "wrong": {
+   "html": [
+    "<= 5",
+    "<= 4"
+   ]
+  }
+ }
+}

@@ -13,6 +13,7 @@
 #    the threads $THREADS (default 4, as rudolf-ai), on 127.0.0.1:$LLPORT with a random key, stopped at the end (only the one started here);
 # 5. node run.js (the page in Chromium: $CHROME, or Playwright's), then score.py.
 # Env: CASES (the cases' file; default cases.json here, scored by score.py), SHARD=k/n (every n-th case from the k-th), PORT (the stand-in rudolfd, 8600 and up), WORK (default: a new temp folder).
+#      LANGS=1: the cases are langrun.py's, one language's tasks (1.6.5, Part 23, item 1).
 # GPL-2.0-or-later.
 set -e
 OUT=$(realpath -m "$1"); ONLY=$2; [ -n "$OUT" ] || { echo "usage: $0 RESULTS.json [ids]"; exit 1; }
@@ -59,6 +60,9 @@ open(w + '/sys/a/manifest.txt', 'wb').write(m); open(w + '/sys/a/manifest.sig', 
 PY
 RUDOLF_KNOW_DIR=$W/kd RUDOLF_KNOW_LOGS=$W/klogs RUDOLF_KNOW_KEYS=$W/keys RUDOLF_KNOW_SYSD=$W/sys RUDOLF_KNOW_SLOT=a RUDOLF_KNOW_SOURCE_FILE=$W/source.tar.xz "$W/rk" build --source
 rm -f "$W/keys" "$W/source.tar.xz"
+# (1.6.5 Part 23: a measure of the languages ($LANGS set) first makes sure no answer is in what was just kept; $LANGS=look: only that)
+[ -z "$LANGS" ] || python3 "$H/langlook.py" "$W/rk" "$W/kd"
+[ "$LANGS" != look ] || exit 0
 # 4. the engine, with rudolf-ai's own arguments
 KEY=$(head -c 18 /dev/urandom | od -An -tx1 | tr -d ' \n')
 mapfile -t A < <("$W/rai" engine-args); TH=${THREADS:-4}   # (rudolf-ai's own default, blitzen.conf threads=)
