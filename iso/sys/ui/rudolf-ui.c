@@ -717,7 +717,8 @@ static gboolean menu_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 		if (hi) { rui_color(cr, "ac", 1); rrect(cr, x * z, y * z, iw * z, h * z, p->cmi_r[0] * z); cairo_fill(cr); }
 		double lh = m->lh[i], tx = x + p->cmi_pad[3], ty = y + p->cmi_pad[0];
 		if (hi) cairo_set_source_rgb(cr, 1, 1, 1); else cairo_set_source_rgba(cr, fg.red, fg.green, fg.blue, a);
-		if (it->icon && *it->icon) text_in(cr, it->icon, tx, ty, p->cmi_i[0], lh, p->ctx_fs[0], 400, 2);
+		/* (a picture has its own colours, which do not take the pen's fading: of a row that cannot be chosen it is drawn whole and laid down faded, as the page's) */
+		if (it->icon && *it->icon) { if (it->off) { cairo_push_group(cr); cairo_set_source_rgb(cr, fg.red, fg.green, fg.blue); } text_in(cr, it->icon, tx, ty, p->cmi_i[0], lh, p->ctx_fs[0], 400, 2); if (it->off) { cairo_pop_group_to_source(cr); cairo_paint_with_alpha(cr, a); cairo_set_source_rgba(cr, fg.red, fg.green, fg.blue, a); } }
 		tx += p->cmi_i[0] + p->cmi_gap[0];
 		/* the key's pill (kbd: its border, the page's grey), at the right; none for a row with no key, as the page's (1.6.5, track A2 item 21) */
 		int hk = it->key && *it->key; double kfs = p->kbd_fs[0], kt = hk ? text_w(cr, it->key, kfs, 400) : 0, kw = p->kbd_pad[1] + kt + p->kbd_pad[3] + 2, kh = line_h(kfs, 400) + 1 + 2;

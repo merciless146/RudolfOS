@@ -6,20 +6,23 @@
 #     a folder that is not there 404 "no such folder"; a folder named *.locked cannot be opened: its own entry only (home_walk_one);
 #   GET home/list?acct=&path=&nodot=1: the same entries of that one folder, nothing below them; GET home/stat?acct=&path=: {"item": one entry},
 #     404 "not found" (rudolf-files reads folders by these, never a whole home);
-#   home (the list), home/unlock, home/read, home/write, home/mkdir, home/delete, home/rename, home/copy as same_rd.py's disk_home;
+#   POST home/mkdir ("made" or "already there"), home/write (base=new: 409 when something has that name; a link or a folder of that name always), home/rename (409 when something has
+#     that name, without replace=1; a folder never into itself), as home_write_at and api_home do: nothing is written over that the page or rudolf-files did not ask to write over;
+#   home (the list), home/unlock, home/read, home/delete, home/copy as same_rd.py's disk_home;
 #   idbm/meta, list, get, put, del, ready: the page's databases mirrored (the "Modified" dates are there, core25.js META, "meta").
 # The home is DIR/dh/ACCOUNT on the disk, with "virtual" folders over it (DIR/filesrd, JSON: {"virtual": {"Project": {"files": 238334,
 # "per": 500}}}: a folder of that many files, "per" to a sub-folder, or all in it with per 0, never written to the disk), so a very large
 # home costs the test nothing. DIR/filesrd {"locked": true}: 423, the account's folder is locked;
 # {"cut": true}: the answer ends in the middle; {"slow": {"Documents": 1.5}}: home/list and home/stat of that path answer that many seconds later;
-# {"lsfail": true}: a record of the page's storage (lsync?key=) cannot be read. GPL-2.0-or-later.
+# {"fail": {"home/rename": [507, "the disk is full"]}}: that request is refused so and nothing is changed; {"late": {"home/rename": 1.5}}: it is answered, and done, that many seconds
+# later; {"mute": {"home/rename": "done"}}: no answer comes, and it was done ("done") or not (anything else); {"lsfail": true}: a record of the page's storage (lsync?key=) cannot be read. GPL-2.0-or-later.
 import json, os, re, time
 from urllib.parse import parse_qs as _pq
 def parse_qs(q, **k): return _pq(q, errors='surrogateescape', **k)
 FIRST = ['Desktop', 'Documents', 'Downloads', 'Music', 'Pictures', 'Videos', 'Games', 'Drive C', 'Programs']
 LIM = 200000
 # (the words of rudolfd's answers this stand-in gives; files164_t.js checks each is still in the file it names)
-WORDS = {'rudolfd-home.inc': ['"no such folder"', "the account's folder is locked", "another account's folder", 'home_walk_json2', '"part is first or rest, of the whole folder\'s tree"', '"no file"', '"not found"', '!strcmp(what, "tree") || !strcmp(what, "list")', '{\\"ok\\":true,\\"item\\":', '"%lld.%09ld-%lld"', '"Games", "Drive C", "Programs"'], 'rudolfd.c': ['"no such record"', '"bad record"']}
+WORDS = {'rudolfd-home.inc': ['"no such folder"', "the account's folder is locked", "another account's folder", 'home_walk_json2', '"part is first or rest, of the whole folder\'s tree"', '"no file"', '"not found"', '!strcmp(what, "tree") || !strcmp(what, "list")', '{\\"ok\\":true,\\"item\\":', '"%lld.%09ld-%lld"', '"Games", "Drive C", "Programs"', '"already there" : "made"', '"something with that name is already there"', '"a folder cannot go inside itself"', '"a file with that name already exists"', '"a folder or another kind of item has that name"', '"the file was changed meanwhile"', '"the folder is not there"', '".%.200s.rudolf-part"', '"the disk is full"', '"renamed"'], 'rudolfd.c': ['"no such record"', '"bad record"']}
 def q1(q, k, d=''):
     v = parse_qs(q, keep_blank_values=True).get(k); return v[0] if v else d
 class Files:
@@ -91,6 +94,52 @@ class Files:
             it = [s.ent(os.path.join(root, rel, x), rel + '/' + x if rel else x) for x in os.listdir(os.path.join(root, rel)) if not (nodot and x.startswith('.')) and not os.path.islink(os.path.join(root, rel, x))]
             if not rel: it += [dict(s.vone(spec, x), p=x, v='d') for x in vs]
         return 200, dict({'ok': True, 'items': it[:LIM], 'more': len(it) > LIM}, **({'total': len(it)} if len(it) > LIM else {}))
+    def change(s, m, w, q, b, spec):
+        acct = re.sub(r'[^A-Za-z0-9-]', '', q1(q, 'acct')); root = os.path.join(s.D, 'dh', acct); what = w[5:]
+        bad = lambda r: r.startswith('/') or not r or any(x in ('', '.', '..') or len(x.encode('utf-8', 'surrogateescape')) > 255 or any(ord(c) < 32 or ord(c) == 127 for c in x) for x in r.split('/'))
+        err = lambda c, e, **k: (c, dict({'ok': False, 'error': e}, **k))
+        if not acct: return err(400, 'bad account')
+        if spec.get('locked'): return err(423, "the account's folder is locked")
+        if (spec.get('late') or {}).get(w): time.sleep(spec['late'][w])
+        if (spec.get('fail') or {}).get(w): return err(*spec['fail'][w])
+        mute = (spec.get('mute') or {}).get(w)
+        if mute and mute != 'done': return 'mute'
+        def up(rel, mk):   # (home_parent: no link is followed on the way)
+            d = root
+            for x in rel.split('/')[:-1]:
+                d = os.path.join(d, x)
+                if mk and not os.path.lexists(d): os.mkdir(d)
+                if os.path.islink(d) or not os.path.isdir(d): return None
+            return d
+        ver = lambda f: (lambda st: '%d.%09d-%d' % (st.st_mtime_ns // 10**9, st.st_mtime_ns % 10**9, st.st_size))(os.lstat(f))
+        if what == 'rename':
+            a, t = q1(q, 'from'), q1(q, 'to')
+            if bad(a) or bad(t): return err(400, 'bad path')
+            if t == a or t.startswith(a + '/'): return err(400, 'a folder cannot go inside itself')
+            f, g = os.path.join(root, a), os.path.join(root, t)
+            if not up(a, 0) or not up(t, 1) or not os.path.lexists(f): return err(404, 'not found')
+            if os.path.lexists(g):
+                if q1(q, 'replace') != '1': return err(409, 'something with that name is already there')
+                import shutil; shutil.rmtree(g) if os.path.isdir(g) and not os.path.islink(g) else os.unlink(g)
+            os.rename(f, g); o = {'ok': True, 'message': 'renamed'}
+        else:
+            r = q1(q, 'path')
+            if bad(r): return err(400, 'bad path')
+            d = up(r, what == 'mkdir' or q1(q, 'mkdirs') == '1'); f = os.path.join(root, r)
+            if not d: return err(404, 'the folder is not there')
+            if what == 'mkdir':
+                had = os.path.lexists(f)
+                if not had: os.mkdir(f)
+                o = {'ok': True, 'message': 'already there' if had else 'made'}
+            else:
+                have, base, part = os.path.lexists(f), q1(q, 'base'), q1(q, 'part') == '1'; tmp = os.path.join(d, '.%s.rudolf-part' % os.path.basename(f)[:200])
+                if have and (os.path.islink(f) or not os.path.isfile(f)): return err(409, 'a folder or another kind of item has that name', conflict=True, v='')
+                if base and not part and have and base == 'new': return err(409, 'a file with that name already exists', conflict=True, v=ver(f))
+                if base and not part and have and ver(f) != base: return err(409, 'the file was changed meanwhile', conflict=True, v=ver(f))
+                with open(tmp, 'ab' if part or q1(q, 'final') == '1' else 'wb') as h: h.write(b or b'')
+                if part: o = {'ok': True, 'v': 'part'}
+                else: os.replace(tmp, f); o = {'ok': True, 'v': ver(f)}
+        return 'mute' if mute else (200, o)
     def handle(s, m, w, q, b):
         """(code, answer), (code, bytes), or None when it is not one of these (home/read, write... are then same_rd.py's disk_home)"""
         spec = s.spec()
@@ -108,6 +157,7 @@ class Files:
                 c, o = (200, {'ok': True, 'item': dict(v, p=rel, v='v')}) if v else (200, {'ok': True, 'item': s.ent(f, rel)}) if os.path.exists(f) and not os.path.islink(f) else (404, {'ok': False, 'error': 'not found'})
             else: c, o = s.tree(acct, rel, part, q1(q, 'nodot') == '1', spec) if w == 'home/tree' else s.list1(acct, rel, q1(q, 'nodot') == '1', spec)
             t = json.dumps(o, ensure_ascii=False, separators=(',', ':')).encode('utf-8', 'surrogateescape'); return c, t[:len(t) * 2 // 3] if spec.get('cut') else t   # (a name's own bytes, whatever they are, as rudolfd's sjson writes them)
+        if w in ('home/mkdir', 'home/write', 'home/rename'): return s.change(m, w, q, b, spec)
         if w == 'lsync' and m == 'GET' and spec.get('lsfail'): return 503, {'ok': False, 'error': 'busy'}   # (a record of the page's storage that cannot be read now)
         if w.startswith('idbm/'):
             d = os.path.join(s.D, 'idbm'); os.makedirs(d, exist_ok=True); f = q1(q, 'f'); what = w[5:]

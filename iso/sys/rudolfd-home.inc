@@ -483,6 +483,9 @@ static int home_cp_at(int sd, const char *sn, int dd, const char *dn)
 	fchown(out, home_uid, home_uid); struct timespec ts[2] = { st.st_atim, st.st_mtim }; futimens(out, ts);
 	close(in); if (close(out)) r = -1; if (r) unlinkat(dd, dn, 0); return r;
 }
+/* a new name that nothing has: the kernel itself refuses one that was taken since it was looked for (EEXIST), where the disk can (1.6.5, track NF: between the look and the rename another
+   program's new file was written over) */
+static int dl_renameat(int sd, const char *sn, int dd, const char *dn);   /* rudolfd.c */
 /* ---- writing: a temporary file next to it, then a rename (a power cut leaves the old file or the new one) ---- */
 static int home_write_at(int pf, const char *name, const void *buf, size_t n, int part, int fin, const char *base, char *v, size_t vn, char *err, size_t en)
 {
@@ -508,7 +511,12 @@ static int home_write_at(int pf, const char *name, const void *buf, size_t n, in
 		int f = openat(pf, tmp, O_WRONLY | O_CREAT | O_APPEND | O_NOFOLLOW | O_CLOEXEC, 0644); if (f < 0 || write(f, buf, n) != (ssize_t)n) { if (f >= 0) close(f); snprintf(err, en, "the last piece could not be written"); return 500; }
 		fsync(f); close(f);
 	}
-	if (renameat(pf, tmp, pf, name)) { snprintf(err, en, "%s", strerror(errno)); return 500; }
+	const int fresh = base && !strcmp(base, "new");
+	if (fresh ? dl_renameat(pf, tmp, pf, name) : renameat(pf, tmp, pf, name)) {
+		const int e = errno; if (fresh) unlinkat(pf, tmp, 0);
+		if (fresh && e == EEXIST) { if (!fstatat(pf, name, &st, AT_SYMLINK_NOFOLLOW)) home_ver(&st, v, vn); snprintf(err, en, "a file with that name already exists"); return 409; }
+		snprintf(err, en, "%s", strerror(e)); return 500;
+	}
 	if (fstatat(pf, name, &st, AT_SYMLINK_NOFOLLOW)) { snprintf(err, en, "the file is not there after writing"); return 500; }
 	home_ver(&st, v, vn); return 0;
 }
@@ -1009,9 +1017,10 @@ static void api_home(struct req *r, const char *what, int post)
 		int exists = !fstatat(f2, a2, &st, AT_SYMLINK_NOFOLLOW);
 		if (exists && !replace) { close(f1); close(f2); reply_err(r->fd, 409, "something with that name is already there"); return; }
 		int rc;
-		if (!strcmp(what, "rename")) { if (exists) home_rm_at(f2, a2); rc = renameat(f1, a1, f2, a2); }
+		if (!strcmp(what, "rename")) { if (exists) home_rm_at(f2, a2); rc = replace ? renameat(f1, a1, f2, a2) : dl_renameat(f1, a1, f2, a2); }
 		else { if (exists) home_rm_at(f2, a2); rc = home_cp_at(f1, a1, f2, a2); }
 		int e = errno; close(f1); close(f2);
+		if (rc && e == EEXIST && !replace && !strcmp(what, "rename")) { reply_err(r->fd, 409, "something with that name is already there"); return; }
 		if (rc) { reply_err(r->fd, e == ENOSPC ? 507 : 500, e == ENOSPC ? "the disk is full" : strerror(e)); return; }
 		reply_ok(r->fd, !strcmp(what, "rename") ? "renamed" : "copied"); return;
 	}

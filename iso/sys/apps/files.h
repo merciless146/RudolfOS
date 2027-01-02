@@ -1,4 +1,4 @@
-/* rudolf-files' own parts share these (files.c, files_group.c, files_disk.c, files_addr.c, files_find.c): an entry of a folder, and what puts a folder's entries into groups. GPL-2.0-or-later. */
+/* rudolf-files' own parts share these (files.c, files_group.c, files_disk.c, files_addr.c, files_find.c, files_name.c): an entry of a folder, and what puts a folder's entries into groups. GPL-2.0-or-later. */
 #ifndef FILES_H
 #define FILES_H
 #include <time.h>
@@ -51,4 +51,9 @@ int find_pass(int type, double since, const char *name, int d, double m);
 typedef struct { char *n; int d, own, k, len, at; double s, m; } FItem;   /* own: which of the desktop's own folders it is, from 1 (0: none); the others: find_order's */
 void find_order(GPtrArray *l, int how);
 void fitem_free(gpointer p);
+/* the names of what is made or renamed (files_name.c), by the page's rules */
+char *name_next(const char *base, int k);            /* the K-th name tried for a new one: BASE, "BASE - Copy", "BASE - Copy 2"... */
+int name_ok(const char *n);
+char *name_safe(const char *n);
+char *name_gate(const char *n, int unk, int gb, int flash);   /* why a file may not have that name, or NULL */
 #endif
