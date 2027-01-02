@@ -73,7 +73,8 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
   *with* such an app from File Explorer, and one dragged onto it.
 - **Task Manager's memory: two rows more** (the owner's Asus, 2027-01-01: 8 GB in use with nothing running). "Temporary files in memory" (shared memory and files in a folder kept in memory, as Debian's `/tmp`: 2.8 GB there), which was counted in the cache as if
   it could be given back; and "Kept free by Linux", what is free but not to be had. On every desktop (`tm26.js`, `taskmgr.c`); `membreak59_t.js`.
-- **A maximized window's corners are square** (the owner, 2027-01-02): `.win.max` in the page; the frame, its shadow and the compositor's corners in `rudolf-native.c` and `native-comp.inc`.
+- **A maximized window's corners are square** (the owner, 2027-01-02): `.win.max` in the page; the frame, its shadow and the compositor's corners in `rudolf-native.c` and `native-comp.inc`. On a second monitor the page still left the old strip of 6 px (`mon61.js`): it fills that one too.
+- **A window's menu from the taskbar stays on the screen on the Native desktop**: with its Print row it went 6 px past the bottom; the page's does not (`cm_open`).
 - **The X server's last way out ends Debian's programs too** (the review of #1743): before the X server may start as root after a desktop was there, every program that could be why is ended; Debian's run as users from 200000 on and were left. `xuser165_t.sh` 43/43.
 - **The X server is no longer root** (plan-1.6.5 Part 8, item 3; task WM). Xorg, and Xvfb on the software display, read what every program of the desktop sends them, and ran with every right there is. They are the user `rxorg` (962)
   now, with one right left, `CAP_IPC_OWNER`: programs' pictures in shared memory are their own user's alone. `rudolf-display --xuser` (`rudolf-display-xuser.inc`) gives the X server the graphics card, the

@@ -118,8 +118,9 @@ function monPopNew(k,before){if(!k)return;const b=monBox(k),o=monBox(0),side=S.t
 function monAt(k,fn){const before=new Set(document.querySelectorAll('.ctx,.flyout'));fn();setTimeout(()=>monPopNew(k,before),0);setTimeout(()=>monPopNew(k,before),60)}
 /* ---- the other monitors' taskbars: the start button, the pinned apps, the workspace's windows, the workspaces, the clock */
 /* a maximised window fills its monitor's desk (the desk's size known once the taskbar is laid out: again at each refresh) */
-let MON_MAXC=null;function monMaxCss(){if(!MON_MAXC){MON_MAXC=document.createElement('style');MON_MAXC.id='monmax';document.head.appendChild(MON_MAXC)}let t='';
- for(let k=1;k<MONS.length;k++){const d=monDesk(k);if(d.w>0&&d.h>0)t+=`.win.max.mon${k}{width:${d.w-6}px!important;height:${d.h-6}px!important}`}if(MON_MAXC.textContent!=t)MON_MAXC.textContent=t}
+let MON_MAXC=null;function monMaxCss(){if(!MON_MAXC){MON_MAXC=document.createElement('style');MON_MAXC.id='monmax';document.head.appendChild(MON_MAXC)}let t='';const under=['top','left','right'].some(k=>document.body.classList.contains(k))?0:4;
+ for(let k=1;k<MONS.length;k++){const d=monDesk(k);if(d.w>0&&d.h>0)t+=`.win.max.mon${k}{box-sizing:border-box!important;width:${d.w}px!important;height:${d.h-under}px!important}`}   /* (1.6.5: to its edges, as maxFit does on the main one) */
+ if(MON_MAXC.textContent!=t)MON_MAXC.textContent=t}
 function monBars(){if(!MON_ON)return;monMaxCss();const B=$('#bar');for(let k=1;k<MONS.length;k++){let bar=document.getElementById('mbar'+k);
   if(!bar){bar=document.createElement('div');bar.id='mbar'+k;bar.className='mbar';bar.dataset.k=k;bar.setAttribute('role','toolbar');bar.setAttribute('aria-label','Taskbar, display '+(k+1));
    bar.innerHTML=ttUi`<button id='mstart${k}' title='Start' aria-label='Start'></button><div id='mpins${k}' role='toolbar' aria-label='Pinned apps'></div><div id='mtasks${k}' aria-label='Open windows'></div><div id='mwsw${k}' role='toolbar' aria-label='Workspaces'></div><div id='mtray${k}' class='sunk'></div>`;

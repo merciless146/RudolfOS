@@ -15,13 +15,14 @@ if [ "$HAND165_NS" != 1 ]; then
 	for c in dbus-daemon unshare bwrap; do command -v $c >/dev/null || { echo "SKIP: needs $c"; exit 0; }; done
 	exec env HAND165_NS=1 unshare -m --propagation private sh "$0" "$@"
 fi
-mkdir -p /run/rudolf && mount -t tmpfs -o mode=755 none /run/rudolf && mount -t tmpfs -o mode=755 none /home || { echo "FAIL: no private folders"; exit 1; }
 T=$(mktemp -d /tmp/hand165.XXXXXX); PIDS=""
-trap 'kill -9 $CP; for p in $PIDS; do kill $p 2>/dev/null; done; umount /home/rudolf/Pictures 2>/dev/null; rm -rf $T' EXIT
-N=0; F=0; ok() { N=$((N+1)); if [ "$2" = 1 ]; then echo "PASS $1"; else echo "FAIL $1 - $(echo "$3" | head -c 900)"; F=$((F+1)); fi; }
-w8() { i=0; while [ $i -lt ${2:-60} ]; do eval "$1" && return 0; timeout 0.1 tail -f /dev/null; i=$((i+1)); done; return 1; }
+CP=; # (built before /home is covered: the repository may be in it, as on GitHub's runner)
 gcc -O2 -w -o $T/rp ${PORTAL_C:-$HERE/../../sys/rudolf-portal.c} $(pkg-config --cflags --libs gio-2.0 gio-unix-2.0) -lcrypto || { echo "FAIL build rudolf-portal"; exit 1; }
 gcc -O2 -static -o $T/ps $HERE/../portalstand.c || { echo "FAIL build portalstand"; exit 1; }
+mkdir -p /run/rudolf && mount -t tmpfs -o mode=755 none /run/rudolf && mount -t tmpfs -o mode=755 none /home || { echo "FAIL: no private folders"; exit 1; }
+trap '[ -n "$CP" ] && kill -9 $CP; for p in $PIDS; do kill $p 2>/dev/null; done; umount /home/rudolf/Pictures 2>/dev/null; rm -rf $T' EXIT
+N=0; F=0; ok() { N=$((N+1)); if [ "$2" = 1 ]; then echo "PASS $1"; else echo "FAIL $1 - $(echo "$3" | head -c 900)"; F=$((F+1)); fi; }
+w8() { i=0; while [ $i -lt ${2:-60} ]; do eval "$1" && return 0; timeout 0.1 tail -f /dev/null; i=$((i+1)); done; return 1; }
 H=/home/acct1002; A=org.example.Chat; APPD=$H/.var/app/$A
 mkdir -p $H/Pictures /home/rudolf/Pictures $APPD/cache $T/rt/.flatpak/77; chmod 700 $T/rt; mount --bind $H/Pictures /home/rudolf/Pictures
 head -c 2013408 /dev/urandom > "$H/Pictures/my photo.png"; echo other > $H/Pictures/other.png

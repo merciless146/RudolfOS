@@ -17,8 +17,8 @@ on:
       serial: {description: 'The release (its serial); empty: the newest beta', required: false, default: ''}
 permissions: {contents: read}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 jobs:
   host:
     if: github.event.action != 'closed'
