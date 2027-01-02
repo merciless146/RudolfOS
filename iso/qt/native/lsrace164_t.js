@@ -45,14 +45,22 @@ const LSF = path.join(D, 'ls.json'), copy = () => { try { return JSON.parse(fs.r
    until then the test wrote the file itself, and a window's save landing between its read and its write was lost) */
 function ahead(set) { return new Promise(res => { const b = JSON.stringify({set: set || {}}); const q = require('http').request(BASE + '/api/lsync?ahead=1', {method: 'POST', headers: {'X-Rudolf-Token': 'tok160same', 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(b)}}, s => { s.resume(); s.on('end', res) }); q.on('error', res); q.end(b) }) }
 const inCopy = k => (copy().data || {})[k];
-const ready = v => v == null || v == 'NO WINDOW' ? null : v;   /* (a window still starting answers NO WINDOW) */
+const ready = v => v == null || v == 'NO WINDOW' || v === 'ERROR' ? null : v;   /* (a window still starting answers NO WINDOW; a page not loaded yet, ERROR) */
 const GET = k => `(()=>{const v=localStorage.getItem('${k}');return v==null?'<null>':v})()`;
-async function closeEx() { for (let i = 0; i < 4 && exs().length; i++) { await neval('explorer', "(()=>{oaPost({op:'close'});return 1})()", 3000); await until(() => !exs().length, 5000) } return !exs().length }
+/* (1.6.5: a window is there, and listed as a client, before its page has loaded: the page answers only once its scripts are ready. Asked
+   until it says 1, so the first JS runs in the page itself and not in nothing) */
+async function pgReady(k, expr, ms) {
+  return until(async () => (await neval(k, `(()=>{try{return (${expr})?'1':'0'}catch(e){return '0'}})()`, 2500)) === '1', ms || 30000)
+}
+const PAGE_READY = "typeof oaPost==='function'&&typeof __rudolfLsFlush==='function'";
+async function closeEx() { for (let i = 0; i < 4 && exs().length; i++) { await pgReady('explorer', PAGE_READY, 8000); await neval('explorer', "(()=>{oaPost({op:'close'});return 1})()", 3000); await until(() => !exs().length, 5000) } return !exs().length }
 /* a new File Explorer window opened by WHO, right after JS ran there; then the value of each key, read in the new window */
 async function openRead(who, js, keys) {
   await closeEx();
+  await pgReady(who, PAGE_READY);
   await neval(who, `(()=>{${js};oaPost({op:'open',app:'explorer'});return 1})()`, 3000);
   if (!await until(() => exs().length, 20000)) return {win: 'none'};
+  await pgReady('explorer', PAGE_READY);
   const r = {}; for (const k of keys) { let v = null; for (let i = 0; i < 30 && v == null; i++) { v = ready(await neval('explorer', GET(k), 1500)); if (v == null) await wait(300) } r[k] = v } return r }
 async function native() {
   ST.state(D, {}, {}); try { fs.unlinkSync(path.join(D, 'session')) } catch (e) {}
@@ -62,7 +70,7 @@ async function native() {
   await until(() => nst('signin') == '1', 40000); await wait(2000); xdo("type --delay 40 '" + PW.replace(/'/g, "'\\''") + "'"); xdo('key Return');
   await until(() => nst('user') == 'Ann' && nst('signin') == '0', 30000); await wait(3000);
   for (let i = 0; i < 3; i++) { const r = await menuRow('paint'); if (!r) { await wait(800); continue } nclick(r); if (await until(() => client('paint'), 12000)) break }
-  await wait(3000);
+  await pgReady('paint', PAGE_READY);   /* (1.6.5: the window is listed before its page has loaded; the first JS was lost) */
   // 1. a new key
   await ahead(); let r = await openRead('paint', "localStorage.setItem('lsr:new','v1')", ['lsr:new']);
   await until(() => inCopy('lsr:new') == 'v1', 3000);
@@ -92,7 +100,7 @@ async function native() {
   //    key, and 2 s later (its send due and lost) the portal's page opens File Explorer, the copy ahead
   await wait(2000); await closeEx();
   await neval('paint', "(()=>{const f=window.fetch;window.fetch=(u,o)=>/lsync/.test(String(u))?new Promise(()=>{}):f(u,o);localStorage.setItem('lsr:hung','h');return 1})()", 3000);
-  await wait(2000); await ahead(); await neval('do-portal', "(()=>{oaPost({op:'open',app:'explorer'});return 1})()", 3000);
+  await wait(2000); await ahead(); await pgReady('do-portal', "typeof oaPost==='function'", 10000); await neval('do-portal', "(()=>{oaPost({op:'open',app:'explorer'});return 1})()", 3000);
   await until(() => exs().length, 20000); let hv = null; for (let i = 0; i < 30 && hv == null; i++) { hv = ready(await neval('explorer', GET('lsr:hung'), 1500)); if (hv == null) await wait(300) }
   await until(() => inCopy('lsr:hung') == 'h', 4000);
   const g4 = await neval('explorer', "(()=>{const e=document.getElementById('rudolf-ls');let L={};try{L=JSON.parse(e.textContent)}catch(x){}return JSON.stringify({emb:L.gen,hasH:L.data&&L.data['lsr:hung'],loc:localStorage.getItem('__rudolf_ls_gen'),pk:String(window.fetch).slice(0,40)})})()");

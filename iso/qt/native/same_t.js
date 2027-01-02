@@ -316,9 +316,11 @@ const rdSet = c => { for (const k of ['deb', 'ai', 'net', 'engine', 'vpn', 'wxfa
 async function stdCase(c) {
   fs.writeFileSync(path.join(D, 'ev-shell'), '');
   fs.writeFileSync(path.join(D, 'std-on'), '');   /* (rudolfd's events Standard's while its case runs: same_rd.py, the native shell's events thread since #410) */
+  try { fs.unlinkSync(path.join(D, 'event')) } catch (e) {}   /* (no event left from a case that failed before) */
   XTRA.std = {}; XTRA.nat = {};
   state(c.set, c.more); micSet(c); rdSet(c);
   const ctx = await BR.newContext({viewport: {width: W, height: H}, deviceScaleFactor: 1, timezoneId: 'UTC'});
+  try {
   await ctx.clock.install({time: new Date('2026-11-14T09:41:00Z')});
   /* (nothing from outside: the internet's check answers, as on a connected computer, the rest is refused) */
   await ctx.route(u => !/^https?:\/\/127\.0\.0\.1/.test(u.href), r => /generate_204/.test(r.request().url()) ? r.fulfill({status: 204, body: ''}) :
@@ -380,7 +382,8 @@ async function stdCase(c) {
        no delay under it, are not run: its first picture) */
     if (c.saver) { fs.writeFileSync(path.join(D, 'idle'), '3600000'); await p.evaluate(() => idleCheck()); await wait(1500) }
     if (c.ev) { for (const e of c.ev) { const n0 = await p.evaluate(() => document.querySelectorAll('#ntoasts .ntoast').length); fs.writeFileSync(path.join(D, 'event'), e);
-        /* (1.6.5: the page's own pause between two questions to rudolfd is on the test's clock, which stands still: caught in one it never asked again, and no toast came) */
+        /* (1.6.5: the page's own pause between two questions to rudolfd is on the test's clock, which stands still: caught in one it never asked again, and no toast came. Woken at once: on a busy computer a few round trips of the loop below may be all the test gets in 20 s, and 100 ms a trip would leave a 1 s pause asleep) */
+        await p.clock.runFor(1100);
         let up = 0; for (const t0 = Date.now(); !up && Date.now() - t0 < 20000;) { up = await p.evaluate(n0 => document.querySelectorAll('#ntoasts .ntoast').length > n0, n0); if (!up) { await wait(150); await p.clock.runFor(100) } }
         if (!up) throw new Error('no toast in 20 s') } await wait(900) }
     if (c.drag) { const r = await rectOf('.win'); if (r) { const a = [r[0] + 100, r[1] + 15], b = [c.drag[0] + 100, c.drag[1] + 15]; await p.mouse.move(a[0], a[1]); await p.mouse.down();
@@ -417,8 +420,13 @@ async function stdCase(c) {
   const f = path.join(OUT, c.n + '.std.png'); await p.screenshot({path: f});
   if (c.moving) { for (let i = 0; i < c.moving / 250; i++) { await p.clock.runFor(250); await wait(60) } await p.screenshot({path: path.join(OUT, c.n + '.std2.png')}) } if (c.saver) fs.unlinkSync(path.join(D, 'idle'));
   if (c.key == 'altab') await p.keyboard.up('Alt');
-  try { fs.unlinkSync(path.join(D, 'std-on')) } catch (e) {}
-  await ctx.close(); return {f, rects, errs, pt, read, hov};
+  return {f, rects, errs, pt, read, hov};
+  } finally {
+    /* (the case's page and its right to the events end even when it throws: a context left open keeps asking for events, and takes the next cases' ones) */
+    try { fs.unlinkSync(path.join(D, 'std-on')) } catch (e) {}
+    try { fs.unlinkSync(path.join(D, 'event')) } catch (e) {}
+    try { await ctx.close() } catch (e) {}
+  }
 }
 // ---- Native: rudolf-native under Xvfb, the same storage
 let NP = null, NLOG = path.join(OUT, 'native.log');
@@ -462,8 +470,10 @@ async function natFiles() {
   xdo('mousemove ' + W / 2 + ' ' + Math.round(H / 3)); await wait(300);
 }
 let NIS = 100;
+const tlogN = () => { const l = nlines0('toasted').pop(); return l ? (+l.split(' ')[1] || 0) : 0 };   /* (the shell's last toast's number: it only ever grows, where a toast gone from the screen is gone from "toast" lines) */
 async function natCase(c, s) {
   try { fs.unlinkSync(path.join(D, 'std-on')) } catch (e) {}
+  try { fs.unlinkSync(path.join(D, 'event')) } catch (e) {}   /* (no event left from a case that failed before) */
   state(c.set, c.more); micSet(c); rdSet(c);
   /* (1.6.4: another size of icons comes with the page's icons, which Settings' own page gives; here from the start) */
   { const is = (c.set || {}).is || 100; if (is != NIS && NP && !c.signin) { try { fs.unlinkSync(path.join(D, 'session')) } catch (e) {} NP.kill(); NP = null; await wait(500) } NIS = is }
@@ -512,7 +522,7 @@ async function natCase(c, s) {
   if (c.saver) { fs.writeFileSync(path.join(D, 'idle'), '3600000'); await until(() => (nst('saver') || '').startsWith('1') && /^client .* full=1 .* app=do-saver /m.test(fs.readFileSync(path.join(D, 'state'), 'utf8')), 40000); await wait(2500) }
   if (c.mic) { await until(() => (nst('mic') || '').startsWith(c.mic.length + ' ' + (c.micmuted ? 1 : 0)), 12000); await wait(600) }
   if (c.ws) { const h = nhit('ws ' + c.ws); if (h) xdo('mousemove ' + h.map(Math.round).join(' ') + ' click 1'); await until(() => nst('ws') == String(c.ws) && nlines0('toast').length > 0, 8000); xdo('mousemove ' + W / 2 + ' ' + Math.round(H / 3)); await wait(700) }
-  if (c.ev) { for (const e of c.ev) { const n0 = nlines0('toast').length; fs.writeFileSync(path.join(D, 'event'), e); await until(() => nlines0('toast').length > n0, 20000) } xdo('mousemove ' + W / 2 + ' ' + Math.round(H / 3)); await wait(900) }
+  if (c.ev) { for (const e of c.ev) { const n0 = tlogN(); fs.writeFileSync(path.join(D, 'event'), e); await until(() => tlogN() > n0, 20000) } xdo('mousemove ' + W / 2 + ' ' + Math.round(H / 3)); await wait(900) }
   if (c.drag && cl) { const a = [cl[0] + 100, cl[1] + 15], b = [c.drag[0] + 100, c.drag[1] + 15]; xdo('mousemove ' + a.join(' ') + ' mousedown 1');
     for (let i = 1; i <= 10; i++) { xdo('mousemove ' + Math.round(a[0] + (b[0] - a[0]) * i / 10) + ' ' + Math.round(a[1] + (b[1] - a[1]) * i / 10)); await wait(30) } xdo('mouseup 1'); xdo('mousemove ' + W / 2 + ' ' + Math.round(H / 3)); await wait(500) }
   if (c.act == 'lock') { xdo('key super+l'); await until(() => nst('locked') == '1', 8000); await wait(1200) }

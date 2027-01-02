@@ -38,9 +38,25 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok('3g. Ctrl+Shift+Esc in the page opens it the same way', await p2.evaluate("!!(__tmW&&wins.includes(__tmW)&&__tmW.el.classList.contains('ontop'))"));
   ok('4. ...and Help\'s keyboard shortcuts list it', await p2.evaluate("HELP.find(h=>h[0]=='keys')[2]().includes('Ctrl+Alt+Del')"));
   ok('no page error (with rudolfd)', !e2.length, e2);
-  const C = fs.readFileSync(path.join(__dirname, '../../sys/rudolf-display.c'), 'utf8');
-  ok('5. rudolf-display: Ctrl+Alt+Del brings the desktop forward, says "taskmgr", and does not pass Delete on', /c == KEY_DELETE && mod_ctrl && mod_alt[\s\S]{0,200}wm_set\(0\)[\s\S]{0,200}taskmgr\\n[\s\S]{0,80}return;/.test(C));
-  ok('5b. rudolf-display: Ctrl+Shift+Esc too, and both put the desktop first', /c == KEY_ESC && mod_ctrl && shift_down/.test(C) && /desktop-priority", "on"/.test(C));
+  /* (1.6.5 Part 8, item 1: rudolf-display reads the keys as rdisplay and asks rudolfd over DISP_ASK; the work done for the key moved with
+     rudolfd's root side. The checks read the same behaviour where it lives now: the key's guard in rudolf-display.c; the ask's root branch
+     and the socket byte in rudolf-display-user.inc; DK_TASKMGR's command in rudolf-dispfile.h; rudolfd's receiving end (the command run and
+     "taskmgr" written to events) in rudolfd-keys.inc.) */
+  const S = p => fs.readFileSync(path.join(__dirname, '../..', p), 'utf8');
+  const C = S('sys/rudolf-display.c'), U = S('sys/rudolf-display-user.inc'), F = S('sys/rudolf-dispfile.h'), K = S('sys/rudolfd-keys.inc');
+  const KEY = /if \(\(c == KEY_DELETE && mod_ctrl && mod_alt\) \|\| \(c == KEY_ESC && mod_ctrl && shift_down && !mod_alt\)\) \{\s*if \(down\) \{ ask\(DK_TASKMGR\); wm_set\(0\); fit_windows\(\); \}\s*return;\s*\}/;   /* (both keys: the desktop forward and the ask, and the key itself not passed on) */
+  const ASK = /static void ask\(int k\)[\s\S]{0,400}if \(k == DK_TASKMGR\) \{ int f = open\(DISP_RUN "\/events", O_WRONLY \| O_APPEND \| O_CREAT \| O_CLOEXEC, 0644\); if \(f >= 0\) \{ dprintf\(f, "taskmgr\\n"\); close\(f\); \} \}/;   /* (root's branch: "taskmgr" to the events) */
+  const SEND = /unsigned char b = \(unsigned char\)k;[\s\S]{0,160}sendto\(s, &b, 1/;   /* (rdisplay's byte to rudolfd) */
+  const RUN = /static void keys_run\(int k\)[\s\S]{0,500}"\/usr\/lib\/rudolf\/%s", DISP_KEYS\[k\]\.script[\s\S]{0,600}execl\("\/bin\/sh", "sh", sh, DISP_KEYS\[k\]\.a, DISP_KEYS\[k\]\.b[\s\S]{0,700}if \(k == DK_TASKMGR\) snprintf\(ev, sizeof ev, "taskmgr\\n"\)[\s\S]{0,400}RUN "\/events"[\s\S]{0,300}write\(f, ev, strlen\(ev\)\)/;   /* (rudolfd: the command run, and "taskmgr" written to events) */
+  const BYTE = /keys_run\(b\[0\]\)/;   /* (rudolfd's receiving end runs the byte sent, after its checks) */
+  const en = /enum \{([^}]*DK_TASKMGR[^}]*)\}/.exec(F)[1].split(',').map(x => x.trim());
+  const ar = F.slice(F.indexOf('DISP_KEYS[]')); const body = ar.slice(ar.indexOf('{') + 1, ar.indexOf('};'));
+  const rows = [...body.matchAll(/\{([^{}]*)\}/g)].map(m => m[1].replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ''));
+  const TASK = rows[en.indexOf('DK_TASKMGR') + 1] === '"desktop-priority","on",0';   /* (DK_TASKMGR's own row: row 0 is "nothing") */
+  ok('5. rudolf-display: Ctrl+Alt+Del brings the desktop forward, says "taskmgr", and does not pass Delete on',
+    /c == KEY_DELETE && mod_ctrl && mod_alt/.test(C) && KEY.test(C) && ASK.test(U) && SEND.test(U) && RUN.test(K) && BYTE.test(K));
+  ok('5b. rudolf-display: Ctrl+Shift+Esc too, and both put the desktop first',
+    /c == KEY_ESC && mod_ctrl && shift_down && !mod_alt/.test(C) && KEY.test(C) && TASK && SEND.test(U) && RUN.test(K) && BYTE.test(K));
   const D = fs.readFileSync(path.join(__dirname, '../../sys/rudolfd.c'), 'utf8');
   ok('5c. rudolfd: desktop/priority runs desktop-priority on or off', /"desktop\/priority"[\s\S]{0,1200}desktop-priority on[\s\S]{0,100}desktop-priority off/.test(D));
   // 6. 1.6.3's beta: in Chromium mode the right-click menu opened only some of the time. Taking the keyboard from a real tab

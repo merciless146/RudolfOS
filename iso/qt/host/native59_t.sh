@@ -67,7 +67,8 @@ P=$(hit pin notepad); ok "48. a pinned app shows its picture as the page draws i
 di() { grep "^dicon .*|$1$" $D/state | head -1; }
 cl() { grep "^client $1 " $D/state | head -1; }          # client ID FRAME X Y W H min= max= full= focus= app= TITLE
 cv() { cl $1 | awk -v f=$2 '{print $f}'; }               # one field: 4 x, 5 y, 6 w, 7 h
-w8 '[ -n "$(di Notepad)" ]' 20; timeout 0.5 tail -f /dev/null; shot
+# (1.6.5: on a busy computer the page's grid was read before its pins and places were set: wait for the grid case 56 checks, as the page answers)
+w8 '[ "$(di Notepad | cut -d" " -f2-5)" = "0 0 8 8" ] && [ "$(di "My Computer" | cut -d" " -f2-3)" = "0 1" ] && [ "$(di Calculator | cut -d" " -f2-3)" = "2 1" ]' 120; timeout 0.5 tail -f /dev/null; shot
 ok "56. the desktop's icons, on the page's grid: in the columns, and where the page put one (the Calculator)" "$([ "$(di Notepad | cut -d' ' -f2-5)" = "0 0 8 8" ] && [ "$(di Calculator | cut -d' ' -f2-5)" = "2 1 176 94" ] && [ "$(di 'My Computer' | cut -d' ' -f2-3)" = "0 1" ] && close "$(px 50 34)" "16 185 129" 6 && echo 1)" "$(grep '^dicon' $D/state) $(px 50 34)"
 xdotool mousemove 50 40 click --repeat 2 --delay 80 1; w8 'grep -q "^app notepad .* Notepad$" $D/state' 80
 ok "57. a double-click opens the icon's app" "$(grep -q '^app notepad' $D/state && [ "$(di Notepad | cut -d' ' -f7)" = 1 ] && echo 1)" "$(grep '^app\|^dicon' $D/state)"
@@ -111,8 +112,10 @@ drag() { xdotool mousemove $1 $2 mousedown 1; for k in 1 2 3 4 5 6 7 8 9 10; do 
 	for k in 1 2 3 4; do xdotool mousemove $(( $3 + k * 3 )) $(( $4 + k * 2 )); timeout 0.3 tail -f /dev/null; done; xdotool mouseup 1; }
 xdotool mousemove 900 500 click 3; w8 '[ -n "$(cmi "New text document")" ]' 20; click $(cmi "New text document"); w8 '[ "$(st dialog | cut -d" " -f1)" = rename ]' 80
 xdotool type --delay 30 'drag.txt'; xdotool key Return; w8 '[ -n "$(di DRAG.TXT)" ]' 80
-click $(hit pin notepad); w8 'grep -q "^client .* app=notepad " $D/state' 80; timeout 2 tail -f /dev/null
-NID=$(grep '^client .* app=notepad' $D/state | head -1 | cut -d' ' -f2); drag $(( $(cv $NID 4) + 150 )) $(( $(cv $NID 5) + 15 )) 900 450; timeout 1.5 tail -f /dev/null
+# (1.6.5: the window is listed before its page has loaded; its page's own title says it has answered, and after the drag the page's view has
+# the window's new size: waited for, so a slow page is not read while it is still coming up)
+click $(hit pin notepad); w8 'grep -q "^client .* app=notepad Untitled - Notepad" $D/state' 120; timeout 2 tail -f /dev/null
+NID=$(grep '^client .* app=notepad Untitled - Notepad' $D/state | head -1 | cut -d' ' -f2); drag $(( $(cv $NID 4) + 150 )) $(( $(cv $NID 5) + 15 )) 900 450; w8 '[ "$(vw $NID)" = "$(cv $NID 6) $(cv $NID 7)" ]' 40
 ok "67. an app's page is its window's size (GDK keeps its own events: not the size GTK asked for first)" "$([ "$(vw $NID)" = "$(cv $NID 6) $(cv $NID 7)" ] && echo 1)" "$(vw $NID) / $(cl $NID)"
 drag $(dc DRAG.TXT) $(( $(cv $NID 4) + 200 )) $(( $(cv $NID 5) + 200 )); w8 'grep -q "^app notepad .* DRAG.TXT - Notepad$" $D/state' 80
 ok "68. a desktop file dragged onto an app's window: opened in that app, in a window of its own; the icon stays" "$(grep -q '^app notepad .* DRAG.TXT - Notepad$' $D/state && [ -n "$(di DRAG.TXT)" ] && echo 1)" "$(grep '^app\|DRAG' $D/state)"
@@ -123,8 +126,8 @@ w8 '[ "$(grep -c "^client .* app=notepad " $D/state)" = 1 ]' 40
 DP=$(dc DRAG.TXT); TP=$(dc Trash); drag $DP $TP; w8 '[ -z "$(di DRAG.TXT)" ]' 80
 # (the two points and the windows' apps say what a failure was: a drop on a window opens the file, as case 68's, instead of moving it)
 ok "69. ...onto the Trash: moved to the Trash" "$([ -z "$(di DRAG.TXT)" ] && echo 1)" "$DP -> $TP; windows: $(grep '^client ' $D/state | sed -n 's/^client \([^ ]*\) .* app=\([^ ]*\).*/\1=\2/p' | tr '\n' ' ')"
-xdotool mousemove 1100 120 click 3; w8 '[ -n "$(cmi "Open File Explorer")" ]' 20; click $(cmi "Open File Explorer"); w8 'grep -q "^client .* app=explorer " $D/state' 80; timeout 2 tail -f /dev/null
-EID=$(grep '^client .* app=explorer' $D/state | head -1 | cut -d' ' -f2)
+xdotool mousemove 1100 120 click 3; w8 '[ -n "$(cmi "Open File Explorer")" ]' 20; click $(cmi "Open File Explorer"); w8 'grep -q "^client .* app=explorer File Explorer - C:.USERS.ANN$" $D/state' 120; timeout 2 tail -f /dev/null
+EID=$(grep '^client .* app=explorer File Explorer - C:.USERS.ANN' $D/state | head -1 | cut -d' ' -f2)
 # (Explorer at the account's home: its first row is the DESKTOP folder, at this test's font size; 262 px down in Standard's size of the
 # window, 900x526 at 1280x800, since 2026-11-16: its toolbar no longer wraps to a third line; 192 since 1.6.5's toolbar is one line)
 # (dropped on a part of Notepad's window that Explorer's does not cover: Explorer opens at Standard's size, which at 1280x800 reaches over
