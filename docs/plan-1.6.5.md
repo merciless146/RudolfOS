@@ -22,6 +22,11 @@ update, which is why it waits for 1.6.4's PCR 7 step to have had a release.
    key and asking for the passphrase, Recovery's start, the PIN's lockout.
 - **Who:** Claude (keys, start-up, encryption). **Owner's checklist:** an update and Recovery on the Vivobook with the disk
   encrypted.
+- **Step 1, the design (2027-01-02, task MB; branch `pcr165-design`): [measured-boot-1.6.5.md](measured-boot-1.6.5.md)**, no program
+  changed. Measured in QEMU with the releases' own start-up files (`iso/qt/sb/pcr165_q.py`, 14; `iso/qt/host/pcrpol165_t.py`, 15;
+  `measured-boot-check.yml`). Where it differs from the items above: the policy travels inside each start-up file, so the update ships
+  nothing beside it; the PIN is still asked for; and the start-up closes the TPM's key before the system starts. Next: step 2, signing
+  and checking with test keys.
 
 ### Part 2. An outside penetration test (the owner, 2026-12-06: "the outside pentest in 1.6.5")
 An independent tester engaged against a beta. The tester works from `docs/pentest-benchmark.md` (re-run for that release by

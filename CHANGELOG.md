@@ -66,6 +66,7 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **On the Native desktop, icons no longer disappear from the desktop and come back.** Each time Oracle opened, the shortcuts you had added and those of Linux and Windows programs could go until another window put them back.
 
 ### 1.6.5 in detail
+- **Full measured boot for the encrypted disk, the design** (1.6.5 Part 1, step 1, task MB; `docs/measured-boot-1.6.5.md`). No program is changed and nothing can be turned on yet. What the TPM is told on each way Rudolf OS starts was measured in QEMU with the releases' own start-up files, and the policy for the disk's key was tried against a TPM in software. Two checks measure it again (`pcr165_q.py`, `pcrpol165_t.py`; `measured-boot-check.yml`).
 - **Twelve faults of the native File Explorer, found by the review of its search and its tabs** (`rudolf-files`, 1.6.5 Part 16, item 3, track NF; nothing opens it yet, so nobody met them), mended before it is given anything that changes a file.
   Enter in the address, while a new tab was still read, ended the program. Two files found by a search, `a\b` and `b` in a folder `a`, were one to it, so the other one could open. While "Loading…" was shown, the keys chose and opened files of the
   folder before it. A menu opened for one folder acted on another that came meanwhile. A hidden file in a folder `DOCUMENTS` opened as the one in `Documents`. And a tab kept hidden files that had been turned off, or never had them; Forward lost a folder
