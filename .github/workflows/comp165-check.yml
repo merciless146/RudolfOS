@@ -93,7 +93,7 @@ jobs:
       - name: The windows' shadows and round corners (comp165shadow_t.sh)
         run: |
           sudo -E env "PATH=$PATH" COMP165_KEEP=$PWD/shots sh iso/qt/host/comp165shadow_t.sh | tee shadow.txt
-          ! grep -q '^FAIL' shadow.txt && [ "$(grep -c '^PASS' shadow.txt)" = 16 ]
+          ! grep -q '^FAIL' shadow.txt && [ "$(grep -c '^PASS' shadow.txt)" -ge 16 ]   # (at least: it grows)
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: comp165-shadows, retention-days: 30, path: "shadow.txt\nshots/*"}
