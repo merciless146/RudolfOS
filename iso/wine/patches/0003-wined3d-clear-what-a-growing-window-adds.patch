@@ -1,0 +1,228 @@
+From: Rudolf OS <https://github.com/merciless146/RudolfOS>
+Subject: [PATCH 0003] wined3d: Clear what a growing window adds to the front buffer.
+Forwarded: to be sent to WineHQ (gitlab.winehq.org/wine/wine) with its test
+Last-Update: 2027-01-02
+
+A windowed ddraw program draws straight to the front buffer, and only where
+its own picture goes. When its window grows past that picture (Starport GE,
+maximized), nothing ever draws to the rest, and what is there is undefined:
+with Mesa's zink, leftovers of video memory, in stripes and blocks.
+
+Make that part black. What was in the window before it grew is left alone
+(the program may have painted it by other means before its first blit), and
+so is everything it drew or filled since. Under zink nothing from before is
+ever there, so the clearing begins with the first blit.
+
+The driver may notice the new size only some blits later and replace the
+buffer then, so the clearing is repeated for a second after a change, and
+then stops. It comes after the blit and before its flush: zink loses a
+scissored clear when a blit follows it, and no frame more is presented.
+
+Test: Rudolf OS's iso/wine/tests/growclear_t.sh: a program that does the same,
+with fresh picture memory filled with junk, on llvmpipe and on zink.
+
+--- a/dlls/wined3d/wined3d_gl.h
++++ b/dlls/wined3d/wined3d_gl.h
+@@ -1133,6 +1133,10 @@
+ 
+ void wined3d_swapchain_gl_cleanup(struct wined3d_swapchain_gl *swapchain_gl);
+ struct wined3d_context_gl *wined3d_swapchain_gl_get_context(struct wined3d_swapchain_gl *swapchain_gl);
++void wined3d_swapchain_gl_clear_grown_area(struct wined3d_swapchain *swapchain,
++        struct wined3d_context_gl *context_gl, const RECT *dst_rect);
++void wined3d_swapchain_gl_front_buffer_filled(struct wined3d_swapchain *swapchain,
++        struct wined3d_context_gl *context_gl);
+ HRESULT wined3d_swapchain_gl_init(struct wined3d_swapchain_gl *swapchain_gl, struct wined3d_device *device,
+         const struct wined3d_swapchain_desc *desc, struct wined3d_swapchain_state_parent *state_parent,
+         void *parent, const struct wined3d_parent_ops *parent_ops);
+--- a/dlls/wined3d/wined3d_private.h
++++ b/dlls/wined3d/wined3d_private.h
+@@ -4028,6 +4028,13 @@
+     LARGE_INTEGER last_present_time;
+     LONG prev_time, frames;
+ 
++    /* Direct drawing to the front buffer: see wined3d_swapchain_gl_clear_grown_area(). */
++    HWND front_window;
++    SIZE front_size, front_kept;
++    RECT front_drawn;
++    DWORD front_resize_time;
++    unsigned int front_clears;
++
+     struct wined3d_swapchain_state state;
+     HWND win_handle;
+ };
+--- a/dlls/wined3d/swapchain.c
++++ b/dlls/wined3d/swapchain.c
+@@ -580,6 +580,135 @@
+     return false;
+ }
+ 
++static void swapchain_gl_clear_rect(const struct wined3d_gl_info *gl_info, int height,
++        int left, int top, int right, int bottom)
++{
++    if (left >= right || top >= bottom)
++        return;
++
++    TRACE("Clearing (%d,%d)-(%d,%d).\n", left, top, right, bottom);
++    gl_info->gl_ops.gl.p_glScissor(left, height - bottom, right - left, bottom - top);
++    gl_info->gl_ops.gl.p_glClear(GL_COLOR_BUFFER_BIT);
++}
++
++static bool swapchain_gl_update_front_size(struct wined3d_swapchain *swapchain,
++        struct wined3d_context_gl *context_gl, RECT *client)
++{
++    SIZE *kept = &swapchain->front_kept;
++
++    if (!GetClientRect(context_gl->window, client) || IsRectEmpty(client))
++        return false;
++
++    if (swapchain->front_window != context_gl->window)
++    {
++        const char *renderer = (const char *)context_gl->gl_info->gl_ops.gl.p_glGetString(GL_RENDERER);
++
++        swapchain->front_window = context_gl->window;
++        swapchain->front_size.cx = swapchain->front_size.cy = 0;
++        if (renderer && !strncmp(renderer, "zink", 4))
++        {
++            kept->cx = kept->cy = 0;
++        }
++        else
++        {
++            kept->cx = client->right;
++            kept->cy = client->bottom;
++        }
++        SetRectEmpty(&swapchain->front_drawn);
++    }
++
++    if (swapchain->front_size.cx != client->right || swapchain->front_size.cy != client->bottom)
++    {
++        swapchain->front_size.cx = client->right;
++        swapchain->front_size.cy = client->bottom;
++        swapchain->front_resize_time = GetTickCount();
++        swapchain->front_clears = 0;
++    }
++    kept->cx = min(kept->cx, client->right);
++    kept->cy = min(kept->cy, client->bottom);
++
++    return true;
++}
++
++/* The application filled (a part of) the front buffer with a colour: leave
++ * everything there is now alone. */
++void wined3d_swapchain_gl_front_buffer_filled(struct wined3d_swapchain *swapchain,
++        struct wined3d_context_gl *context_gl)
++{
++    RECT client;
++
++    if (swapchain_gl_update_front_size(swapchain, context_gl, &client))
++        swapchain->front_drawn = client;
++}
++
++/* A windowed ddraw application may blit to only a part of its window. When
++ * that window grows, nothing ever draws to the part that was added, and its
++ * contents are undefined: depending on the driver, whatever happened to be in
++ * video memory. Make that part black. What was there before the window grew
++ * isn't touched, because the application may have drawn it by other means
++ * before its first blit, and neither is anything the application drew since.
++ * Mesa's zink never has what was there before, so there everything around what
++ * the application draws is undefined from the start.
++ *
++ * The driver may notice the new size only some blits later, and replace the
++ * buffer then, so this is repeated for a while after each change.
++ *
++ * This is called after the blit, with its framebuffer still bound: zink loses
++ * a scissored clear when a blit follows it. */
++void wined3d_swapchain_gl_clear_grown_area(struct wined3d_swapchain *swapchain,
++        struct wined3d_context_gl *context_gl, const RECT *dst_rect)
++{
++    const struct wined3d_gl_info *gl_info = context_gl->gl_info;
++    RECT client, rect, *drawn = &swapchain->front_drawn;
++    const SIZE *kept = &swapchain->front_kept;
++    struct wined3d_context *context = &context_gl->c;
++    RECT parts[4];
++    unsigned int i;
++
++    if (!swapchain_gl_update_front_size(swapchain, context_gl, &client))
++        return;
++
++    /* "dst_rect" is in GL's coordinates, from the bottom up. */
++    SetRect(&rect, min(dst_rect->left, dst_rect->right),
++            client.bottom - max(dst_rect->top, dst_rect->bottom),
++            max(dst_rect->left, dst_rect->right),
++            client.bottom - min(dst_rect->top, dst_rect->bottom));
++    UnionRect(drawn, drawn, &rect);
++    IntersectRect(drawn, drawn, &client);
++
++    if ((kept->cx == client.right && kept->cy == client.bottom) || EqualRect(drawn, &client))
++        return;
++    if (swapchain->front_clears >= 10 && GetTickCount() - swapchain->front_resize_time > 1000)
++        return;
++    ++swapchain->front_clears;
++
++    /* Everything around what was drawn. */
++    SetRect(&parts[0], 0, 0, client.right, drawn->top);
++    SetRect(&parts[1], 0, drawn->bottom, client.right, client.bottom);
++    SetRect(&parts[2], 0, drawn->top, drawn->left, drawn->bottom);
++    SetRect(&parts[3], drawn->right, drawn->top, client.right, drawn->bottom);
++
++    gl_info->gl_ops.gl.p_glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
++    context_invalidate_state(context, STATE_BLEND);
++    gl_info->gl_ops.gl.p_glEnable(GL_SCISSOR_TEST);
++    context_invalidate_state(context, STATE_RASTERIZER);
++    context_invalidate_state(context, STATE_SCISSORRECT);
++    context->scissor_rect_count = WINED3D_MAX_VIEWPORTS;
++    gl_info->gl_ops.gl.p_glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
++
++    for (i = 0; i < ARRAY_SIZE(parts); ++i)
++    {
++        const RECT *r = &parts[i];
++
++        /* To the right of what is kept, and below it. */
++        swapchain_gl_clear_rect(gl_info, client.bottom, max(r->left, kept->cx), r->top, r->right, r->bottom);
++        swapchain_gl_clear_rect(gl_info, client.bottom, r->left, max(r->top, kept->cy),
++                min(r->right, kept->cx), r->bottom);
++    }
++    gl_info->gl_ops.gl.p_glDisable(GL_SCISSOR_TEST);
++    checkGLcall("clear the grown area");
++}
++
+ static void swapchain_gl_present(struct wined3d_swapchain *swapchain,
+         const RECT *src_rect, const RECT *dst_rect, unsigned int swap_interval, uint32_t flags)
+ {
+--- a/dlls/wined3d/texture.c
++++ b/dlls/wined3d/texture.c
+@@ -546,7 +546,10 @@
+     checkGLcall("glBlitFramebuffer()");
+ 
+     if (dst_location == WINED3D_LOCATION_DRAWABLE && dst_texture->swapchain->front_buffer == dst_texture)
++    {
++        wined3d_swapchain_gl_clear_grown_area(dst_texture->swapchain, context_gl, dst_rect);
+         gl_info->gl_ops.gl.p_glFlush();
++    }
+ 
+     if (dst_texture != dst_save_texture)
+     {
+@@ -5813,7 +5816,10 @@
+     checkGLcall("clear");
+ 
+     if (flags & WINED3DCLEAR_TARGET && target->swapchain && target->swapchain->front_buffer == target)
++    {
++        wined3d_swapchain_gl_front_buffer_filled(target->swapchain, context_gl);
+         gl_info->gl_ops.gl.p_glFlush();
++    }
+ 
+     context_release(context);
+ }
+--- a/dlls/wined3d/glsl_shader.c
++++ b/dlls/wined3d/glsl_shader.c
+@@ -13182,7 +13182,11 @@
+     GL_EXTCALL(glUseProgram(0));
+ 
+     if (dst_texture->swapchain && (dst_texture->swapchain->front_buffer == dst_texture))
++    {
++        if (dst_location == WINED3D_LOCATION_DRAWABLE)
++            wined3d_swapchain_gl_clear_grown_area(dst_texture->swapchain, context_gl, dst_rect);
+         gl_info->gl_ops.gl.p_glFlush();
++    }
+ 
+     if (staging_texture)
+         wined3d_texture_decref(staging_texture);
