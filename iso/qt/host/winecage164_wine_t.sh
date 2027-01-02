@@ -9,6 +9,12 @@
 #      the account's folder: Wine's server, which opens the files, is inside the same walls (it was started inside them);
 #   3. a second program while the first one's server still runs (the same walls): runs;
 #   4. Wine's server started outside the walls (as from the Terminal): the program is not started, and says why.
+# 1.6.5 (docs/plan-1.6.5.md Part 29, item 6), a Desktop of Wine's own (wc_desktop):
+#   5. in a new Wine folder set up inside the walls, a setup's shortcut on the desktop is made (0x80070005 before), in the
+#      Wine folder's users/rudolf/Desktop; nothing of it is in the account's Desktop, which stays refused;
+#   6. a Wine folder made outside the walls, whose Desktop is Wine's link to the account's: the same after the next start, and
+#      what was saved through the link is still in the account's Desktop, untouched; the C: drive's other files too;
+#   7. Wine brought up to date there (wineboot -u), with something in that Desktop and with nothing: still a folder.
 # WINE: Wine's loader (default /usr/lib/wine/wine64; Debian's and Ubuntu's). Needs root (or sudo -n) for the namespaces;
 # only processes started here are stopped.   sh winecage164_wine_t.sh
 HERE=$(cd "$(dirname "$0")" && pwd); S=$HERE/../../sys
@@ -33,7 +39,7 @@ int main(int c, char **v)
 }
 X
 gcc -O1 -w -o $W/h $W/h.c -lcrypto -ldl || { echo "FAIL the harness did not build"; exit 1; }
-x86_64-w64-mingw32-gcc -O1 -o $W/cageprobe.exe $HERE/fixtures/cageprobe.c || { echo "FAIL cageprobe.exe did not build"; exit 1; }
+x86_64-w64-mingw32-gcc -O1 -o $W/cageprobe.exe $HERE/fixtures/cageprobe.c -lole32 -luuid -lshell32 || { echo "FAIL cageprobe.exe did not build"; exit 1; }
 $WINE --version
 # the stand-in account; Wine asks who user 1000 is: a copy of passwd with "rudolf", bound over the namespace's own
 grep -v '^[^:]*:[^:]*:1000:' /etc/passwd > $W/passwd; echo 'rudolf:x:1000:1000:Rudolf:/home/rudolf:/bin/sh' >> $W/passwd
@@ -66,4 +72,30 @@ ok "2. refused through Wine's server: the Documents (read and write), ~/.ssh, an
 ok "2. the log says what it may use" "$(printf "%s\n" "$first" | grep -q '^rudolf: this Windows program may use its Wine folder (/home/rudolf/.wine) and 2 more folders' && echo 1)" "$first"
 ok "3. a second program beside the first one's server (the same walls): runs, and is kept to them" "$(printf "%s\n" "$second" | grep -qxF 'yes r Z:\home\rudolf\Games\Star\save.dat' && printf "%s\n" "$second" | grep -qxF 'no r Z:\home\rudolf\Documents\letter.txt' && echo 1)" "$second"
 ok "4. Wine's server started outside the walls: the program is not started, and says why" "$(printf "%s\n" "$outside" | grep -q '^rudolf: refused: Wine is already running for this Wine folder outside the walls' && printf "%s\n" "$outside" | grep -qx 'rc=5' && ! printf "%s\n" "$outside" | grep -q 'letter.txt' && echo 1)" "$outside"
+
+# 1.6.5: the Desktop
+WP=/home/rudolf/.wine; U=$WP/drive_c/users/rudolf; AS="env HOME=/home/rudolf USER=rudolf WINEPREFIX=$WP WINEDEBUG=-all WINEDLLOVERRIDES=mscoree,mshtml= setpriv --reuid=1000 --regid=1000 --clear-groups"
+LOOK="if [ -L $U/Desktop ]; then echo desk=link; elif [ -d $U/Desktop ]; then echo desk=folder; else echo desk=none; fi; echo wine=[\$(echo \$(ls $U/Desktop/))]; echo mine=[\$(echo \$(ls /home/rudolf/Desktop))]"
+DP='s:Star w:C:\\users\\rudolf\\Desktop\\saved.txt w:Z:\\home\\rudolf\\Desktop\\x.txt d:Z:\\home\\rudolf\\Desktop'
+o=$(timeout 600 $SU unshare -m sh -c "$SETUP; mkdir \$H/Desktop; echo mine > \$H/Desktop/mine.txt; chown -R 1000:1000 \$H/Desktop
+  timeout 300 $W/h u-star - $RUN $DP </dev/null 2>&1; $KILL; $LOOK" 2>&1 | tr -d '\r')
+has() { printf '%s\n' "$o" | grep -qxF "$1"; }
+ok "5. a new Wine folder: a setup's shortcut on the desktop is made, in Wine's own Desktop" "$(has 'yes s Star' && has desk=folder && has 'yes w C:\users\rudolf\Desktop\saved.txt' && printf '%s\n' "$o" | grep -qxF 'wine=[Star.lnk saved.txt]' && echo 1)" "$o"
+ok "5. ...the account's Desktop is as it was, and refused (read and write)" "$(has 'mine=[mine.txt]' && has 'no w Z:\home\rudolf\Desktop\x.txt' && has 'no d Z:\home\rudolf\Desktop' && echo 1)" "$o"
+o=$(timeout 600 $SU unshare -m sh -c "$SETUP; mkdir \$H/Desktop; echo mine > \$H/Desktop/mine.txt; chown -R 1000:1000 \$H/Desktop
+  cd \$H; timeout 300 $AS $WINE \$H/Games/Star/game.exe w:C:\\\\users\\\\rudolf\\\\Desktop\\\\earlier.txt w:C:\\\\game.sav </dev/null 2>&1; $KILL
+  echo '# before'; $LOOK; echo '# after'
+  timeout 300 $W/h u-star - $RUN $DP r:C:\\\\game.sav </dev/null 2>&1; $KILL; $LOOK
+  echo '# update'; timeout 300 $W/h u-star - env HOME=/home/rudolf USER=rudolf WINEPREFIX=$WP WINEDEBUG=-all WINEDLLOVERRIDES=mscoree,mshtml= $WINE wineboot -u </dev/null 2>&1; echo rc=\$?; $KILL; $LOOK
+  echo '# empty'; rm $U/Desktop/*; timeout 300 $W/h u-star - env HOME=/home/rudolf USER=rudolf WINEPREFIX=$WP WINEDEBUG=-all WINEDLLOVERRIDES=mscoree,mshtml= $WINE wineboot -u </dev/null 2>&1; $KILL; $LOOK" 2>&1 | tr -d '\r')
+all=$o; part() { o=$(printf '%s\n' "$all" | sed -n "/^# $1/,/^# $2/p"); }
+part before after
+ok "6. (a Wine folder made outside the walls: its Desktop is Wine's link to the account's, a file saved through it)" "$(has desk=link && has 'mine=[earlier.txt mine.txt]' && echo 1)" "$all"
+part after update
+ok "6. ...started inside the walls: a folder of Wine's own, said once; a setup's shortcut made; the C: drive's files as they were" "$(has 'yes s Star' && has desk=folder && has 'yes r C:\game.sav' && printf '%s\n' "$o" | grep -q '^rudolf: the Desktop of Windows programs is a folder' && echo 1)" "$all"
+ok "6. ...what was saved on the account's Desktop before is there; nothing new is" "$(has 'mine=[earlier.txt mine.txt]' && has 'no w Z:\home\rudolf\Desktop\x.txt' && echo 1)" "$all"
+part update empty
+ok "7. Wine brought up to date: its Desktop is still the folder, with what was in it" "$(has desk=folder && has rc=0 && printf '%s\n' "$o" | grep -qxF 'wine=[Star.lnk saved.txt]' && ! printf '%s\n' "$o" | grep -q 'is a folder of Wine' && echo 1)" "$all"
+part empty zzz
+ok "7. ...and with nothing in it" "$(has desk=folder && has 'wine=[]' && echo 1)" "$all"
 echo "$P/$((P+F)) passed"; [ $F = 0 ]

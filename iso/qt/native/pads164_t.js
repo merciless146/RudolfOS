@@ -57,6 +57,13 @@ async function native() {
   await plug('P');
   const back = await upto(() => by(PADS.P[2]));
   ok('Native: 5. plugged back in: its player again (' + pl[PADS.P[2]] + ')', back && by(PADS.P[2]).p == pl[PADS.P[2]] && pads().length == 4, [pl, pads()]);
+  // 1.6.5 (docs/plan-1.6.5.md Part 16, item 5): a controller with motors (uinputrum165.py), alone: this engine gives no rumble, and none is offered
+  for (const k of Object.keys(procs)) await unplug(k);
+  await upto(() => !pads().length); cp.spawnSync('sudo', ['modprobe', 'uinput']);
+  procs.R = cp.spawn('sudo', ['python3', path.join(__dirname, '../host/uinputrum165.py'), 'Rumble pad (test)', path.join(OUT, 'rumble.log')], {stdio: 'ignore'});
+  const r6 = await upto(() => by('Rumble pad (test)')); let va = null; try { va = JSON.parse(await ev("JSON.stringify(padList().map(e=>[e.name,String(e.pad.vibrationActuator),!!rumAct(e)]))")) } catch (e) {}
+  console.log('MEASURED: Native with a controller that has motors: ' + JSON.stringify(va));
+  ok('Native: 6. a controller with motors is listed and read as any other; this engine gives no rumble, and none is offered (rumAct)', r6 && va && va.length == 1 && va[0][2] === false, va);
   NP.kill();
 }
 (async () => {
