@@ -13,6 +13,8 @@
  *   accounts keyring-forget ID one of them removed
  *   accounts oauth-...         1.6.5 (docs/plan-1.6.5.md Part 14, item 1b): the sign-ins to Google, Microsoft and Dropbox, and the
  *                              keeper of one under way (rudolfd-oauth-keep.inc)
+ *   accounts mail-...          1.6.5 (docs/plan-1.6.5.md Part 12): Dasher's mail accounts and the keeper of each one's rudolf-mail
+ *                              (rudolfd-mail-keep.inc); refused until Dasher is offered (rudolfd-mail.inc: MAIL_OFFER)
  *
  * These are rudolfd's own functions (au_sync's work, au_start, api_keyring's command), built from rudolfd.c as the
  * host tests build them (main renamed): they do line for line what rudolfd did as root. The page's storage is never
@@ -54,6 +56,7 @@ static int read_ids(char (*ids)[80], int max)
 	(void)save; return k;
 }
 #include "rudolfd-oauth-keep.inc"   /* 1.6.5 (docs/plan-1.6.5.md Part 14, item 1b): the sign-ins to Google, Microsoft and Dropbox */
+#include "rudolfd-mail-keep.inc"    /* 1.6.5 (docs/plan-1.6.5.md Part 12): Dasher's mail accounts */
 int main(int argc, char **argv)
 {
 	oa_fd3 = fcntl(3, F_GETFD) >= 0;   /* (before this program opens anything of its own) */
@@ -87,6 +90,7 @@ int main(int argc, char **argv)
 		char *o = au_keyring_run(au, ae, forget ? argv[2] : NULL); size_t L = strlen(o); if (write(res_fd, o, L) < 0) {} free(o); return 0;
 	}
 	if (!strncmp(op, "oauth-", 6)) return oa_main(argc, argv);
-	fprintf(stderr, "usage: accounts sync | start | keyring-list | keyring-forget ID | oauth-list | oauth-open | oauth-say | oauth-remove | oauth-own | oauth-give\n");
+	if (!strncmp(op, "mail-", 5)) return mb_main(argc, argv);
+	fprintf(stderr, "usage: accounts sync | start | keyring-list | keyring-forget ID | oauth-list | oauth-open | oauth-say | oauth-remove | oauth-own | oauth-give | mail-list | mail-add | mail-trust | mail-password | mail-remove | mail-ask\n");
 	return refuse("an unknown action");
 }

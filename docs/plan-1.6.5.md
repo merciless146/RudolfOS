@@ -912,8 +912,9 @@ to be looked at properly before a release that carries it.
    checked against the system's store, never "accept anyway" without the person's explicit choice per server and a warning.
    A C or Rust library chosen in the first PR from what Debian carries (libetpan, or a small IMAP client of Rudolf's own over
    OpenSSL), with its licence and size named.
-   **Step 1 of 2 built** (task DA, 2027-01-02, `dasher165-helper`): the design ("Dasher: the design", at this part's end), the helper
-   `rudolf-mail` and item 8's server. It is in no release yet: step 2 brings its keeper, its user and rudolfd's `mail/*` requests.
+   **Built, not offered** (task DA): step 1 (2027-01-02, merged in #1735 and #1739), the design ("Dasher: the design", at this part's end), the helper
+   `rudolf-mail` and item 8's server; step 2 (2027-01-02, `dasher165-keeper`), its keeper, its user in the image, the mail accounts in the keyring and
+   rudolfd's `mail/*` requests ("Step 2 as it was built", there). One switch, `MAIL_OFFER` in `rudolfd-mail.inc`, is 0: nothing of it runs and nobody sees it.
 2. **Signing in.** OAuth 2.0 for Gmail and Outlook.com when Rudolf OS has its own registered client (Google's verification for
    mail scopes is the owner's step: what it needs is written down for the owner first); until then, and for every other
    provider, the server's own sign-in with an app password (the account page saying where each provider makes one).
@@ -1014,7 +1015,7 @@ neither network nor password; rudolfd passes requests on and reads no mail. What
 |---|---|---|
 | `rudolf-mail run`, one for each mail account (user `rmail`, **963**; 962 is the X server's, docs/xorg-rootless-1.6.5.md) | that account's password (or token), the network to its two ports | another account's password, a file (from item 3 on: its own mail folder), a look into a message |
 | `rudolf-mail read` (item 4; the same user) | the mail folder to read, one message at a time | the network, a password, anything to write |
-| The keeper (root's, `accounts mail-open`, as the clouds' and the sign-in's are) | the password from the keyring, for as long as handing it over takes; the folder's descriptor | what a server or a message says |
+| The keeper (root's, `accounts mail-...`, as the clouds' and the sign-in's are) | the password from the keyring, for as long as handing it over takes; the folder's descriptor | what a server or a message says |
 | rudolfd (`rudolfd-mail.inc`, step 2) | its token, peer check and confinement; whose account it is; short JSON answers | a password but on its way in, a message's own text unparsed |
 | The page | what the reader made of a message, in a frame without scripts (item 4) | a password, a message as it came |
 
@@ -1043,6 +1044,7 @@ anew is "changed". Every answer ends with a mark, so one that was cut off is kno
 | `GET mail/find?address=A` | the servers for an address: Dasher's own list, then the provider's autoconfig (HTTPS); item 2 |
 | `POST mail/add` | the settings and the password in the body: tried first (`check`), then kept |
 | `POST mail/trust?id&server&cert` | "accept anyway", for that server and that fingerprint, after the page's warning |
+| `POST mail/password?id` | a new password in the body: tried, then kept (step 2; empty: the one there is, tried once more) |
 | `POST mail/remove?id` | closed; its folder and its keyring entries deleted |
 | `GET mail/folders`, `mail/list`, `mail/search` | as above; the list's sender, subject and date are read by the reader |
 | `GET mail/message?id&f&v&u` | what the reader made of it: headers, text, safe HTML, its attachments' names and sizes; item 4 |
@@ -1054,8 +1056,7 @@ anew is "changed". Every answer ends with a mark, so one that was cut off is kno
 **What is kept, and where**
 | what | where | until |
 |---|---|---|
-| password | the account's keyring, `mail-ID`, sealed as the sign-ins are (Part 14, item 1b), so that the account's programs cannot read it there | the mail account is removed |
-| accepted certificates, servers, address | the keeper's own record beside it | the same |
+| password, servers, accepted certificates, address | one entry of the account's keyring, `mail-ID`, sealed as the sign-ins are (Part 14, item 1b), so that the account's programs can neither read the password nor have it sent to another server | the mail account is removed |
 | messages, lists, outbox | the account's encrypted home, `rmail`'s folder; item 3 | the same |
 | a token (item 2) | `rudolf-mail`'s memory; asked of `accounts oauth-give ID mail` by the keeper | it runs out |
 
@@ -1071,6 +1072,19 @@ list, 500 found. Its words are shown without control characters, and without tho
 
 **The pull requests from here:** (2) the keeper, the user, rudolfd's requests and the keyring, still without sending; (3) items 3, 4 and 5; (4) items 6 and 6a; (5) item 7, with IDLE
 (a second connection that only waits); (6) item 2; (7) item 6b. Nothing of Dasher is in a menu, or runs, before 1, 3, 4, 5, 6 and 7 are there.
+
+**Step 2 as it was built** (`rudolfd-mail.inc`, `rudolfd-mail-keep.inc`, `addmail.sh`; off: `MAIL_OFFER` 0):
+- There: `mail`, `mail/add`, `trust`, `password`, `remove`, `folders`, `list`, `search`, `flag`, `move`, `delete`. Not there: `mail/find` (item 2), `message` and `save` (items 4 and 5),
+  `send` and the outbox (6a). The keeper has its own list of what may be asked (`MB_ASKS`): no sending, and no message's text, whatever rudolfd says.
+- `mail/list` has no sender, subject or date of the message's own (`list ... bare`): those are a stranger's text, and come with item 4's reader.
+- `accounts mail-ask` starts a mail account's `rudolf-mail` when none runs and leaves a keeper with it until the account signs out, the mail account is changed, or it is removed. One for each mail
+  account, one connection, one request at a time. What it answers has to be whole and plain before it goes on to rudolfd, so that a helper taken over cannot say more than an answer.
+- **A refused password** is written down (`again`) and the program ended: neither it, nor the next sign-in's, tries that password again. `mail/password` ends it.
+- **"Accept anyway"** is kept only once the server was reached with that certificate; a server's two certificates are asked about one after the other.
+- UIDs go in the request's body, and an address longer than rudolfd keeps is refused, since one cut short would name another folder.
+- **Tests:** `mailkeep165_t.sh`: the whole chain with the real keyring, in a network of its own; then 16 protections taken out in turn.
+- **For item 3:** the keeper opens the mail folder and hands it over at `oa_start`; removing a mail account has to delete it. **For item 2:** a token in place of the password is the keeper's to
+  ask for (`accounts oauth-give ID mail`); the sealed entry needs one more field then.
 
 **For the owner to overrule:** the mail kept under its own user (a copy of the home made by hand then has no mail in it: the mail is still on the server); all or none when one recipient is refused (other programs
 send to the rest); mail servers that offer no TLS are not supported at all.

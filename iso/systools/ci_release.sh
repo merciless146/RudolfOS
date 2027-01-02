@@ -287,6 +287,8 @@ if [ "$BSRC" != "$PBSRC" ]; then
 	gcc -O2 $HARD -s -o "$B/rudolf-davfs" sys/rudolf-davfs.c $(pkg-config --cflags --libs fuse3) -ldl -lpthread || { echo "cloud storage needs libfuse3's headers (apt-get install libfuse3-dev)"; exit 1; }
 	# 1.6.5 (docs/plan-1.6.5.md Part 14, item 1b): the shared sign-in to Google, Microsoft and Dropbox, confined (put in the base layer by addoauth.sh below)
 	gcc -O2 $HARD -s -o "$B/rudolf-oauth" sys/rudolf-oauth.c -ldl -lpthread
+	# 1.6.5 (docs/plan-1.6.5.md Part 12): Dasher's mail helper, confined (put in the base layer by addmail.sh below; nothing starts it until Dasher is offered)
+	gcc -O2 $HARD -s -o "$B/rudolf-mail" sys/rudolf-mail.c -lssl -lcrypto || exit 1
 	# 1.6.4 (Part 18, item 6): "DVD playback (libdvdcss)"'s builder (no libdvdcss in the image: it builds it on the computer, when asked)
 	gcc -O2 $HARD -o "$B/rudolf-dvdcss" sys/rudolf-dvdcss.c -lcrypto || exit 1
 	gcc -O2 $HARD -o "$B/rudolf-sbguard" sys/rudolf-sbguard.c -lcrypto   # (1.6.4 Part 13, item 3: would a revocation stop the start? read-only; parses as nobody)
@@ -318,7 +320,7 @@ if [ "$BSRC" != "$PBSRC" ]; then
 	# base_v24.html as mkrootfs.sh checks it)
 	python3 systools/mkcursor.py --check sys/cursor24.h || exit 1
 	gcc -O2 $HARD -o "$B/rudolf-cursor" sys/rudolf-cursor.c $(pkg-config --cflags --libs cairo) -lm
-	python3 systools/hardcheck.py "$B/rudolf-launchd" "$B/rudolf-unarc" "$B/rudolf-display" "$B/rudolfd" "$B/rudolf-update" "$B/rudolf-launch" "$B/rudolf-memguard" "$B/rudolf-shellfix" "$B/rudolf-remote" "$B/cdp-eval" "$B/rudolf-debian" "$B/rudolf-fscheck" "$B/rudolf-gpt" "$B/rudolf-gptadd" "$B/rudolf-sbguard" "$B/rudolf-discread" "$B/rudolf-dvdcss" "$B/rudolf-phonefs" "$B/rudolf-obex" "$B/rudolf-davfs" "$B/rudolf-oauth" "$B/rudolf-portal" "$B/rudolf-webkey" "$B/rudolf-open" "$B/rudolf-svc" "$B/rudolf-apps" "$B/rpk" "$B/rudolf-ai" "$B/rudolf-know" "$B/rudolf-dev" "$B/rudolf-print" "$B/rudolf-shares" "$B/rudolf-scan" "$B/rudolf-duel" "$B/rudolf-printq" "$B/rudolf-devlink" "$B/rudolf-cursor" "$B/rudolf-smbad" "$B/rudolf-rootd" $(for h in $RHELP $RINNER; do echo "$B/root-$h"; done) || { echo "a system program was built without the hardening flags (plan 15.5)"; exit 1; }
+	python3 systools/hardcheck.py "$B/rudolf-launchd" "$B/rudolf-unarc" "$B/rudolf-display" "$B/rudolfd" "$B/rudolf-update" "$B/rudolf-launch" "$B/rudolf-memguard" "$B/rudolf-shellfix" "$B/rudolf-remote" "$B/cdp-eval" "$B/rudolf-debian" "$B/rudolf-fscheck" "$B/rudolf-gpt" "$B/rudolf-gptadd" "$B/rudolf-sbguard" "$B/rudolf-discread" "$B/rudolf-dvdcss" "$B/rudolf-phonefs" "$B/rudolf-obex" "$B/rudolf-davfs" "$B/rudolf-oauth" "$B/rudolf-mail" "$B/rudolf-portal" "$B/rudolf-webkey" "$B/rudolf-open" "$B/rudolf-svc" "$B/rudolf-apps" "$B/rpk" "$B/rudolf-ai" "$B/rudolf-know" "$B/rudolf-dev" "$B/rudolf-print" "$B/rudolf-shares" "$B/rudolf-scan" "$B/rudolf-duel" "$B/rudolf-printq" "$B/rudolf-devlink" "$B/rudolf-cursor" "$B/rudolf-smbad" "$B/rudolf-rootd" $(for h in $RHELP $RINNER; do echo "$B/root-$h"; done) || { echo "a system program was built without the hardening flags (plan 15.5)"; exit 1; }
 	for b in rudolf-display rudolfd rudolf-update rudolf-launch rudolf-memguard rudolf-shellfix rudolf-remote cdp-eval rudolf-debian rudolf-fscheck rudolf-gpt rudolf-gptadd rudolf-portal rudolf-webkey rudolf-apps rpk rudolf-ai rudolf-know rudolf-dev rudolf-print rudolf-shares rudolf-scan rudolf-duel rudolf-printq rudolf-devlink rudolf-cursor rudolf-rootd; do
 		for l in $(ldd "$B/$b" | awk '/=>/{print $3}'); do [ -e "$W/broot$l" ] || [ -e "$W/broot/usr$l" ] || { echo "$b needs $l, which the base layer does not have"; exit 1; }; done
 		sudo install -m 0755 "$B/$b" "$W/broot/usr/bin/$b"
@@ -475,6 +477,9 @@ if [ "$BSRC" != "$PBSRC" ]; then
 	# 1.6.5 (docs/plan-1.6.5.md Part 14, item 1b): the shared sign-in (rudolf-oauth), and its program's user (oauth, 961)
 	OAV=$(sudo sh systools/addoauth.sh "$W/broot" "$B/rudolf-oauth") || { echo "$OAV"; exit 1; }
 	echo "  Sign-in to online services: $OAV"; echo "::notice title=Sign-in to online services::$OAV added to the base layer"
+	# 1.6.5 (docs/plan-1.6.5.md Part 12): Dasher's mail helper (rudolf-mail), and its user (rmail, 963)
+	RMV=$(sudo sh systools/addmail.sh "$W/broot" "$B/rudolf-mail") || { echo "$RMV"; exit 1; }
+	echo "  Dasher's mail helper: $RMV"; echo "::notice title=Dasher's mail helper::$RMV added to the base layer"
 	# 1.6.5 (docs/plan-1.6.5.md Part 8): rudolf-display's user (rdisplay, 960) and the X server's (rxorg, 962)
 	DSV=$(sudo sh systools/adddisplay.sh "$W/broot") || { echo "$DSV"; exit 1; }
 	# 1.6.1 (docs/plan-1.6.1.md Part 9): the print queue's user (952), in group lp for the USB printers' /dev/usb/lpN

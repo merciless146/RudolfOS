@@ -395,6 +395,12 @@ if ls usr/lib/$MA/libcurl.so.4* >/dev/null 2>&1; then
 	OAV=$(sh "$HERE/systools/addoauth.sh" "$OUT" /tmp/rudolf-oauth.$$) || { echo "mkrootfs: $OAV"; rm -f /tmp/rudolf-oauth.$$; exit 1; }; rm -f /tmp/rudolf-oauth.$$
 	echo "sign-in to online services: $OAV"
 else echo "mkrootfs: no sign-in to online services in this build (libcurl comes with the base layer)"; fi
+# 1.6.5 (docs/plan-1.6.5.md Part 12): Dasher's mail helper (rudolf-mail, with the base layer's OpenSSL), and its user (rmail, 963); nothing starts it until Dasher is offered
+if ls usr/lib/$MA/libssl.so.3* >/dev/null 2>&1 && [ -e /usr/include/openssl/ssl.h ]; then
+	gcc -O2 $HARD -s -o /tmp/rudolf-mail.$$ "$SYS/rudolf-mail.c" -lssl -lcrypto || { echo "mkrootfs: rudolf-mail did not build"; exit 1; }
+	RMV=$(sh "$HERE/systools/addmail.sh" "$OUT" /tmp/rudolf-mail.$$) || { echo "mkrootfs: $RMV"; rm -f /tmp/rudolf-mail.$$; exit 1; }; rm -f /tmp/rudolf-mail.$$
+	echo "Dasher's mail helper: $RMV"
+else echo "mkrootfs: no mail helper in this build (apt-get install libssl-dev; libssl comes with the base layer)"; fi
 echo rudolf > etc/hostname
 printf '127.0.0.1 localhost rudolf\n::1 localhost\n' > etc/hosts
 printf 'hosts: files dns\npasswd: files\ngroup: files\n' > etc/nsswitch.conf

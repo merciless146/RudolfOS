@@ -26,7 +26,10 @@ rel off stable off 2026120100 1.6.0; rel off beta off 2026120200 1.6.1-beta
 rel oth stable oth 2026120300 1.6.0-alex; cp $W/oth.pub $W/srv/oth/stable/key.txt
 rel bad stable oth 2026120400 1.6.0-bob
 rel miss stable off 2026120500 1.6.0; rm $W/srv/miss/files/2026120500/desktop.sfs
-PORT=$((20000 + RANDOM % 20000)); (cd $W/srv && exec python3 -m http.server $PORT --bind 127.0.0.1 >/dev/null 2>&1) & SP=$!; sleep 1
+# (below the ports Linux gives to others' connections, 32768 and up, and asked until this very server answers: a port somebody had left it with none, 1.6.5)
+echo $$ > $W/srv/up.txt
+for i in $(seq 20); do PORT=$((20000 + RANDOM % 12000)); (cd $W/srv && exec python3 -m http.server $PORT --bind 127.0.0.1 >/dev/null 2>&1) & SP=$!
+	for k in $(seq 100); do [ "$(curl -s --noproxy '*' -m 2 http://127.0.0.1:$PORT/up.txt)" = $$ ] && break 2; kill -0 $SP 2>/dev/null || break; sleep 0.1; done; done
 U=http://127.0.0.1:$PORT
 mkdir -p $W/sys; : > $W/cmd; : > $W/mounts; echo a > $W/slot
 export RU_SYSD=$W/sys RU_MEDIA=$W/media RU_CONF=$W/conf RU_KEYS=$W/off.pub RU_EXTRA=$W/extra-keys RU_SLOT=$W/slot RU_CMDLINE=$W/cmd RU_MOUNTS=$W/mounts RU_SYSBLOCK=$W/sb RU_NOAUTOFETCH=1 RU_OFFICIAL_URL=$U/off/stable
