@@ -30,7 +30,7 @@ allowed = re.findall(r'"([^"]+)"', m.group(1)) if m else []
 mf = re.search(r'WINAPI_FILES\[\] = \{(.*?)NULL', hdr, re.S); own = re.findall(r'"([^"]+)"', mf.group(1)) if mf else []   # (1.6.4, Track NF: rudolf-files' own list)
 def allowed_p(p, w=''): return any(p == a or (a.endswith('*') and p.startswith(a[:-1])) for a in (own if w.startswith('iso/sys/apps/files') else allowed))
 asked = {}
-files = sorted(glob.glob(os.path.join(R, 'iso/sys/apps/*.c')) + [os.path.join(R, 'iso/sys/ui/rudolf-ui.c')])
+files = sorted(glob.glob(os.path.join(R, 'iso/sys/apps/*.c')) + glob.glob(os.path.join(R, 'iso/sys/apps/*.inc')) + [os.path.join(R, 'iso/sys/ui/rudolf-ui.c')])
 for f in files:
     s = open(f).read(); rel = os.path.relpath(f, R)
     for x in re.finditer(r'"/api/([a-z][^"?%]*)', s): asked.setdefault(x.group(1), rel)

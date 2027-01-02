@@ -17,6 +17,7 @@ mods=['hooks61.js', 'frames63.js', 'core25.js', 'origin60.js', 'clock31.js', 'sh
 mods.insert(mods.index('office45.js')+1,'offlink165.js')   # 1.6.5 (docs/plan-1.6.5.md Part 25, item 7): the rules for links that SpreadsheetPro and PresentPro share
 mods.insert(mods.index('office45.js')+1,'wpdocx64.js')   # 1.6.4 (docs/plan-1.6.4.md Part 24): WordPro's own .DOCX/.DOC/.ODT readers and .DOCX writer, SpreadsheetPro's .ODS and PresentPro's .ODP readers (after office45.js; before the apps that call them)
 mods.insert(mods.index('emusnes26.js'),'pad164.js')   # 1.6.4 (docs/plan-1.6.4.md Part 28, item 1c): one list of the game controllers for every page (padList, padRead; Emu's pads)
+mods.insert(mods.index('emusnes26.js'),'rumble165.js')   # 1.6.5 (docs/plan-1.6.5.md Part 16, item 5): rumble in Emu (after pad164.js, whose padList it reads; emu26.js's game and Controls window call it)
 mods.insert(mods.index('blzdev60.js')+1,'blzguard61.js')   # 1.6.1 (docs/plan-1.6.1.md Part 26): Blitzen's guards in the page (after Blitzen's modules)
 mods.insert(mods.index('blzguard61.js')+1,'blzsafe164.js')   # 1.6.4 (plan-1.6.4, track B2): requests to weaken security answered by the page; the model's answers checked
 mods.insert(mods.index('blzsafe164.js')+1,'blzinject164.js')   # 1.6.4 (plan-1.6.4, track B2, improvement 2): instructions to Blitzen in what it is shown, taken out and pointed out
@@ -86,6 +87,7 @@ for _n,_m in _seen.items():
 # and a stub of the same name loads the file, then calls the real one (which the file defines anew). A file that
 # cannot load says so, with Try again. lazyApp(group) loads one by hand (WordPro's "Insert a spreadsheet table" and
 # "Make a presentation" need SpreadsheetPro's and PresentPro's code).
+mods.append('debsvc165.js')   # 1.6.5 (docs/plan-1.6.5.md Part 10, item 1): Debian's services in Task Manager (tm26.js's System tab calls dsvBox when it is drawn)
 mods.append('uninst165.js')   # 1.6.5: Windows programs run from where they are, and Uninstall for them and for Debian's apps
 mods.append('orasession61.js')   # 1.6.1 (docs/plan-1.6.1.md Part 10): Oracle's session in the account's folder
 LAZY={'sheet':(['spreng45.js','spfn65.js','sprof45.js','spxl65.js','spxc65.js','spxh65.js','spro45.js'],'sheetApp','SpreadsheetPro'),'deck':(['pprof45.js','ppfind165.js','pplinks165.js','ppformat165.js','ppro45.js'],'deckApp','PresentPro')}
@@ -121,6 +123,7 @@ mods.append('inspect64.js')   # 1.6.4 (docs/plan-1.6.4.md Part 6, item 2): Inspe
 mods.append('orapw63.js')   # 1.6.3 (docs/plan-1.6.3.md Part 7, step 1): Oracle's own password manager (after oracle58.js and the other __oracleMenu ones)
 mods.append('extwin63.js')   # 1.6.3 (docs/plan-1.6.3.md Part 7, steps 3 to 6): the Chromium window opened from Oracle, where extensions run (after oracle58.js, oraclosed61.js and orapw63.js: it adds to __oracleMenu and takes Lite's "Open in Chromium"; Settings › Oracle › Extensions)
 mods.append('wtint163.js')   # 1.6.3 (docs/plan-1.6.3.md Part 36): windows coloured by the theme (after accent56.js, whose Display Properties panel it adds to, and after a11y25.js's themeApply)
+mods.append('cmdset165.js')   # 1.6.5 (docs/plan-1.6.5.md Part 7): the Command Prompt's SETTINGS (after promptMount's wrappers, setsearch59.js, settings25.js and personalize64.js)
 mods.append('termhelp63.js')   # 1.6.3: the Command Prompt's HELP, HELP ALL and HELP <name> (FreeBuff's user test)
 mods.append('power63.js')   # 1.6.3: Shut down, Restart and Sign out ask about unsaved work; ⏻ Power gives a choice in the browser edition (after core25.js)
 mods.append('gamemode63.js')   # 1.6.3 (docs/plan-1.6.3.md Part 14): game mode frees the computer for the game (after game51.js, gamesleep59.js, gamemode61.js, office45.js)

@@ -5,6 +5,10 @@ function wfDecode(s){/* wpa_cli escapes names: \xNN, \\, \", \e, \n, \r, \t */
  try{return new TextDecoder('utf-8',{fatal:true}).decode(new Uint8Array(b))}catch(e){return String.fromCharCode(...b)}}
 function wfBars(dbm){const n=dbm>=-55?4:dbm>=-67?3:dbm>=-75?2:1;return ttUi`<span class='wfb' title='${dbm} dBm'>${[1,2,3,4].map(i=>ttUi`<i class='${i<=n?'on':''}' style='height:${i*4+2}px'></i>`)}</span>`}
 function wfKind(f){if(/EAP/.test(f))return 'eap';if(/OWE/.test(f)&&!/PSK|SAE/.test(f))return 'owe';if(/PSK|SAE/.test(f))return 'psk';if(/WEP/.test(f))return 'wep';return 'open'}
+/* (1.6.5 Part 7) a scan's networks, one for each name, its strongest radio; their security and band in words: the panel's list and the Command Prompt's WIFI LIST */
+function wfNets(raw){const best={};(raw||'').split('\n').slice(1).map(x=>x.split('\t')).filter(x=>x.length>=5&&x[4]).forEach(x=>{const n=wfDecode(x[4]),s=+x[2],k='n:'+n;if(!best[k]||s>best[k].s)best[k]={n,s,f:x[3],fr:+x[1]}});return Object.values(best)}
+function wfSort(L,st){const cur=x=>x.n==st.ssid&&st.wpa_state=='COMPLETED',has=x=>st.saved.some(y=>y.ssid==x.n);return L.sort((a,b)=>cur(b)-cur(a)||has(b)-has(a)||b.s-a.s)}
+const wfSec=f=>{const k=wfKind(f);return k=='psk'?(/SAE/.test(f)?(/PSK/.test(f)?'WPA2/WPA3':'WPA3'):'WPA2'):k=='eap'?'Enterprise':k=='wep'?'WEP':k=='owe'?'Enhanced open':'Open'},wfBand=fr=>fr>=5900?'6 GHz':fr>=4900?'5 GHz':'2.4 GHz';
 function wfStatus(raw){const o={saved:[],wlans:[]};(raw||'').split('\n').forEach(l=>{const i=l.indexOf('=');if(i<0)return;const k=l.slice(0,i),v=l.slice(i+1);if(k=='saved'){const p=v.split('\t');o.saved.push({id:p[0],ssid:wfDecode(p[1]||''),flags:p[3]||''})}
   /* 1.5.3: every Wi-Fi adapter: name, MAC, usb|pci, driver, in words */
   else if(k=='wlan'){const p=v.split('\t');o.wlans.push({ifn:p[0],mac:p[1],bus:p[2],driver:p[3],name:p[4]||p[3]||p[0]})}else o[k]=v});if(o.ssid)o.ssid=wfDecode(o.ssid);return o}
@@ -104,11 +108,10 @@ function wifiPanel(wf,ifn,o){o=o||{};wf.classList.toggle('wflean',!!o.lean);
   f.querySelector('.wfgo').onclick=go;f.addEventListener('keydown',e=>{if(e.key=='Enter')go();if(e.key=='Escape')f.querySelector('.wfx').click()});
   f.querySelector('.wfx').onclick=()=>{open='';f.remove()};return f};
  const scan=async quiet=>{const l=q('.wfl');if(!quiet)l.innerHTML=ttUi`<div class='msg'>Looking for networks…</div>`;let r;try{r=await rdPost('wifi/scan'+qs)}catch(e){l.innerHTML=ttUi`<div class='msg'>${e.message}</div>`;return}
-  const best={};(r.raw||'').split('\n').slice(1).map(x=>x.split('\t')).filter(x=>x.length>=5&&x[4]).forEach(x=>{const n=wfDecode(x[4]),s=+x[2];if(!best[n]||s>best[n].s)best[n]={n,s,f:x[3],fr:+x[1]}});
-  const list=Object.values(best).sort((a,b)=>(b.n==st.ssid&&st.wpa_state=='COMPLETED')-(a.n==st.ssid&&st.wpa_state=='COMPLETED')||savedHas(b.n)-savedHas(a.n)||b.s-a.s);
+  const list=wfSort(wfNets(r.raw),st);
   if(!list.length){l.innerHTML=ttUi`<div class='msg'>No networks found. Check that the router is on and nearby, then press Refresh.</div>`;if(!scan.again&&wf.isConnected){scan.again=1;setTimeout(()=>scan(true),4000)}return}scan.again=0;
   l.replaceChildren();list.forEach(x=>{const kind=wfKind(x.f),cur=x.n==st.ssid&&st.wpa_state=='COMPLETED';const row=document.createElement('div');row.className='acr wfrow'+(cur?' cur':'');
-   row.innerHTML=ttUi`${wfBars(x.s)}<span class='wfnm'></span><span class='msg'>${o.lean?ttUi`${kind=='open'||kind=='owe'?ttUi`<span>No password</span>`:'🔒'}${savedHas(x.n)&&!cur?ttUi` · <span>Known network</span>`:''}`:ttUi`${kind=='psk'?'🔒 '+(/SAE/.test(x.f)?(/PSK/.test(x.f)?'WPA2/WPA3':'WPA3'):'WPA2'):kind=='eap'?'🔒 Enterprise':kind=='wep'?'⚠️ WEP':kind=='owe'?'Enhanced open':'Open'}${x.fr>=5900?' · 6 GHz':x.fr>=4900?' · 5 GHz':' · 2.4 GHz'}${savedHas(x.n)&&!cur?' · Saved':''}`}</span><button>${cur?'Connected':'Connect'}</button>`;
+   row.innerHTML=ttUi`${wfBars(x.s)}<span class='wfnm'></span><span class='msg'>${o.lean?ttUi`${kind=='open'||kind=='owe'?ttUi`<span>No password</span>`:'🔒'}${savedHas(x.n)&&!cur?ttUi` · <span>Known network</span>`:''}`:ttUi`${(kind=='psk'||kind=='eap'?'🔒 ':kind=='wep'?'⚠️ ':'')+wfSec(x.f)} · ${wfBand(x.fr)}${savedHas(x.n)&&!cur?' · Saved':''}`}</span><button>${cur?'Connected':'Connect'}</button>`;
    row.querySelector('.wfnm').textContent=x.n;const b=row.querySelector('button');b.disabled=cur;
    b.onclick=()=>{wf.querySelectorAll('.wfpw').forEach(f=>f.remove());if(kind=='eap'){tell('eap',x.n,x.n+' needs a school or company sign-in (802.1X), which Rudolf OS does not support yet.');return}if(kind=='wep'){tell('wep',x.n,x.n+' uses WEP, an old encryption that is no longer safe and is not supported. Switch the router to WPA2 or WPA3.');return}
     if(kind=='psk'&&!savedHas(x.n)){open=x.n;pwForm(row,x.n,kind,false)}else connect(x.n,'',savedHas(x.n)?'saved':kind,false)};
@@ -120,3 +123,5 @@ function wifiPanel(wf,ifn,o){o=o||{};wf.classList.toggle('wflean',!!o.lean);
  const t=setInterval(()=>{if(!wf.isConnected){clearInterval(t);return}if(!busy)refresh()},5000)}
 /* (1.4.4) the taskbar's own Wi-Fi icon is gone: the network icon (net31.js) shows the Wi-Fi and joins networks */
 
+
+__OAG["wifi26.js"]={"wfSec":()=>wfSec,"wfBand":()=>wfBand};

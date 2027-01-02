@@ -15,7 +15,8 @@ on:
     paths: ['iso/qt/blitzen/eval164/**', '.github/workflows/blitzen-eval.yml']
   workflow_dispatch:
     inputs:
-      part: {description: 'questions (the 75), languages (20 tasks in each), or langtest (only that the languages are judged right)', type: choice, options: [questions, languages, langtest], default: questions}
+      part: {description: 'questions (the 75), languages (20 tasks in each), langtest (only that the languages are judged right), or judge (the answers kept by an earlier run of "languages" judged again; Blitzen is asked nothing)', type: choice, options: [questions, languages, langtest, judge], default: questions}
+      run: {description: 'for judge: the number of that run', type: string, default: ''}
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -94,8 +95,34 @@ jobs:
         run: |
           set -o pipefail
           python3 iso/qt/blitzen/eval164/langrun.py table res/langscore-*.json | tee -a "$GITHUB_STEP_SUMMARY"
+  judge:
+    needs: langtest
+    if: inputs.part == 'judge'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions: {contents: read, actions: read}
+    env: {BASH_ENV: '${{ github.workspace }}/.github/err-trap.sh'}
+    steps:
+      - uses: actions/checkout@v5
+      - *langtools
+      - *langchrome
+      - name: The compilers
+        run: |
+          bash iso/qt/blitzen/eval164/langtools.sh rust
+          bash iso/qt/blitzen/eval164/langtools.sh blood
+      - uses: actions/download-artifact@v4
+        with: {pattern: 'blitzen-lang-*', merge-multiple: true, path: kept, run-id: '${{ inputs.run }}', github-token: '${{ github.token }}'}
+      - name: The kept answers judged again, and the numbers
+        env: {CHROME: /opt/chromium/chrome, CHROME_DIR: /opt/chromium, NODE_PATH: '${{ github.workspace }}/pw/node_modules'}
+        run: |
+          set -o pipefail; mkdir -p res
+          for l in python cpp rust html blood; do python3 iso/qt/blitzen/eval164/langrun.py score $l kept/langres-$l-*.json res/langscore-$l.json; done
+          python3 iso/qt/blitzen/eval164/langrun.py table res/langscore-*.json | tee -a "$GITHUB_STEP_SUMMARY"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: blitzen-judged, retention-days: 30, path: res}
   ask:
-    if: inputs.part != 'languages' && inputs.part != 'langtest'
+    if: inputs.part != 'languages' && inputs.part != 'langtest' && inputs.part != 'judge'
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     env: {BASH_ENV: '${{ github.workspace }}/.github/err-trap.sh'}
@@ -130,7 +157,7 @@ jobs:
         with: {name: 'blitzen-eval-${{ matrix.shard }}', retention-days: 14, path: 'results-${{ matrix.shard }}.json'}
   score:
     needs: ask
-    if: always() && inputs.part != 'languages' && inputs.part != 'langtest'
+    if: always() && inputs.part != 'languages' && inputs.part != 'langtest' && inputs.part != 'judge'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

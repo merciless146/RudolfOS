@@ -1,0 +1,49 @@
+# 1.6.5 (docs/plan-1.6.5.md Part 1; docs/measured-boot-1.6.5.md): what the TPM is told on each way Rudolf OS starts, and the policy
+# the design proposes for the encrypted disk's key.
+#   policy  iso/qt/host/pcrpol165_t.py: the policy tried against swtpm with tpm2-tools (the keys made by the test)
+#   starts  iso/qt/sb/pcr165_q.py: the newest stable release's and the newest beta's own start-up files in QEMU (OVMF, Secure Boot
+#           on, swtpm): PCR 7 and PCR 11 of each start and of the handover, against what is worked out from the files
+# It reads published releases only. Nothing is published, and no key of the project's is used.
+name: Measured boot check
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+    paths: ['.github/workflows/measured-boot-check.yml', 'iso/qt/host/pcrpol165_t.py', 'iso/qt/sb/pcr165_q.py', 'iso/systools/mkuki.py', 'iso/boot/sb/parts.txt', 'iso/sys/rudolf-kexec.c']
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
+jobs:
+  policy:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq swtpm swtpm-tools tpm2-tools openssl >/dev/null
+      - name: The policy, against a TPM in software
+        run: python3 iso/qt/host/pcrpol165_t.py | tee out.txt; grep -q ' passed$' out.txt && ! grep -q '^FAIL' out.txt
+  starts:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-x86 ovmf swtpm swtpm-tools mtools xorriso sbsigntool binutils openssl >/dev/null
+          sudo pip3 install --break-system-packages -q virt-firmware
+          [ -e /dev/kvm ] && sudo chmod 666 /dev/kvm && echo "QEMU_ACCEL=kvm" >> $GITHUB_ENV || echo "no KVM: QEMU's own (slow)"
+      - name: The pinned Secure Boot parts, OVMF, and a program signed by Ubuntu
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: |
+          bash iso/qt/sb/sbparts_pinned.sh parts && cp /usr/share/OVMF/OVMF_CODE_4M.secboot.fd /usr/share/OVMF/OVMF_VARS_4M.ms.fd parts/
+          mkdir grub && cd grub && apt-get download grub-efi-amd64-signed && dpkg-deb -x *.deb . && echo "GRUB=$(realpath usr/lib/grub/x86_64-efi-signed/grubx64.efi.signed)" >> $GITHUB_ENV
+      - name: The newest stable release's and the newest beta's start-up files
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: |
+          git fetch -q --depth 1 origin gh-pages
+          for c in stable beta; do S=$(git show origin/gh-pages:$c/manifest.txt | sed -n 's/^serial //p'); mkdir $c; gh release download "r$S" -D $c -p boot.iso -p boot.iso.sha256 -p vmlinuz; (cd $c && sha256sum -c boot.iso.sha256); echo "$c: release $S"; done
+      - name: What each start measures
+        run: python3 iso/qt/sb/pcr165_q.py parts stable beta | tee out.txt; grep -q ' passed$' out.txt && ! grep -q '^FAIL' out.txt

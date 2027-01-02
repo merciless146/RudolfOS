@@ -20,7 +20,7 @@ function base(D) {
 function state(D, set, more) {
   if (!fs.existsSync(path.join(D, 'ls.base.json'))) fs.copyFileSync(path.join(D, 'ls.json'), path.join(D, 'ls.base.json'));
   if (!LS0) LS0 = base(D);
-  const ls = JSON.parse(JSON.stringify(LS0)); let g = 0; try { g = +JSON.parse(fs.readFileSync(path.join(D, 'ls.json'))).gen || 0 } catch (e) {} ls.gen = Math.max(g, ++GEN) + 1; const s = Object.assign({}, BASESET, NOFT ? {dm: 'light'} : {}, set || {});
+  const ls = JSON.parse(JSON.stringify(LS0)); let g = 0; try { g = +JSON.parse(fs.readFileSync(path.join(D, 'ls.json'))).gen || 0 } catch (e) {} ls.gen = Math.max(g, ++GEN) + 1; const s = Object.assign({}, BASESET, NOFT ? {dm: 'light'} : {}, process.env.SAME_COMPOS ? {compos: true} : {}, set || {});   /* (1.6.5 Part 13: SAME_COMPOS=1, every case with Native's compositor on) */
   ls.data['bd95set:' + ACCT] = ls.data.bd95set = JSON.stringify(s);
   for (const k in (more || {})) ls.data[k] = JSON.stringify(more[k]);
   try { const T = JSON.parse(fs.readFileSync(path.join(D, 'tm'))); for (const k in (T._ls || {})) if (!(k in (more || {}))) ls.data[k] = JSON.stringify(T._ls[k]) } catch (e) {}   // (settings_rd.json's _ls: the page's storage for a page's stand-in data, Apps' lists)

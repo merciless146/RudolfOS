@@ -1,0 +1,48 @@
+name: Services in Debian
+# 1.6.5 (docs/plan-1.6.5.md Part 10, item 1): packages' services inside Debian and its systemctl (iso/sys/rudolf-svc.c), given to
+# Debian by rudolf-debian. units: the reader of unit files under AddressSanitizer and UBSan, compared with systemd's own
+# (debsvcunit165_t.sh). services: real Debian 13 in rudolf-debian with an account signed in, the test's own services of every
+# kind and Debian's redis-server, nginx and cron (debsvc165_t.sh). taskmgr: their list in Task Manager: rudolfd's requests and the reader of
+# what Debian answers (debsvclist165_t.sh), the page (debsvc165_t.js); the native one is in native-apps-check.yml. Nothing published.
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+    paths: ['iso/sys/rudolf-svc.c', 'iso/sys/rudolf-svcunit.h', 'iso/sys/rudolf-svchook.h', 'iso/sys/rudolf-debian.c', 'iso/sys/rudolfd-debsvc.inc', 'iso/sys/rudolfd-fresh.inc', 'desktop/debsvc165.js', 'desktop/tm26.js', 'iso/systools/mkdebian.sh',
+      'iso/qt/host/debsvc165_t.sh', 'iso/qt/host/debsvcunit165_t.sh', 'iso/qt/host/fixtures/svcunit.c', 'iso/qt/host/debsvclist165_t.sh', 'iso/qt/host/fixtures/svclist.c', 'iso/qt/shell2/debsvc165_t.js', '.github/workflows/debsvc165-check.yml']
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
+jobs:
+  services:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libssl-dev >/dev/null
+      - name: Built hardened as the release builds them, with no new warning
+        run: |
+          cd iso && . systools/hardflags.sh
+          gcc -O2 -Wall -Wextra -Wno-misleading-indentation -Wno-sign-compare $HARD_STATIC -o /tmp/svc sys/rudolf-svc.c 2>cc.txt; cat cc.txt; ! grep -q warning cc.txt
+          python3 systools/hardcheck.py /tmp/svc
+      - name: "debsvcunit165_t.sh: unit files read, whole and broken"
+        run: sh iso/qt/host/debsvcunit165_t.sh 300000 | tee u.txt; grep -q ' passed$' u.txt && ! grep -q '^FAIL\|^NOT TRIED' u.txt
+      - name: "debsvc165_t.sh: services in Debian 13"
+        run: sudo sh iso/qt/host/debsvc165_t.sh | tee t.txt; grep -q ' passed$' t.txt && ! grep -q '^FAIL\|^SKIP\|^NOT TRIED' t.txt
+  taskmgr:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build tools
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libssl-dev zlib1g-dev >/dev/null
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: "debsvclist165_t.sh: what Debian answers, whole and broken, and who may stop a service"
+        run: sudo env "PATH=$PATH" sh iso/qt/host/debsvclist165_t.sh | tee l.txt; grep -q ' passed$' l.txt && ! grep -q '^FAIL\|^SKIP' l.txt
+      - name: "debsvc165_t.js: the list in Task Manager, on the page"
+        run: node iso/qt/shell2/debsvc165_t.js

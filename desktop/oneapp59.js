@@ -661,7 +661,7 @@ function oaOpen(){if(OA.opened||!ONEAPP)return;OA.opened=1;
   if(ONEAPP.k=='terminal'&&q.get('cmd')=='1'&&typeof termCmd=='function'){OA.want=1;try{termCmd()}catch(e){console.warn(e)}setTimeout(()=>{if(!OA.main&&!OA.done){oaClosed('');oaPost({op:'close'})}},15000);return}
   /* (1.6.5) File Explorer's Open in Terminal: a new Terminal window in that folder (#app=terminal&file=@dir:JSON: termat165.js, rudolf-native.c term_at) */
   if(ONEAPP.k=='terminal'&&ONEAPP.file.startsWith('@dir:')&&typeof termAtMsg=='function'){OA.want=1;termAtMsg(ONEAPP.file).catch(e=>console.warn(e));setTimeout(()=>{if(!OA.main&&!OA.done){oaClosed('');oaPost({op:'close'})}},15000);return}
-  if((ONEAPP.k=='settings'||ONEAPP.k=='personalize')&&sp&&typeof settings=='function'){OA.want=1;try{(ONEAPP.k=='settings'?settings:personalize)(sp)}catch(e){console.warn(e)}setTimeout(()=>{if(!OA.main&&!OA.done){oaClosed('');oaPost({op:'close'})}},15000);return}
+  if((ONEAPP.k=='settings'||ONEAPP.k=='personalize')&&sp&&typeof settings=='function'){OA.want=1;try{ssGo(ONEAPP.k,sp)}catch(e){console.warn(e)}setTimeout(()=>{if(!OA.main&&!OA.done){oaClosed('');oaPost({op:'close'})}},15000);return}
   /* (2026-11-16, the owner's Vivobook) the start menu's search as Standard's: the page's own startSearch for the native shell, which draws
      what it finds (#app=do-srch, unseen, kept while the menu is used): each row's group, words, picture and place, and what it opens (an
      app, a page of Settings, a file, a sum's value to copy), found by running its action with those four standing in */
@@ -823,9 +823,15 @@ function oaAct1(da,q,fin,bg){
    catalogue following) */
 function oaCatSoon(){return oaCatalog()}
 function oaFin(m){(async()=>{try{if(OA_QST)await OA_QST}catch(e){}try{fsFlush()}catch(e){}try{await oaCatalog()}catch(e){}oaPost(Object.assign({op:'done'},m||{}));oaDone()})()}
-function oaDesk(q=ONEAPP.q,fin=oaFin){const on=q.get('on')||'',item=(q.get('item')||'').trim(),D=document.getElementById('desk');
+/* (1.6.5, the owner's Asus, 2027-01-01: Properties on Steam's icon opened a window for a moment and closed it) this page signed in just now and has
+   not been told of the installed apps yet (Linux apps, Windows programs, the Library's), so their icons are not on its desktop and not in its Start
+   menu: they are waited for, once, before it says that there is none. F() is true once what was asked for is there */
+function oaAppsFor(f){let end=0;oaAppsReady().then(()=>setTimeout(()=>{end=1},500),()=>{end=1});
+ return new Promise(res=>{const t=()=>{let y=0;try{y=f()}catch(e){}if(y||end||OA.done)res();else setTimeout(t,100)};t()})}
+function oaDesk(q=ONEAPP.q,fin=oaFin,again=0){const on=q.get('on')||'',item=(q.get('item')||'').trim(),D=document.getElementById('desk');
  /* (1.6.3: the shell names an icon by what it shows -- a launcher's or a shortcut's program name, which is not its file's) */
- const el=on?[...D.querySelectorAll(':scope > .ic')].find(e=>e.dataset.fn==on||((e.querySelector('span')||{}).textContent||'').trim()==on):null;
+ const ic=()=>[...D.querySelectorAll(':scope > .ic')].find(e=>e.dataset.fn==on||((e.querySelector('span')||{}).textContent||'').trim()==on),el=on?ic():null;
+ if(on&&!el&&!again){oaAppsFor(ic).then(()=>oaDesk(q,fin,1));return}
  if(on&&!el)return fin({err:'There is no “'+on+'” on the desktop.'});
  if(el&&el.dataset.fn&&/^open with/i.test(item)){const p=homePath('DESKTOP').concat(el.dataset.fn),L=openersFor(p);
   return fin({ask:'openwith',file:p.join('\\'),ext:ext(p.at(-1))||'',apps:JSON.stringify((L.length?L:OPENERS.slice(0,2)).map(x=>[x[0],x[1],x[2]]))})}
@@ -846,7 +852,8 @@ function oaDesk(q=ONEAPP.q,fin=oaFin){const on=q.get('on')||'',item=(q.get('item
 function oaStartLi(a,v){const U=document.querySelector('#menu ul');if(!U)return null;return [...U.children].find(li=>li.dataset&&(v?li.dataset.v25==v:!li.dataset.v25&&li.dataset.a==a))||null}
 function oaStartCtx(a,v){const li=oaStartLi(a,v);if(!li)return false;li.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:20,clientY:20}));return true}
 if(ONEAPP)window.__oaStartMenu=(a,v)=>{OA.noCtx=1;try{if(!oaStartCtx(String(a||''),String(v||'')))return'';const r=oaMenuRead();oaMenuShut();return r?JSON.stringify(r):''}catch(e){oaMenuShut();return''}finally{OA.noCtx=0}};
-function oaSmenu(q=ONEAPP.q,fin=oaFin){const item=(q.get('item')||'').trim();let ok=false;OA.noCtx=1;try{ok=oaStartCtx(q.get('a')||'',q.get('v')||'')}finally{OA.noCtx=0}
+function oaSmenu(q=ONEAPP.q,fin=oaFin,again=0){const item=(q.get('item')||'').trim();let ok=false;OA.noCtx=1;try{ok=oaStartCtx(q.get('a')||'',q.get('v')||'')}finally{OA.noCtx=0}
+ if(!ok&&!again){oaAppsFor(()=>oaStartLi(q.get('a')||'',q.get('v')||'')).then(()=>oaSmenu(q,fin,1));return}
  if(!ok)return fin({err:'That app is not in the start menu.'});
  const it=[...document.querySelectorAll('.ctx .cmi')].find(e=>((e.querySelector('span')||e).textContent||'').trim()==item);
  if(!it||it.classList.contains('dis')){oaMenuShut();return fin({err:'There is no “'+item+'” in that menu.'})}

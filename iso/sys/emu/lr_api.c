@@ -25,6 +25,7 @@ static int16_t *out; static int on, ocap;            /* ...and at 48 kHz or less
 static double frac; static int32_t accl, accr, accn;
 #define PORTS 4                                       /* (1.6.4 Part 28 item 4a: four players; two before) */
 static uint32_t pad[PORTS]; static int16_t axes[PORTS][4];    /* RetroPad buttons (bit = RETRO_DEVICE_ID_JOYPAD_*), sticks LX LY RX RY */
+static uint16_t rum[PORTS][2];                        /* (1.6.5) what the game asks each port's rumble motors for: the strong one, the weak one, 0..65535 */
 static struct retro_system_av_info av;
 static char sysdir[] = "/bios", savdir[] = "/saves";
 static int loaded, rot, geom_changed;
@@ -49,6 +50,15 @@ static void opt_set(const char *k, const char *v) {
 }
 /* a core option from JS before the game is loaded ("key=value") */
 EX(lr_option) void lr_option(int n) { char t[200]; if (n <= 0 || n >= (int)sizeof t || !buf) return; memcpy(t, buf, n); t[n] = 0; char *e = strchr(t, '='); if (!e) return; *e = 0; opt_set(t, e + 1); }
+
+/* 1.6.5 (Part 16, item 5; 1.6.4 Part 28 item 4d): rumble. A core sets a motor's strength and it stays so until it sets another; emu26.js
+   reads it after each frame (lr_rumble: the strong motor in the high 16 bits, the weak one in the low) and plays it on that player's
+   controller. A reset or a loaded state starts with both motors still: the strength before belonged to what was being played then */
+static bool set_rumble(unsigned port, enum retro_rumble_effect e, uint16_t v) {
+	if (port >= PORTS || (e != RETRO_RUMBLE_STRONG && e != RETRO_RUMBLE_WEAK)) return false;
+	rum[port][e == RETRO_RUMBLE_WEAK] = v; return true;
+}
+EX(lr_rumble) uint32_t lr_rumble(int port) { return port < 0 || port >= PORTS ? 0 : (uint32_t)rum[port][0] << 16 | rum[port][1]; }
 
 static bool env(unsigned cmd, void *d) {
 	switch (cmd) {
@@ -81,6 +91,7 @@ static bool env(unsigned cmd, void *d) {
 	case RETRO_ENVIRONMENT_GET_VARIABLE: { struct retro_variable *v = d; v->value = opt_get(v->key); return v->value != NULL; }
 	case RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE: *(bool *)d = false; return true;
 	case RETRO_ENVIRONMENT_GET_INPUT_BITMASKS: return true;
+	case RETRO_ENVIRONMENT_GET_RUMBLE_INTERFACE: ((struct retro_rumble_interface *)d)->set_rumble_state = set_rumble; return true;
 	case RETRO_ENVIRONMENT_GET_LANGUAGE: *(unsigned *)d = RETRO_LANGUAGE_ENGLISH; return true;
 	case RETRO_ENVIRONMENT_SET_SUPPORT_NO_GAME: return true;
 	case RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE: *(int *)d = 3; return true;
@@ -179,12 +190,12 @@ EX(lr_w) int lr_w(void) { return pw; }
 EX(lr_h) int lr_h(void) { return ph; }
 EX(lr_sound) int16_t *lr_sound(void) { return out; }
 EX(lr_samples) int lr_samples(void) { return on; }
-EX(lr_reset) void lr_reset(void) { if (loaded) retro_reset(); }
+EX(lr_reset) void lr_reset(void) { if (loaded) { memset(rum, 0, sizeof rum); retro_reset(); } }
 /* the battery save (SRAM): its size; read or written at lr_save_ptr */
 EX(lr_save_size) int lr_save_size(void) { return loaded ? (int)retro_get_memory_size(RETRO_MEMORY_SAVE_RAM) : 0; }
 EX(lr_save_ptr) uint8_t *lr_save_ptr(void) { return loaded ? retro_get_memory_data(RETRO_MEMORY_SAVE_RAM) : NULL; }
 /* states through buf */
 EX(lr_state_save) int lr_state_save(void) { if (!loaded) return 0; size_t n = retro_serialize_size(); if (!n) return 0; lr_alloc(n); return retro_serialize(buf, n) ? (int)n : 0; }
-EX(lr_state_load) int lr_state_load(int n) { return loaded && retro_unserialize(buf, n); }
+EX(lr_state_load) int lr_state_load(int n) { if (!loaded || !retro_unserialize(buf, n)) return 0; memset(rum, 0, sizeof rum); return 1; }
 EX(lr_log) const char *lr_log(void) { return log_line; }
 EX(lr_fmt) int lr_fmt(void) { return fmt; }

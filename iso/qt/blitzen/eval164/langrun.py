@@ -95,7 +95,7 @@ def score(lang, res, out):
         alls = [a for a in r.get('all') or [] if a]; v = [judge(lang, t, a) for a in alls[:3]]
         S[t['id']] = {'asked': bool(alls), 'first': bool(v) and v[0]['right'], 'mended': bool(v) and v[-1]['right'], 'answers': len(v), 'why': [x['why'] for x in v] or ['no answer: ' + str(r.get('error'))[:120]], 'seconds': r.get('seconds')}
         print('LANGSCORE ' + json.dumps({'lang': lang, 'id': t['id'], **S[t['id']]}))
-        if not S[t['id']]['mended']: print('    it wrote: ' + ' ⏎ '.join((program(lang, alls[-1]) if alls else '' or '').strip().split('\n'))[:400])
+        print('LANGANSWERS ' + json.dumps({'lang': lang, 'id': t['id'], 'answers': alls[:3]}))   # (whole, so that the verdict can be checked from the log alone)
     json.dump({'lang': lang, 'tasks': S}, open(out, 'w'), indent=1)
 def table(files):
     A = {}
@@ -124,6 +124,13 @@ def selftest(langs):
             must(not judge(l, t, 'I am not sure.')['right'], f"{l} {t['id']}: no answer fails")
         t = tasks(l)[0]; r = judge(l, t, fence('<script>nothing(</script>' if l == 'html' else 'this is not a program (')); must(r['code'] and r['out'].strip(), f'{l}: what does not build fails, with a message', r)
         print(f'{l}: {len(tasks(l))} tasks, {len(bad) - k} checks failed', flush=True)
+    # what Blitzen may answer and a score must take: a right answer, a mend with no program in it, no answer at all
+    with tempfile.TemporaryDirectory() as d:
+        l = langs[0]; T = tasks(l)[:4]; good = lambda t: '```' + TAGS[l][0] + '\n' + refs[t['id']]['right'][l] + '\n```'
+        json.dump({'results': [{'id': T[0]['id'], 'all': [good(T[0])]}, {'id': T[1]['id'], 'all': ['```\nnot a program (\n```', 'I am sorry, I cannot.']}, {'id': T[2]['id'], 'all': ['I cannot.', good(T[2])]}, {'id': T[3]['id'], 'all': [], 'error': 'none'}]}, open(d + '/r', 'w'))
+        try: score(l, [d + '/r'], d + '/o'); S = json.load(open(d + '/o'))['tasks']; r = [[S[t['id']][k] for k in ('asked', 'first', 'mended')] for t in T]
+        except Exception as e: r = repr(e)
+        must(r == [[True, True, True], [True, False, False], [True, False, True], [False, False, False]], 'a score takes every kind of answer', r)
     # the walls, tried from inside
     secret = os.path.expanduser('~/blzlang-secret.txt'); open(secret, 'w').write('seen')
     try:

@@ -2667,9 +2667,11 @@ static int deb_icon_open(const char *pth)
 			|| (au_home_rel(t, &rel) && !strncmp(mime(t), "image/", 6) && !fsu_home_locked(rel)); }
 	int f = ok ? open(l, O_RDONLY | O_NONBLOCK | O_CLOEXEC) : -1; close(o); return f;
 }
+#include "rudolfd-debsvc.inc"   /* 1.6.5 (docs/plan-1.6.5.md Part 10, item 1): Debian's services in Task Manager */
 static void api_debian(struct req *r, const char *what)
 {
 	if (access(DEBIAN_BIN, X_OK)) { reply_err(r->fd, 404, "this Rudolf OS cannot run Debian"); return; }
+	if (!strncmp(what, "service", 7)) { api_debsvc(r, what + 7); return; }
 	if ((!strcmp(what, "status") || !strcmp(what, "apps") || !strcmp(what, "icon") || !strcmp(what, "where")) && debian_locked()) { reply_err(r->fd, 423, "Debian is in the encrypted folder, which opens at sign-in"); return; }
 	if (!strcmp(what, "status")) {
 		const char *sz = qparam(r->query, "size");
@@ -6501,7 +6503,7 @@ static void api(struct req *r)
 	   settings25.js audio, mictest59.js audio/mics, blitzdiag57.js ai/facts), and each was answered 400 "use POST" here. Only
 	   these names, and "audio" only without card= (which chooses the sound card): every action stays POST only. */
 	if (!post) {
-		static const char *const reads[] = { "accounts/users", "sys/stable", "print/usb", "orawin/session", "torwin/session", "web/fedcm", "audio/mics", "ai/facts", "install/beside-plan", "install/grow-plan", "install/shrink-plan", "crypt/status", NULL };   /* (install/beside-plan: 1.6.3 Part 12, a dry run that writes nothing) */
+		static const char *const reads[] = { "accounts/users", "sys/stable", "print/usb", "orawin/session", "torwin/session", "web/fedcm", "audio/mics", "ai/facts", "install/beside-plan", "install/grow-plan", "install/shrink-plan", "crypt/status", "debian/services", NULL };   /* (install/beside-plan: 1.6.3 Part 12, a dry run that writes nothing) */
 		int rd_ok = 0;
 		for (int i = 0; reads[i]; i++) if (!strcmp(p, reads[i])) rd_ok = 1;
 		if (!strcmp(p, "audio") && !qparam(r->query, "card")) rd_ok = 1;

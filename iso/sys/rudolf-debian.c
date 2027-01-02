@@ -21,6 +21,9 @@
  *   rudolf-debian deb FILE.deb              (1.5.6) install a package from a file, with what it needs (apt-get)
  *   rudolf-debian runfile appimage|bin FILE (1.5.7) run a Linux program that needs no installing, as the user
  *   rudolf-debian keepfile FILE NAME        (1.5.7) ...and put it in the Start menu (a launcher of the person's)
+ *   (1.6.5: packages' services inside Debian, and its systemctl: rudolf-svc.c, given to Debian by rudolf-svchook.h)
+ *   rudolf-debian services                  (1.6.5) those services for Task Manager (JSON); Debian is not started for it
+ *   rudolf-debian service stop|restart UNIT [--user]    one of them (--user: the person's own)
  *   rudolf-debian devices                   (1.5.7) cameras and controllers plugged in since Debian started
  *   rudolf-debian winefolders               (1.6.4 Part 9, item 6) the folders each Windows program may use beside its
  *                                           Wine folder (JSON; rudolf-winecage.h has the list's file and the walls)
@@ -247,6 +250,7 @@ static void scanners_share(void)
 	struct stat st; if (lstat(SCAN_SHARE, &st) || !S_ISREG(st.st_mode) || stat(ROOT "/etc/sane.d", &st) || !S_ISDIR(st.st_mode)) return;
 	if (!bindmnt(SCAN_SHARE, ROOT "/etc/sane.d/airscan.conf", 0)) mount(NULL, ROOT "/etc/sane.d/airscan.conf", NULL, MS_REMOUNT | MS_BIND | MS_RDONLY, NULL);
 }
+#include "rudolf-svchook.h"   /* 1.6.5 (plan-1.6.5 Part 10, item 1): services inside Debian, and systemctl (rudolf-svc.c) */
 static pid_t keeper_pid(void)
 {
 	char *t = slurp(INITPID, NULL); if (!t) return 0; pid_t p = atoi(t); free(t);
@@ -397,6 +401,7 @@ homed:
 			"x-scheme-handler/https=rudolf-open.desktop\nx-scheme-handler/mailto=rudolf-open.desktop\ntext/html=rudolf-open.desktop\napplication/xhtml+xml=rudolf-open.desktop\n");
 	}
 	sudo_current(); cnf_current();   /* 1.6.3 */
+	svc_bind();   /* 1.6.5 */
 	sethostname("rudolf", 6);
 	if (chdir(ROOT)) KFAIL(15);
 	mkdir(".oldroot", 0700);
@@ -447,11 +452,13 @@ static pid_t start(void)
 	k = keeper_pid(); if (!k) die("the Debian sandbox did not start");
 	if (acct_mode()) { if (acct_binds(k)) { stop(); die("the account's folder could not be given to Debian"); } }
 	else cmd_rebind();   /* 1.5.6: the signed-in account's folders */
+	svc_boot(k);   /* 1.6.5: the services this account enabled */
 	return k;
 }
 static void stop(void)
 {
 	pid_t k = keeper_pid(); if (!k) return;
+	svc_shutdown(k);   /* 1.6.5: its services end first */
 	kill(k, SIGKILL);
 	for (int i = 0; i < 50 && keeper_pid(); i++) usleep(100000);
 	unlink(INITPID); unlink(INITUID);
@@ -529,14 +536,34 @@ static int cage_bus(void)
  * display's socket), the session's folder (D-Bus, the sound), the smart cards', the printers', USB drives, and the
  * devices that see or hear (input, sound, cameras, USB, hidraw) are covered by empty ones; then its folder alone is put
  * back. The keyring, ~/.ssh, ~/.gnupg, other accounts' folders, the Documents and rudolfd's token are not there (rudolfd's
- * folders, /run/rudolf and /persist, were never in Debian). With --nonet (always for ai/run) it has no network either. */
+ * /run/rudolf was never in Debian). With --nonet (always for ai/run) it has no network either.
+ * 1.6.5 (docs/plan-1.6.5.md Part 30): nor any other program of the person's (run_alone), nothing of /run (services' sockets), and not
+ * /persist, where Debian has the Downloads with "Encrypt my data". */
+/* alone: processes, terminals and shared memory of its own, so that a program of the person's that is open (the same user) is no way
+ * around the covered folders. Returns in the program's own process; the first process there waits for it and hands its status on, and
+ * with that one's end the kernel ends whatever the program left running. */
+static int run_alone(void)
+{
+	if (!access("/dev/pts", F_OK) && mount("devpts", "/dev/pts", "devpts", MS_NOSUID | MS_NOEXEC, "newinstance,ptmxmode=0666,mode=620")) return -1;
+	signal(SIGCHLD, SIG_DFL);
+	if (unshare(CLONE_NEWPID | CLONE_NEWIPC)) return -1;
+	for (int lvl = 0; lvl < 2; lvl++) {   /* 0: the first process of its own list; 1: the program */
+		pid_t p = fork(), w; int st = 0; if (p < 0) return -1;
+		if (p) { for (int i = 3; i < 1024; i++) close(i);   /* (only waits, as enter() does) */
+			while ((w = wait(&st)) != p) if (w < 0 && errno != EINTR) _exit(1);
+			_exit(WIFEXITED(st) ? WEXITSTATUS(st) : 128 + WTERMSIG(st)); }
+		if (!lvl) { prctl(PR_SET_PDEATHSIG, SIGKILL); if (mount("proc", "/proc", "proc", MS_NOSUID | MS_NODEV | MS_NOEXEC, NULL)) return -1; }
+	}
+	return 0;
+}
 static int run_only(const char *dir)
 {
 	if (!dir || dir[0] != '/' || strstr(dir, "..")) return -1;
 	if (unshare(CLONE_NEWNS) || mount(NULL, "/", NULL, MS_REC | MS_SLAVE, NULL)) return -1;
 	/* (held open in the new namespace, before what is above it is covered: a bind needs a source of its own namespace) */
 	int keep = open(dir, O_PATH | O_DIRECTORY | O_CLOEXEC); if (keep < 0) return -1;
-	static const char *const hide[] = { "/home", "/root", "/tmp", "/var/tmp", "/run/user", "/run/pcscd", "/run/cups", "/run/udev", "/media", "/mnt", "/dev/shm", NULL };
+	if (chdir("/")) { close(keep); return -1; }   /* (1.6.5: a folder one is in stays open to it, covered or not) */
+	static const char *const hide[] = { "/home", "/root", "/tmp", "/var/tmp", "/run", "/persist", "/media", "/mnt", "/dev/shm", NULL };
 	for (int i = 0; hide[i]; i++) { struct stat st; if (lstat(hide[i], &st) || !S_ISDIR(st.st_mode)) continue;
 		if (mount("tmpfs", hide[i], "tmpfs", MS_NOSUID | MS_NODEV, !strcmp(hide[i], "/tmp") || !strcmp(hide[i], "/var/tmp") || !strcmp(hide[i], "/dev/shm") ? "size=64m,mode=1777" : "size=1m,mode=755")) { close(keep); return -1; } }
 	static const char *const devd[] = { "/dev/input", "/dev/snd", "/dev/bus/usb", "/dev/dri", NULL };
@@ -548,11 +575,11 @@ static int run_only(const char *dir)
 	/* its own folder back, where it was */
 	char t[512]; snprintf(t, sizeof t, "%s", dir); for (char *q = t + 1; *q; q++) if (*q == '/') { *q = 0; mkdir(t, 0755); *q = '/'; } mkdir(t, 0755);
 	char fp[64]; snprintf(fp, sizeof fp, "/proc/self/fd/%d", keep);
-	int r = mount(fp, dir, NULL, MS_BIND, NULL); close(keep); return r ? -1 : 0;
+	int r = mount(fp, dir, NULL, MS_BIND, NULL); close(keep); return r ? -1 : run_alone();
 }
 static pid_t enter(int root, const char *cwd)
 {
-	pid_t k = start();
+	pid_t k = enter_k ? enter_k : start();
 	const char *ns[] = {"user", "mnt", "uts", "ipc", "pid"};
 	int fds[5]; char p[64];
 	for (int i = 0; i < 5; i++) { snprintf(p, sizeof p, "/proc/%d/ns/%s", k, ns[i]); if ((fds[i] = open(p, O_RDONLY | O_CLOEXEC)) < 0) die("cannot reach the sandbox"); }
@@ -1650,6 +1677,9 @@ static int winecage(const char *id, char *const *argv, const char *file)
 	int ll = cf_landlock(w.r, w.n, "", 0, 0, NULL);
 	if (ll == 1) { fprintf(stderr, "rudolf: refused: this kernel has no Landlock, so the Windows program cannot be kept to its Wine folder\n"); return -1; }
 	if (ll) { fprintf(stderr, "rudolf: refused: the Windows program could not be kept to its Wine folder (%s)\n", strerror(errno)); return -1; }
+	int wd = wc_desktop(prefix, strrchr(WC_HOME, '/') + 1, e, n);   /* (1.6.5: a Desktop of Wine's own, where a setup may put its shortcut) */
+	if (wd > 0) fprintf(stderr, "rudolf: the Desktop of Windows programs is a folder of Wine's C: drive now (users/rudolf/Desktop in it); what was saved on yours is still there\n");
+	else if (wd < 0) fprintf(stderr, "rudolf: Wine's own Desktop folder could not be made (%s): an installer's shortcut on the desktop may be refused\n", strerror(errno));
 	int picked = 0; for (int i = 0; i < n; i++) picked += !strcmp(e[i].prefix, prefix);
 	fprintf(stderr, "rudolf: this Windows program may use its Wine folder (%s)%s%d more folder%s; the rest of your files are refused: "
 		"Settings > Apps > Linux gives it another\n", prefix, picked ? " and " : " and ", picked, picked == 1 ? "" : "s");
@@ -2251,6 +2281,8 @@ int main(int argc, char **argv)
 	if (!strcmp(c, "runfile")) { if (argc < 4) die("runfile appimage|bin FILE"); return cmd_runfile(argv[2], argv[3]); }
 	if (!strcmp(c, "keepfile")) { if (argc < 4) die("keepfile FILE NAME"); return cmd_keepfile(argv[2], argv[3]); }
 	if (!strcmp(c, "devices")) return cmd_devices();
+	if (!strcmp(c, "services")) return cmd_services();   /* 1.6.5: for Task Manager (rudolf-svchook.h) */
+	if (!strcmp(c, "service")) return cmd_service(argc - 2, argv + 2);
 	if (!strcmp(c, "debs")) {   /* 1.6.4 Part 9, item 4 (rpk runs it) */
 		int r = debs_sync(1);
 		if (installed() && !access(ROOT "/usr/bin/wine-stable", X_OK) && !gecko_there()) wine_addons();   /* (Wine just installed by it) */
