@@ -15,6 +15,8 @@ What is written down, and where. The disc's own files are for someone building o
 ## How the system works
 
 - `secure-boot.md` — starting on UEFI computers with Secure Boot on, and what to do when a part of it has to change.
+- `measured-boot-1.6.5.md` — the design of full measured boot for the encrypted disk (1.6.5 Part 1): what the TPM is told on each
+  way of starting, as measured, and what is to be built.
 - `security-keys.md` — the keys that unlock an account's files (1.6.1).
 - `website-data-key.md` — the key that protects Oracle's websites (1.6.1).
 - `system-reports.md` — how a report made in Rudolf OS reaches this repository.

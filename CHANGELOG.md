@@ -997,6 +997,7 @@ Every change, newest first, for those who build and check Rudolf OS.
   alone and no higher than its settings ask. Measured in QEMU at the chip: a program that asks for very little delay (2.5 ms) had short
   gaps in 20 of 30 plays before and in 2 of 15 after. After Task Manager's Restart sound the priority is an ordinary one, as
   before, until the computer starts again. (The crackle heard in Chromium mode could not be reproduced: it is still open.)
+- **Full measured boot for the encrypted disk, the design** (1.6.5 Part 1, step 1, task MB; `docs/measured-boot-1.6.5.md`). No program is changed and nothing can be turned on yet. What the TPM is told on each way Rudolf OS starts was measured in QEMU with the releases' own start-up files, and the policy for the disk's key was tried against a TPM in software. Two checks measure it again (`pcr165_q.py`, `pcrpol165_t.py`; `measured-boot-check.yml`).
 
 ## 1.6.4 (2026-12-25, release 2026122510)
 Summary: Full-disk encryption, USB devices held while the screen is locked, a File Explorer that reaches phones, clouds and other drives, folder sharing, Personalize, game controllers, DVDs and CDs, RAR and 7-Zip, and data-loss fixes.
