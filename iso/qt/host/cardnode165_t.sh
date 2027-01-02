@@ -53,6 +53,7 @@ rd open; hold 1006 thread; A=$HP; ls -l /proc/$A/fd | grep -q card0 && echo "  (
 rd open; setpriv --reuid 1000 --regid 1000 --clear-groups tail -f /dev/null & X=$!; setpriv --reuid 960 --regid 960 --clear-groups tail -f /dev/null & Y=$!; PIDS="$PIDS $X $Y"
 hold 1005 socket; A=$HP; rd free; r=$?; alive $A; b=$?; alive $X && alive $Y; c=$?; ok "10. ...one that hid it in a socket nobody reads: every program of the accounts ended, the desktop's and the system's users' not" $([ $r = 4 ] && [ $b != 0 ] && [ $c = 0 ]; echo $?) "$r $b $c $(cat $T/err)"
 python3 -I $T/hold.py fd > $T/h.root & A=$!; PIDS="$PIDS $A"; rest 1; (rest 1; kill -9 $A) & rd free; r=$?; ok "11. a program of root's that has it (Xorg ending) is waited for, not ended by this" $([ $r = 0 ]; echo $?) "$r $(cat $T/err)"
+rd open; hold 962 fd; A=$HP; rd free; r=$?; alive $A; b=$?; ok "11b. the X server's own user's (962, on its way out) is ended, and is no take-over" $([ $r = 0 ] && [ $b != 0 ] && [ ! -s $T/err ]; echo $?) "$r $b $(cat $T/err)"
 # the session's part, its own lines, with stand-ins
 sed -n '/^cards_free() {/,/^}/p' $SYS/root/usr/lib/rudolf/session > $T/cf; grep -q 'cards free' $T/cf || echo "FAIL the session's lines not found"
 cat > $T/s.sh <<'C'
@@ -66,6 +67,6 @@ touch /run/rudolf/cards-open; a=$(sess 0 ""); ok "13. ...after Xorg: looked at; 
 a=$(sess 4 ""); ok "14. ...somebody had: in the health log" $(echo "$a" | grep -q 'H --health security a program took'; echo $?) "$a"
 a=$(sess 1 1); ok "15. ...somebody still has: said, with what to do" $(echo "$a" | grep -q 'H --health security another program still'; echo $?) "$a"
 S=$SYS/root/usr/lib/rudolf/session; line() { grep -n "$1" $S | head -1 | cut -d: -f1; }
-a="$(sed -n '/^start_soft() {/,/^}/p' $S | grep -n 'cards_free' | cut -d: -f1) $(sed -n '/^start_soft() {/,/^}/p' $S | grep -n 'Xvfb :0' | cut -d: -f1)"; ok "16. the session closes them before the software display starts" $(set -- $a; [ "$1" -lt "$2" ]; echo $?) "$a"
+a="$(sed -n '/^start_soft() {/,/^}/p' $S | grep -n 'cards_free' | cut -d: -f1) $(sed -n '/^start_soft() {/,/^}/p' $S | grep -n 'xvfb_go' | cut -d: -f1)"; ok "16. the session closes them before the software display starts" $(set -- $a; [ "$1" -lt "$2" ]; echo $?) "$a"
 a=$(sed -n '/^display_restart() {/,/^}/p' $S | sed -n 's/.*cards closed.*/closed/p; s/.*; kill \$XPID.*/kill/p; s/^	display_up$/up/p' | tr '\n' ' '); ok "17. another resolution: closed before Xorg is ended" $([ "$a" = "closed kill up " ]; echo $?) "$a"
 echo "$P passed, $F failed"; [ $F = 0 ]

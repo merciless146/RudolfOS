@@ -56,6 +56,8 @@ static void give_screen(int soft)
  *                  in between, and one that did may do so again later, which nothing in the kernel shows. Exit status 0; 4 a program was driving a
  *                  card and is gone; 1 one still is */
 #define CARDS_OPEN DISP_RUN "/cards-open"
+#define CARDS_XORG DISP_RUN "/cards-xorg"   /* (Xorg is starting as its own user, which has the cards until they are open: rudolf-display-xuser.inc; udev's rule keeps to it) */
+#define XORG_UID 962
 #ifndef CARD_DIR
 #define CARD_DIR "/dev/dri"
 #endif
@@ -111,12 +113,16 @@ static int end_holders(const card_t *c, int all)
 	if (d) closedir(d);
 	return n;
 }
+static int end_all(uid_t uid);
 static int cards_cmd(const char *how)
 {
 	card_t c[16]; int n, rc = 0, open_ = !strcmp(how, "open"), free_ = !strcmp(how, "free");
 	if (geteuid() || (!open_ && !free_ && strcmp(how, "closed"))) return 2;
 	/* (the word first, for udev; then what is there) */
 	if (open_) { int f = open(CARDS_OPEN, O_WRONLY | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0644); if (f >= 0) close(f); } else unlink(CARDS_OPEN);
+	unlink(CARDS_XORG);
+	/* (the X server as its own user has gone: what is left of it is on its way out, never a program that took the card) */
+	if (free_) end_all(XORG_UID);
 	n = cards(c, 16);
 	for (int i = 0; i < n; i++) if (chown(c[i].p, 0, open_ ? 44 : 0) || chmod(c[i].p, open_ ? 0666 : 0600)) { fprintf(stderr, "rudolf-display: %s: %s\n", c[i].p, strerror(errno)); if (!free_) rc = 1; }
 	int was[16], who = 0; for (int i = 0; free_ && i < n; i++) was[i] = card_taken(&c[i]);   /* (each looked at before anybody is ended: one program can have several) */
@@ -156,7 +162,7 @@ static int end_all(uid_t uid)
 {
 	for (int i = 0; i < 200; i++) {
 		pid_t p = fork();
-		if (p == 0) { if (setgroups(0, NULL) || setresgid(disp_gid, disp_gid, disp_gid) || setresuid(uid, uid, uid)) _exit(1); kill(-1, SIGKILL); _exit(0); }
+		if (p == 0) { if (setgroups(0, NULL) || setresgid(uid, uid, uid) || setresuid(uid, uid, uid)) _exit(1); kill(-1, SIGKILL); _exit(0); }
 		if (p > 0) { int st; while (waitpid(p, &st, 0) < 0 && errno == EINTR) {} }
 		if (!any_left(uid, 1)) return 0;
 		usleep(5000);
