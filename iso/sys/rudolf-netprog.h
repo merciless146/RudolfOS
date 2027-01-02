@@ -7,6 +7,7 @@
  *   - the confinement, for good: Landlock (the name service's files, TCP to one port and DNS's), seccomp (a list of calls), no capabilities.
  * Header only. Before it is included the program has die(), `quitting`, and defines NP_NAME (its name in its errors), NP_AGENT (its name to
  * servers); NP_CALLS (calls it needs besides), NP_TEST_CA (a test build's variable for its own authority) and NP_ROOT_OK (a test build) may be.
+ * NP_NO_HTTP: no libcurl and no JSON here, the confinement alone (1.6.5 Part 12: rudolf-mail speaks IMAP and SMTP, to two ports: confine_ports).
  *
  * Copyright (C) 2026 Rudolf OS contributors. GPL-2.0-or-later.
  */
@@ -30,6 +31,7 @@
 #include <sys/ioctl.h>
 #include "rudolf-confine.h"
 
+#ifndef NP_NO_HTTP
 /* ---------------------------------------------------------------- HTTP (libcurl, loaded before the confinement) */
 typedef void CURL; struct curl_slist;
 struct curl_blob { void *data; size_t len; unsigned int flags; };
@@ -175,6 +177,7 @@ static int jstr_read(const char **c, char *o, size_t on)
 	*c = x + 1; if (on) o[k < on ? k : on - 1] = 0;
 	return bad || k >= on ? -1 : 0;
 }
+#endif   /* (NP_NO_HTTP) */
 /* ---------------------------------------------------------------- the confinement */
 #ifndef __NR_clone3
 #define __NR_clone3 435
@@ -250,10 +253,10 @@ static int seccomp_install(void)
 	if (!syscall(SYS_seccomp, SECCOMP_SET_MODE_FILTER, SECCOMP_FILTER_FLAG_LOG, &fp)) return 0;
 	return syscall(SYS_seccomp, SECCOMP_SET_MODE_FILTER, 0, &fp) ? -1 : 0;
 }
-/* Landlock: the name service's files read, nothing else of the file system; TCP only to PORT and DNS's (ABI 4: the kernel's own
+/* Landlock: the name service's files read, nothing else of the file system; TCP only to the PORTs and DNS's (ABI 4: the kernel's own
    rules for ports; an older kernel: files only, said) */
 struct cf_ll_port { uint64_t allowed; uint64_t port; } __attribute__((packed));
-static int landlock(int port)
+static int landlock(const int *port, int np)
 {
 	int abi = cf_landlock_abi(); if (abi <= 0) return 1;
 	uint64_t fs = cf_fs_handled(abi);
@@ -268,13 +271,12 @@ static int landlock(int port)
 		if (e) { close(rs); return -1; }
 	}
 	if (abi >= 4) {
-		uint64_t ports[2] = { (uint64_t)port, 53 };
-		for (int i = 0; i < 2; i++) { struct cf_ll_port pr = { CF_NET_CONNECT, ports[i] }; if (syscall(__NR_landlock_add_rule, rs, 2 /* LANDLOCK_RULE_NET_PORT */, &pr, 0)) { close(rs); return -1; } }
+		for (int i = 0; i <= np; i++) { struct cf_ll_port pr = { CF_NET_CONNECT, i < np ? (uint64_t)port[i] : 53 }; if (syscall(__NR_landlock_add_rule, rs, 2 /* LANDLOCK_RULE_NET_PORT */, &pr, 0)) { close(rs); return -1; } }
 	}
 	int rc = (int)syscall(__NR_landlock_restrict_self, rs, 0); int e = errno; close(rs); errno = e;
 	return rc ? -1 : abi >= 4 ? 0 : 2;
 }
-static void confine(int port)
+static void confine_ports(const int *port, int np)
 {
 	struct rlimit z = { 0, 0 }, mem = { 1536ULL << 20, 1536ULL << 20 }, files = { 256, 256 };
 	setrlimit(RLIMIT_CORE, &z); setrlimit(RLIMIT_AS, &mem); setrlimit(RLIMIT_NOFILE, &files);
@@ -284,10 +286,11 @@ static void confine(int port)
 	if (!geteuid()) die("refusing to talk to the network as root (its starter gives it a user of its own)");
 #endif
 	cf_caps_bound(0); cf_caps(0);
-	int ll = landlock(port);
+	int ll = landlock(port, np);
 	if (ll < 0) die("could not confine itself (Landlock: %s)", strerror(errno));
 	if (ll == 1) fprintf(stderr, NP_NAME ": this kernel has no Landlock: confined by seccomp alone\n");
 	if (ll == 2) fprintf(stderr, NP_NAME ": this kernel's Landlock has no network rules: any TCP port may be reached\n");
 	if (seccomp_install()) die("could not confine itself (seccomp: %s)", strerror(errno));
 }
+static __attribute__((unused)) void confine(int port) { confine_ports(&port, 1); }
 #endif

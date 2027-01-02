@@ -1,0 +1,33 @@
+# 1.6.5 (docs/plan-1.6.5.md Part 12, items 1 and 8): Dasher's mail helper, rudolf-mail, against stand-in servers with TLS and a real Dovecot, all on the
+# runner. Checks only, nothing published; no real mail, nothing is sent anywhere.
+#   host:  what it should do, every way a server or a line misbehaves, a message sent once, its confinement (iso/qt/host/mail165_t.sh), each protection
+#          taken out in turn (MAIL_MUT=1), and what it reads of a server's fuzzed with ASan and UBSan (mailfuzz165_t.sh)
+# rudolf-oauth and rudolf-davfs, which share rudolf-netprog.h, have "Shared sign-in".
+name: Dasher's mail helper
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+    paths: ['iso/sys/rudolf-mail.c', 'iso/sys/rudolf-netprog.h', 'iso/sys/rudolf-confine.h', 'iso/sys/rudolf-root.h', 'iso/qt/host/mail165_t.*', 'iso/qt/host/mailfuzz165_t.sh', 'iso/qt/host/fuzz/mail_fuzz.c',
+      'iso/qt/host/fixtures/mailserver.py', '.github/workflows/mail165-check.yml']
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
+jobs:
+  host:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Packages
+        run: sudo apt-get update -qq && sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq libssl-dev openssl dovecot-imapd clang >/dev/null
+      - name: The stand-in, every misbehaviour, and a real Dovecot (root)
+        run: sudo env "PATH=$PATH" MAIL_REAL=1 sh iso/qt/host/mail165_t.sh
+      - name: Each protection taken out in turn (root)
+        if: always()
+        run: sudo env "PATH=$PATH" MAIL_MUT=1 sh iso/qt/host/mail165_t.sh
+      - name: What is read of a server, fuzzed
+        if: always()
+        run: FUZZ_SECONDS=120 sh iso/qt/host/mailfuzz165_t.sh
