@@ -5145,17 +5145,25 @@ static void cm_measure(cairo_t *cr)
 	if (CMTITLE[0]) w = fmax(w, fmin(260, 40 + css_width(cr, CMTITLE, UIFAM, 600, 12)));
 	for (int i = 0; i < NCMI; i++) { CMI *m = &CMIT[i]; h += cm_row_h(m); if (m->sep) continue;
 		w = fmax(w, 6 + 18 + 8 + css_width(cr, m->label, UIFAM, 400, 13) + (m->key[0] ? 8 + 14 + cm_kbd_w(cr, m->key) : 0) + 10); }   /* (1.6.5, track A2 item 21: a row with no key has no pill, nor its room) */
-	CMIW = w; CMBW = w + 8 + 2; CMBH = h + 8 + 2;
+	double cw = S.hc ? 4 : 2;   /* (html.hc .ctx: a 2 px border, 2 px thicker on each side) */
+	CMIW = w; CMBW = w + 8 + cw; CMBH = h + 8 + cw;
 }
+/* (the inside of the menu's box: its border and 4 px of padding) */
+static double cm_in(void) { return 4 + (S.hc ? 2 : 1); }
 static int CM_LATE;      /* (rows the page adds after placing its menu) */
 static gboolean cm_draw(GtkWidget *wd, cairo_t *cr, gpointer d)
 {
 	(void)wd; (void)d; if (CMBG) { gdk_cairo_set_source_pixbuf(cr, CMBG, 0, 0); cairo_paint(cr); }
 	lp_draw_clip(cr, CMWIN, CMWX, CMWY);   /* (Part 17b: opening) */
 	cairo_translate(cr, -CMWX, -CMWY); cairo_scale(cr, Z, Z); int dark = menu_dark();
-	const char *wb, *wtb, *wbd; wt_names(&wb, &wtb, &wbd); Box b; memset(&b, 0, sizeof b); b.bg = cx(wb, 1); b.bw = 1; b.bc = cx(S.hc ? bdcol() : wbd, 1); b.rad = 8; shd_add(&b, 0, 10, 26, cx("#000000", .3), 0);
+	const char *wb, *wtb, *wbd; wt_names(&wb, &wtb, &wbd); Box b; memset(&b, 0, sizeof b); b.bg = cx(wb, 1); b.bw = 1; b.bc = cx(wbd, 1); b.rad = 8; shd_add(&b, 0, 10, 26, cx("#000000", .3), 0);
+	hc_edge(&b);   /* (styles25.css html.hc .ctx: a 2 px white border) */
 	box_paint(cr, CMX, CMY, CMBW, CMBH, &b);
-	RGBA ink = cx(dark ? "#e2e8f0" : "#000000", 1); double x = CMX + 5, y = CMY + 5;
+	/* (html.hc :focus-visible: the menu is focused, its 3 px #ff0 outline 2 px outside the edge, as the page's) */
+	if (S.hc) { double ax = CMX, ay = CMY, aw = CMBW, ah = CMBH; snap(&ax, &ay, &aw, &ah); double og = 2, ow = 3;
+		rrect(cr, ax - og - ow, ay - og - ow, aw + 2 * (og + ow), ah + 2 * (og + ow), 8 + og + ow); rrect(cr, ax - og, ay - og, aw + 2 * og, ah + 2 * og, 8 + og);
+		cairo_set_fill_rule(cr, CAIRO_FILL_RULE_EVEN_ODD); srca(cr, cx("#ffff00", 1)); cairo_fill(cr); cairo_set_fill_rule(cr, CAIRO_FILL_RULE_WINDING); }
+	RGBA ink = cx(dark ? "#e2e8f0" : "#000000", 1); double x = CMX + cm_in(), y = CMY + cm_in();
 	if (CMTITLE[0]) { css_text(cr, CMTITLE, UIFAM, 600, 12, x + 30, y + 4, 14, cx("#6b7280", 1), CMIW - 40); y += 22; }
 	for (int i = 0; i < NCMI; i++) { CMI *m = &CMIT[i];
 		if (m->sep) { double lx = x, ly = y + 3, lw = CMIW, lh = 1; snap(&lx, &ly, &lw, &lh); cairo_rectangle(cr, lx, ly, lw, fmax(1, lh)); srca(cr, cx(bdcol(), 1)); cairo_fill(cr); y += 7; continue; }
@@ -5177,8 +5185,8 @@ static gboolean cm_draw(GtkWidget *wd, cairo_t *cr, gpointer d)
 }
 static int cm_at(double px, double py)
 {
-	double x = (px + CMWX) / Z, y = (py + CMWY) / Z, ry = CMY + 5 + (CMTITLE[0] ? 22 : 0);
-	if (x < CMX + 5 || x >= CMX + 5 + CMIW) return -1;
+	double x = (px + CMWX) / Z, y = (py + CMWY) / Z, in = cm_in(), ry = CMY + in + (CMTITLE[0] ? 22 : 0);
+	if (x < CMX + in || x >= CMX + in + CMIW) return -1;
 	for (int i = 0; i < NCMI; i++) { double h = cm_row_h(&CMIT[i]); if (!CMIT[i].sep && y >= ry && y < ry + h) return i; ry += h; }
 	return -1;
 }
@@ -12013,8 +12021,8 @@ static void state_write(void)
 	g_string_append(s, "sounds"); for (int i = 0; i < SNDN; i++) g_string_append_printf(s, " %s:%d", SNDK[i], SND_PLAYED[i]); g_string_append_c(s, '\n');   /* (report 2) */
 	/* (the page's menu and dialogs as the shell shows them) */
 	if (CMWIN && gtk_widget_get_visible(CMWIN)) { g_string_append_printf(s, "cmenu %d %d %d %d %s\n", (int)lround(CMX * Z), (int)lround(CMY * Z), (int)lround(CMBW * Z), (int)lround(CMBH * Z), CMTITLE[0] ? CMTITLE : "-");
-		double ry = CMY + 5 + (CMTITLE[0] ? 22 : 0); for (int i = 0, k = 0; i < NCMI; i++) { if (!CMIT[i].sep && CMIT[i].icon[0]) g_string_append_printf(s, "cmicon %d %s\n", k, CMIT[i].icon); if (!CMIT[i].sep) k++; }
-		for (int i = 0; i < NCMI; i++) { if (!CMIT[i].sep) g_string_append_printf(s, "cmitem %d %d %d %s|%s\n", (int)lround((CMX + 5 + 50) * Z), (int)lround((ry + 12) * Z), CMIT[i].dis, CMIT[i].act, CMIT[i].label); ry += cm_row_h(&CMIT[i]); }
+		double ry = CMY + cm_in() + (CMTITLE[0] ? 22 : 0); for (int i = 0, k = 0; i < NCMI; i++) { if (!CMIT[i].sep && CMIT[i].icon[0]) g_string_append_printf(s, "cmicon %d %s\n", k, CMIT[i].icon); if (!CMIT[i].sep) k++; }
+		for (int i = 0; i < NCMI; i++) { if (!CMIT[i].sep) g_string_append_printf(s, "cmitem %d %d %d %s|%s\n", (int)lround((CMX + cm_in() + 50) * Z), (int)lround((ry + 12) * Z), CMIT[i].dis, CMIT[i].act, CMIT[i].label); ry += cm_row_h(&CMIT[i]); }
 		g_string_append_printf(s, "cmlit %s\n", CMHOV >= 0 && CMHOV < NCMI ? CMIT[CMHOV].label : "-"); }
 	g_string_append_printf(s, "dialog %s %s|%s\n", DGK == DLG_RENAME ? "rename" : DGK == DLG_OPENWITH ? "openwith" : "-", DGK ? DGNAME : "-", DGMSG); g_string_append_printf(s, "dialognew %s\ndialogval %s|%d\n", DGK == DLG_RENAME && DGNEW[0] ? DGNEW : "-", DGK == DLG_RENAME ? DGVAL : "-", DGBUSY);
 	for (int i = 0; DGK && i < NDGB; i++) g_string_append_printf(s, "dgbtn %d %d %d\n", i, (int)lround((DGB[i].x + DGB[i].w / 2) * Z), (int)lround((DGB[i].y + DGB[i].h / 2) * Z));

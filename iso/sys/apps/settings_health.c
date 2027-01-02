@@ -141,7 +141,7 @@ static void rows_sec(void)
 	if (u && jb(u, "on") && us && rui_jtype(us) == 4) { const char *bad = set_jstr(u, "moveFailed", ""); char *t;
 		if (*bad) t = g_strdup_printf("The files of %s could not all be given to its own Linux user: they stay readable to the account, and it is tried again at the next start (see the events).", bad);
 		else t = g_strdup_printf("Each account's Linux apps run as its own Linux user (%d account%s), so one account's apps cannot read another's files.", rui_jlen(us), rui_jlen(us) == 1 ? "" : "s");
-		Cell *c = p_r2("Accounts' Linux users"); p_r2_mt(c, 6); { GtkWidget *m = c_msg_m(c, t, 0, 0, 0); if (*bad) g_object_set_data(G_OBJECT(m), "set-color", "#b91c1c"); } g_free(t); }   /* (a div: its words wrap) */
+		Cell *c = p_r2("Accounts' Linux users"); p_r2_mt(c, 6); { GtkWidget *m = c_msg_m(c, t, 7, 0, 0); if (*bad) g_object_set_data(G_OBJECT(m), "set-color", "#b91c1c"); } g_free(t); }   /* (a div: its words wrap) */
 	rui_jfree(u);
 }
 

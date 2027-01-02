@@ -27,11 +27,14 @@ const calls = () => { try { return fs.readFileSync(path.join(D, 'calls'), 'utf8'
 const env0 = () => { const e = Object.assign({}, process.env, {DISPLAY: DSP, RUI_BASE: BASE, LC_ALL: 'C.UTF-8', NO_AT_BRIDGE: '1', TZ: 'UTC'}); for (const k of ['http_proxy', 'https_proxy', 'HTTP_PROXY', 'HTTPS_PROXY']) delete e[k]; return e };
 const sh = c => cp.execSync(c, {env: env0()}).toString();
 const px = (a, b, ra, rb, out) => JSON.parse(cp.execSync(`python3 ${path.join(__dirname, 'pxdiff.py')} ${a} ${b} ${ra.join(',')} ${rb.join(',')} ${TOL} ${out} 1`, {env: Object.assign({}, process.env, {PXDIFF_MAP: '1', PXDIFF_AA: '1'})}).toString());
-const MODES = {light: {dm: 'light', darkui: true, accent: '#2563eb'}, dark: {dm: 'dark', darkui: true, accent: '#2563eb'}, 'light-green': {dm: 'light', darkui: true, accent: '#16a34a'}, 'dark-pink': {dm: 'dark', darkui: true, accent: '#db2777'}};
+const MODES = {light: {dm: 'light', darkui: true, accent: '#2563eb'}, dark: {dm: 'dark', darkui: true, accent: '#2563eb'}, 'light-green': {dm: 'light', darkui: true, accent: '#16a34a'}, 'dark-pink': {dm: 'dark', darkui: true, accent: '#db2777'},
+  'light-mono13': {dm: 'light', darkui: true, accent: '#2563eb', ff: 'DejaVu Sans Mono', fs: 13}, 'light-mono': {dm: 'light', darkui: true, accent: '#2563eb', ff: 'DejaVu Sans Mono', fs: 14}, 'light-wide': {dm: 'light', darkui: true, accent: '#2563eb', ff: 'DejaVu Sans', fs: 20}, 'light-runik': {dm: 'light', darkui: true, accent: '#2563eb', ff: 'Runik', fs: 13}};
 const MORE = {};
 // (the pages compared with what only a saved setting shows: Oracle › Fingerprinting's sites set to Off, each with Remove; 1.6.4 Part 17;
 //  Part 21, item 12: the preferred video formats switch on)
 const LOOKSET = {ofp: {m: 'strict', off: ['example.com', 'example.co.uk']}, oav1: true};
+/* (1.6.5 Part 16 item 8: the font modes are run when named in CASES's list or SET_FONTS=1, not in the default run of the four colours) */
+const FONTMODES = new Set(['light-mono13', 'light-mono', 'light-wide', 'light-runik']);
 let BR, GPU = '';
 // ---- the page's Settings (Chromium mode)
 // (1.6.4, docs/plan-1.6.4.md Part 22: Personalize's pages, personalize64.js's PS_SEC: the page's personalize(k) and PSW; the native one, the
@@ -1510,7 +1513,8 @@ if (process.env.SET_NOINET) SETD.net = Object.assign({}, SETD.net, {portal: {sta
   const rows = [];
   for (const mode of Object.keys(MODES)) {
     if (!only(mode) && !(ONLY || '').split(',').some(x => PAGES.includes(x))) continue;
-    if (ONLY && !only(mode) && !['light', 'dark'].includes(mode)) continue;
+    if (FONTMODES.has(mode) && !(ONLY || '').split(',').includes(mode) && process.env.SET_FONTS != '1') continue;
+    if (ONLY && !only(mode) && !['light', 'dark'].includes(mode) && !(process.env.SET_FONTS == '1' && FONTMODES.has(mode))) continue;
     const pages = PAGES.filter(k => only(mode) || only(k));
     const P = await pageShots(mode, pages), N = await natShots(mode, pages);
     { const {ctx, p} = await signin(mode); for (const k of pages) { if (!N[k + '-mid']) continue;

@@ -152,7 +152,8 @@ def css(T, dark):
     o = []
     o.append('* { all: unset; }')
     o.append(f'window, .rui-body {{ background-color: {bg}; color: {fg}; font-family: @FONT@; font-size: @FS@px; }}')
-    o.append(f'.rui-body label, .rui-body entry, .rui-body button {{ font-family: @FONT@; font-size: @FS@px; }}')
+    o.append(f'.rui-body label, .rui-body button {{ font-family: @FONT@; font-size: @FS@px; }}')
+    o.append(f'.rui-body entry {{ font-family: @FONT@; font-size: 13.3333px; }}')   # (an input's own font: the page's CSS sets only its family, as a select's)
     o.append(f'button.rui {{ background-color: {bb}; color: {bf}; border: {bw:g}px solid {bbd}; border-radius: {px(T["btn_r"]):g}px; padding: {p[0]:g}px {p[1]:g}px {p[2]:g}px {p[3]:g}px; }}')
     o.append(f'button.rui:hover {{ background-color: {hov}; border-color: {hbd}; }}')
     o.append(f'button.rui:active {{ background-color: {act}; }}')
