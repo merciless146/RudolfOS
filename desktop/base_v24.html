@@ -482,6 +482,7 @@ function promptMount(startCmd,host){
  function exec(line){const t=line.trim();if(!t||t[0]=='@')return;const [c,...a]=t.split(/\s+/),U=c.toUpperCase();
   if(U=='CD..')return C.CD(['..']);if(C[U])return C[U](a);
   for(const e of ['','.LUA','.BAT']){const p=resolve(c+e,P.cwd),n=node(p);if(typeof n=='string'&&/\.(LUA|BAT)$/.test(p.at(-1))){if(window.__sys&&/\.BAT$/.test(p.at(-1))){const g=secRunGate(n,p.at(-1));if(g)return P.print(g)}if(/\.LUA$/.test(p.at(-1)))return runLua(n,P,p.at(-1));return n.split('\n').forEach(l=>{P.print('>'+l);exec(l.replace('\r',''))})}}
+  if(typeof cmdSet=='function'&&cmdSet(P,U,a))return;   /* (1.6.5 Part 7: SETTINGS…: after the account's own programs of that name) */
   {sfx('error');P.print('Bad command or file name')}}
  i.onkeydown=e=>{if(e.key=='Enter'){P.print(pr.textContent+i.value);i.value&&P.hist.push(i.value);const v=i.value;P.hi=P.hist.length;i.value='';
    /* (1.6.4: a folder of the home not read yet is read before a command about it: home56.js) */
