@@ -26,6 +26,8 @@ const srv = http.createServer((q, s) => { let u = decodeURIComponent(q.url.split
   await p.evaluate("document.documentElement.classList.remove('hc')");
   r = await p.evaluate(`(async()=>{const W=window.__mw,e=W.el,w=()=>new Promise(r=>setTimeout(r,700));maxToggle(W);await w();devlRoom(1);await w();const a=e.getBoundingClientRect(),d=document.getElementById('desk').getBoundingClientRect();const o=[a.left,a.top-d.top,a.right,d.bottom-a.bottom];devlRoom(0);await w();const c=e.getBoundingClientRect();maxToggle(W);return {on:o,off:[c.left,c.top,c.right]}})()`);
   ok('6 maximized while the development link\'s banner comes and goes: filled both times', String(r.on) == '0,0,1280,4' && String(r.off) == '0,0,1280', r);
+  r = await p.evaluate(`(async()=>{const W=window.__mw,e=W.el,w=()=>new Promise(r=>setTimeout(r,700)),c=()=>[e,e.querySelector('.tb'),e.querySelector('.body')].map(x=>getComputedStyle(x).borderRadius).join();maxToggle(W);await w();const a=c();maxToggle(W);await w();return[a,c()]})()`);
+  ok('8 its corners are square while it is maximized (the desktop showed in them), round again after', r[0] == '0px,0px,0px' && r[1] == '8px,7px 7px 0px 0px,0px 0px 7px 7px', r);
   ok('7 no page error', !errs.length, errs);
   await b.close(); srv.close(); const n = R.filter(Boolean).length; console.log(`${n}/${R.length} passed`); process.exit(n == R.length ? 0 : 1);
 })().catch(e => { console.error(e); process.exit(1) });

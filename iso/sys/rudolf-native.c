@@ -3564,6 +3564,7 @@ static TwVars tw_vars(void)
 	return v;
 }
 static double tw_rad(void) { return !strcmp(tw_vars().st, "retro") ? 0 : 8; }
+static double win_rad(const Client *c) { return c->max || c->full ? 0 : tw_rad(); }   /* (1.6.5, the owner, 2027-01-02: a maximized window fills the screen, its corners too: the page's .win.max) */
 /* (the owner's photo of 2026-11-15: the title bar as the page lays it out for every setting, not only the defaults) the bar's
    sizes in the page's pixels, as Chromium lays out .win>.tb (a flex row, 6px 8px inside, its items centred): the window's edge
    (1 px; 2 px white with high contrast, html.hc), the title in the Font size setting (S.fs: the bar grows past 34 px for large
@@ -3615,7 +3616,7 @@ static int xshape_set(Window w, cairo_region_t *rg)
 static void frame_shape(Client *c)
 {
 	GdkWindow *g = xshape_fn() ? NULL : gdk_x11_window_foreign_new_for_display(gdk_display_get_default(), c->frame); if (!g && !xshape_fn()) return;
-	int fw = fw_of(c), fh = fh_of(c); double r = c->full ? 0 : tw_rad() * Z;
+	int fw = fw_of(c), fh = fh_of(c); double r = win_rad(c) * Z;
 	cairo_region_t *rg = cairo_region_create();
 	for (int y = 0; y < fh; y++) { double dy = y < r ? r - y - .5 : y >= fh - r ? y - (fh - r) + .5 : 0, in = dy > 0 ? r - sqrt(fmax(0, r * r - dy * dy)) : 0;
 		int x0 = (int)floor(in + .5); cairo_rectangle_int_t rc = { x0, y, fw - 2 * x0, 1 }; cairo_region_union_rectangle(rg, &rc); }
@@ -3670,7 +3671,7 @@ static cairo_surface_t *frame_surface(Client *c)
 	if (c->csd) return csd_frame_surface(c);
 	int fw = fw_of(c), fh = fh_of(c), act = c == FOCUS && !FS_INACT; TwVars V = tw_vars(); const char *st = V.st; TwGeom G = tw_geom(); double eb = BW / Z, TB = (TH - BW) / Z;   /* (the edge and the bar on whole pixels of the screen, as Chromium snaps them under the display scaling) */
 	cairo_surface_t *sf = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, fw, fh); cairo_t *cr = cairo_create(sf);   /* (drawn aside, then filtered as the page is: cb_filter) */
-	cairo_scale(cr, Z, Z); double W = fw / Z, H = fh / Z, R = tw_rad();   /* (maximised too: the page's .win.max keeps its corners) */
+	cairo_scale(cr, Z, Z); double W = fw / Z, H = fh / Z, R = win_rad(c);
 	/* the window: its edge and its white */
 	/* (second run, N27) the page's html.dark .win: #0f172a with a #334155 edge, the other windows' bars #1e293b with #cbd5e1 writing;
 	   (the owner's photo) Oracle's window too, which is the page's window on Standard; high contrast: a 2 px white edge (html.hc .win) */
@@ -3762,7 +3763,7 @@ static cairo_surface_t *csd_frame_surface(Client *c)
 	int fw = fw_of(c), fh = fh_of(c); double eb = BW / Z; const char *wb, *wtb, *wbd; wt_names(&wb, &wtb, &wbd);   /* (1.6.3 Part 36: the theme's colours when it colours the windows) */
 	cairo_surface_t *sf = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, fw, fh); cairo_t *cr = cairo_create(sf); cairo_scale(cr, Z, Z);
 	srca(cr, cx(wb, 1)); cairo_paint(cr);
-	Box win; memset(&win, 0, sizeof win); win.bg = cx(wb, 1); win.bw = eb; win.bc = S.hc ? cx("#ffffff", 1) : cx(wbd, 1); win.rad = tw_rad();
+	Box win; memset(&win, 0, sizeof win); win.bg = cx(wb, 1); win.bw = eb; win.bc = S.hc ? cx("#ffffff", 1) : cx(wbd, 1); win.rad = win_rad(c);
 	box_paint(cr, 0, 0, fw / Z, fh / Z, &win); cairo_destroy(cr); cb_filter(sf); return sf;
 }
 /* the windows' shadows, on the desktop beneath them (0 10px 28px rgba(0,0,0,.28)). 1.6.5 Part 6, item 3: which windows have one is kept as it was drawn, and only where
@@ -3772,10 +3773,10 @@ typedef struct { int k, x, y, w, h, zero; double r; } WinSh;   /* (k: its monito
 static WinSh WSH[WINSH]; static int NWSH; static guint WSHT;
 static int winsh_list(WinSh *o)
 {
-	if (!WM_OK || LOCKED || comp_shading()) return 0; int n = 0; double r = tw_rad() * Z;
+	if (!WM_OK || LOCKED || comp_shading()) return 0; int n = 0;
 	for (GList *l = CLIENTS; l && n < WINSH; l = l->next) { Client *c = l->data; if (c->min || c->full || c->hidden || c->trans || c->lpclip) continue;   /* (a maximised window's too, as the page's .win.max; none while a transition shows part of it, as the page's clip-path cuts its box-shadow: 1.6.3 Part 8, item 2) */
 		if (c->off) continue;   /* (another workspace's; 1.6.1 Part 1: each monitor's own windows) */
-		o[n++] = (WinSh){ NMON > 1 ? mon_k(c) : 0, c->x, c->y, fw_of(c), fh_of(c), 0, r }; }
+		o[n++] = (WinSh){ NMON > 1 ? mon_k(c) : 0, c->x, c->y, fw_of(c), fh_of(c), 0, win_rad(c) * Z }; }
 	return n;
 }
 /* around the window, not under it: what comes to light there the X server asks for itself. But not from under a window whose picture it keeps (comp_ref: the overview's, a preview's; the

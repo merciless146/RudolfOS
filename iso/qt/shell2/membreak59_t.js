@@ -30,6 +30,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok('2. the rows: programs, file cache, kernel, graphics, the SSD\'s buffer, other (compressed memory left out when empty)', ['Programs and web pages', 'Files in memory (cache)', 'Kernel', 'Graphics', 'SSD buffer', 'Other drivers and kernel'].every(n => names.includes(n)) && !names.includes('Compressed memory'), names);
   ok('3. the SSD\'s buffer is named and sized (64 MB) and says what it is', rows.some(r => r[0] == 'SSD buffer' && /64/.test(r[1]) && /borrows/.test(r[2])));
   ok('4. what cannot be itemised says why (protected system), and what it mostly is', rows.some(r => r[0] == 'Other drivers and kernel' && /Secure Boot/.test(r[2]) && /graphics driver/.test(r[2])));
+  const of = n => (rows.find(r => r[0] == n) || [])[1] || '';
+  ok('4b. (1.6.5) the cache without what cannot be given back, which has a row of its own, and what Linux keeps free (free + cache - shared - available)', /^1016(\.0+)? MB/.test(of('Files in memory (cache)')) && /^45(\.0+)? MB/.test(of('Temporary files in memory')) && /^207(\.0+)? MB/.test(of('Kept free by Linux')), rows);
   ok('5. the note gives used and available', /used; .* is available/.test(await q("document.querySelector('.win.act .tmmem .msg').textContent")));
   await q("(()=>{document.querySelector('.win.act .tmccb').click();return 1})()"); await wait(500);
   ok('7. Clear cache: asks rudolfd (POST memory/dropcache) and says how much is free now', drops.join() == 'POST' && /Cleared: 612/.test(await q("document.querySelector('.win.act .tmcc .msg').textContent")), drops);
