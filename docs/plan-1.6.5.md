@@ -966,7 +966,7 @@ neither network nor password; rudolfd passes requests on and reads no mail. What
 **Who does what**
 | | what it has | what it never has |
 |---|---|---|
-| `rudolf-mail run`, one for each mail account (user `rmail`, **962**) | that account's password (or token), the network to its two ports | another account's password, a file (from item 3 on: its own mail folder), a look into a message |
+| `rudolf-mail run`, one for each mail account (user `rmail`, **963**; 962 is the X server's, docs/xorg-rootless-1.6.5.md) | that account's password (or token), the network to its two ports | another account's password, a file (from item 3 on: its own mail folder), a look into a message |
 | `rudolf-mail read` (item 4; the same user) | the mail folder to read, one message at a time | the network, a password, anything to write |
 | The keeper (root's, `accounts mail-open`, as the clouds' and the sign-in's are) | the password from the keyring, for as long as handing it over takes; the folder's descriptor | what a server or a message says |
 | rudolfd (`rudolfd-mail.inc`, step 2) | its token, peer check and confinement; whose account it is; short JSON answers | a password but on its way in, a message's own text unparsed |
@@ -1105,6 +1105,8 @@ a current one mounts. Its confinement cannot be written without running it, so n
 2. **How it connects, measured first.** Either `rclone serve webdav` on a socket, which `rudolf-davfs` mounts as it does a
    WebDAV folder today (rclone never touches FUSE), or rclone's own mount through a FUSE descriptor the drives helper opened
    (`mount2` may take one; 1.60.1's could not). The choice and why are written here before item 3.
+   **Measured and chosen (Claude, task GD, 2027-01-02): `rclone serve webdav` on a socket it is handed open, without its own store of files, asked by
+   `rudolf-davfs`, and the token in a file without a name, in memory.** See "How rclone connects: measured" at this part's end.
 3. **The package's way in (Claude; security-critical).** `rpk` gets a kind `rclone`, as DVD playback's has: the package is checked,
    and the binary checked again and put in a place only root can write, never where an account can run it.
 4. **rclone confined (Claude; security-critical).** A user of its own (**959**: the 958 first meant for it is `unarc`'s since 1.6.4's
@@ -1121,6 +1123,51 @@ a current one mounts. Its confinement cannot be written without running it, so n
   is decided; give them new instructions before turning them on again: their present ones are 1.6.4's.
 - **Owner's checklist:** a Google Drive, a OneDrive and a Dropbox account, each added, a file opened, saved and deleted, then
   removed.
+
+#### How rclone connects: measured (item 2; Claude, 2027-01-02)
+**What was run.** rclone v1.76.1 (2026-12-09, the newest), the official `linux-amd64` release from its GitHub release page, in a session's own workspace, as item 1a says. Before it
+ran: the signature on `SHA256SUMS` good, by `FBF737ECE9F8AB18604BD2AC93935E02FF3B54FA` (the fingerprint rclone.org/release_signing gives), and the archive's SHA-256 as signed there,
+`76e009a1d5d9325eeec3f9e0f6140c48f7b06a8cc66cec4d8ce8f1024ffa6c31`. 32 MB to download, 85 MB unpacked (this part's first lines say about 60). `iso/qt/host/gd165_connect.py` runs it as the
+user 959 in a network of its own, where the services' names lead to stand-ins for the three (`fixtures/bigclouds.py`); no real service, account or ID was used. The times are those of a stand-in
+on the same computer: they compare the ways, they do not foretell a real service's.
+
+| | Drive | OneDrive | Dropbox | A failed save (full, cut off, no network) | A file changed in its middle |
+|---|---|---|---|---|---|
+| `serve webdav`, no room on disk | all | **nothing over 100 KB** | all | told; the old file whole | (`rudolf-davfs` does it) |
+| **`serve webdav`, room for short-lived files** | all | all | all | **told; the old file whole, also a minute later; nothing left on disk** | **yes, through `rudolf-davfs`** |
+| `serve webdav`, rclone's own store (`--vfs-cache-mode writes`, `--vfs-write-back 0`) | all | all | all | told, **but the folder shows the unsaved file and it is sent later all the same** | (as above) |
+| `mount2` on a handed `/dev/fuse`, no room | all | **nothing over 100 KB** | all | told; the old file whole | **refused** |
+| `mount2`, room for short-lived files | all | all | all | told; the old file whole | **refused** |
+| `mount2`, rclone's own store | all | all | all | **not told, in any of 18 tries**: the close is answered before the file is sent, and it is sent later all the same | taken, sent later |
+
+- **So `serve webdav`.** rclone 1.76.1's `mount2` does take a mounted descriptor (`/dev/fd/N`), unlike 1.60.1's. But without its store it refuses to change a file in its middle (many programs save so), and with it
+  a save that failed is not told, which item 7 and "a file in a cloud is never lost" rule out. `rudolf-davfs` has both right already, with its files without a name in the account's own encrypted folder. rclone then also never
+  touches FUSE, which makes item 4's lists shorter. **The real `rudolf-davfs`, unchanged, works on top of it** with all three (over HTTPS on this computer for the test).
+- **The socket** is opened by the starter and handed over (`LISTEN_FDS=1`, `LISTEN_PID`), so rclone opens no port. `rudolf-davfs` has to learn to ask over such a socket: today it speaks HTTPS to a host only.
+- **The token in memory, and a new one while it runs: yes** (the design's open question: rclone never needs the renewal token). `--config /proc/self/fd/N`, where N is a memfd the starter keeps too. rclone looks at the file's time each time it wants a
+  setting: with the access token alone in it and no renewal token, it reads the file again when the time written beside the token is over (10 s early), and uses the new one without starting again. The file is read-only for
+  rclone (0444), and can still be opened under Landlock. Looked for in the command line, the environment, the log and every file: not found.
+- **Cost:** ready in 0.15 to 0.3 s; 80 to 110 MB at its highest, 25 to 30 MB of it its own (the rest is the program's file); 2,000 files listed with 3 or 4 requests; gone within 0.05 s of being told to stop.
+
+**What item 4 has to do about what was found**
+1. **A "404" from rclone does not mean that a file is gone.** rclone answers 404 for a file, and 405 for a folder's list, also when there is no network or no valid token. `rudolf-davfs` believes it: for up to 20 s after an outage a folder may seem not to be there
+   (seen in each run with OneDrive, not with the other two; it mends itself). So, when it talks to rclone, a 404 counts only once a new list of the folder above has come through without the name; otherwise it is an input/output error, and a program is never told "no such file" for
+   a file that is there.
+2. **"Full" has to be said.** rclone answers 405 for every failed save, so a program hears "not permitted". The reason is only in rclone's own messages (`storageQuotaExceeded`, `quotaLimitReached`, `insufficient_space`): the keeper reads them for those words alone, and
+   `rudolf-davfs` then says "no space" (ENOSPC). The space that is left is not in rclone's WebDAV answers either.
+3. **Room for short-lived files.** OneDrive wants a file's length first, and WebDAV's side of rclone does not pass it on, so files over 100 KB wait in `TMPDIR`. It must be a folder inside the account's encrypted home that only 959 can use, never `/tmp`; emptied by the keeper at
+   the start and the end (rclone deletes each file itself, but not when it is killed).
+4. **A token taken back before its time.** On a 401 rclone goes on with the old one until the time written beside it. So the keeper writes at most 5 minutes there and renews the line while the token is good; then a token that was taken back is replaced within 5 minutes.
+   The file's time is set once more after each writing: rclone may have read a half-written one, and would keep the last good one until the time changes again.
+5. **No network takes long to be said:** a save on Drive up to 50 s with `--low-level-retries 3` (rclone's own is 10). `--timeout`, `--contimeout` and the retries are to be set with item 4, and `rudolf-davfs`'s own patience with them.
+6. **Changes made elsewhere** are seen after 12 to 21 s (rclone's list and `rudolf-davfs`'s one after the other): `--dir-cache-time` is to be 1 s or so, as `rudolf-davfs` keeps its own.
+7. **What it asks of the system** (`GD_TRACE=FILE gd165_connect.py`, which item 4's lists are made from): files: the memory file, the certificate authorities (`/etc/ssl/certs`), the name service's, its `TMPDIR`, the clock's zone, the list of file types and a few of /proc and /sys (with defaults when they are refused: to be tried); TCP to 443 and DNS; no new program, no memory both written
+   and run. Its messages name files and, in errors, addresses: the keeper keeps none of them. Never `-vv` or `--dump`, which may write what it sends. Never with its remote control (`--rc`): most of the faults mended in 1.75 and 1.76 were there.
+
+**Not tried:** a real service (the owner's checklist); Google's own documents (Docs, Sheets), which have no length until they are exported: item 7 says how they are shown; shared folders; files over 20 MB. **No workflow runs rclone yet:** item 1a lets it run in a session's own
+workspace; on GitHub's runner, where item 7's tests belong, only once the owner has said so.
+
+Read for this: rclone: [release signing](https://rclone.org/release_signing), [v1.76.1](https://forum.rclone.org/t/rclone-version-1-76-1/54607), [v1.75.0](https://forum.rclone.org/t/rclone-release-v1-75-0/54092), and its source, from the same signed release.
 
 #### The shared sign-in: the design (item 1b, and Part 12's item 2; Claude, 2026-12-26)
 Written before any code, for "The order", Stage A, 5; merged as #1552 on 2026-12-26, and corrected where building step 2 showed otherwise
@@ -1214,8 +1261,7 @@ each in the body; empty: forgotten). W belongs to the session that began it: fro
 `rudolf-mail` for Dasher's. It asks for one ID **and one use**, and a "mail" sign-in is never given to the drives' program, nor the other way.
 Checked each time: the account signed in now, its Linux user, that the entry is its own. The token goes down a socket pair made
 for that program (no name, no port), and the same socket is how it asks for the next one. It gets the access token only, never the
-renewal token: renewal stays in one place. **(To check, Part 14 item 2: that rclone can be given a new access token while it runs. If
-not, it must be handed the renewal token in memory, and that is written here first.)**
+renewal token: renewal stays in one place. (Part 14 item 2 found that rclone can be given a new access token while it runs: "How rclone connects: measured", above.)
 
 **Renewal.** One at a time for each sign-in (a lock), 5 minutes early or when the service says 401. A new renewal token (Microsoft sends
 one each time) is kept before the access token is handed out; if keeping it fails, the old one still works. `invalid_grant`: the token
@@ -2766,6 +2812,9 @@ All three engines. *Built 2027-01-01 (`acctpic165`): items 1 to 4.*
 4. **Next, with the owner:** one more start with the driver on a beta that has items 1 and 3, left alone for three minutes; then `/persist/var/log/trial`.
 5. *Built, and confirmed on the card with Claude's window (2027-01-01):* with the open driver, Debian's programs draw with the same newer driver as the screen (`nvk_wanted` in `rudolf-debian.c`), for the striped windows of Starport and Claude.
 6. *Built (task LF, 2027-01-02, branch lf165-winedesk), to be tried on the Asus with a setup such as Starport GE's* (the walls around Windows programs, `rudolf-winecage.h`, `wc_desktop`): an installer's shortcut on the desktop is refused, and setups such as Starport GE's say so in an error (0x80070005; the owner's photo, 2027-01-01). Wine's `users/NAME/Desktop`, a link to the account's Desktop, becomes a folder of Wine's own, also in a Wine folder made for the first time; the account's Desktop stays closed. Tried with the real Wine (`winecage164_wine_t.sh` 5 to 7: 0x80070005 before, made now). Still so: Wine's own copy of such a shortcut for the account's Desktop (a launcher) stays refused, as it would start outside the walls; the Start menu's entry is the one to use.
+7. *Built (2027-01-02, to be tried on the Asus with the Library's rudolf-wine +rudolf3):* Starport GE's crash when it connects, the game's own mistake with the answer of `gethostbyname` (`iso/wine/patches/0002`).
+8. **Open: the Asus stopped by itself on 2027-01-01 at 20:56** (beta 2027010200, the open driver, the compositor switched on, Roblox's player started in Wine 50 s before). Nothing was logged: no error of the kernel's, no end of the desktop's, no shutdown. If it happens again: what
+   the screen showed, whether the pointer moved, and the same work once with the compositor off. In the same log, ten times, pixman's "Invalid rectangle passed", from the desktop or a program it started: a rectangle of negative size, harmless by itself, its place not found.
 
 ## The order
 The owner, 2026-12-23: "Write the proper order for the 1.6.5 plan, and account for Dasher and Part 14 as part of the order
