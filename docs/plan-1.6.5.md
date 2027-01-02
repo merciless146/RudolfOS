@@ -1677,8 +1677,19 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    (a) what a menu does is done in the folder and the pane it was opened for, or not at all (`menu_for`, `menu_ok`): a new menu calls the one and its choice asks the other; a toolbar button that changes something does nothing while `BUSY` is 2 ("Loading…");
    (b) what a change acts on is taken from a found file's own place (`e->at`), never from its key `e->n`, which is only there to tell two apart; (c) Ctrl+A chooses what is locked too (`e->bad`), as in the page: left out of every change;
    (d) no path with a hidden name goes into a `home/...` request (`rel_hid`), wherever it came from.
-   **Next:** step 2, what changes a file. **Left with their features:** the
-   keys Ctrl+Shift+N, F2, Delete, Alt+Enter and Alt+P, and the menu key on what is selected. **Left too:** the toolbar by Tab, and what a screen reader is told
+   **Step 2, its first part: made and renamed (branch nf165-make, 2027-01-02).** (The review's mends are merged: #1723.) Built, in the account's own home only: New folder and New file (their buttons, Ctrl+Shift+N, the menus), the name typed in its row (F2, the menus, and what was just
+   made), Undo of a name (Ctrl+Z, its button, the menu), and the menu of what is chosen (a right click, the menu key), in the page's order with what is not native yet greyed: Open, Open in new tab, Rename and the favourites work. New requests, all in FILES_MAY: home/mkdir, home/write
+   (base=new always), home/rename (never with replace). `files_name.c`: the page's rules for names, the security settings' rule on types among them, read from the page by `mkfiles.py`. `files164_t.sh make` (30 checks), `makelook`.
+   **How nothing is lost:** each change is one request on a thread, one at a time; the folder is read again after it, also after a failure; no answer to a new name is looked up, not guessed; the folder it is made in is asked for first, so one that is gone is not made again. rudolfd's own
+   look-then-rename left a moment in which another program's new file was written over: the kernel refuses that now (RENAME_NOREPLACE).
+   **Otherwise than in the page:** the file itself gets the new name and keeps its date (the page writes a small one anew and deletes the old); a tab that is in the folder stays in it, and its Back too (in the page it goes to the folder above); a name left as it was is never changed (the page takes a space off
+   its end); Undo never writes over something that has the old name by now.
+   **Left of it:** hidden ones (`HID_PROG`'s question), what a search found and Recent's (greyed), several names at once (rename56.js), New… with its templates, touch mode. **Undo of what was made** puts it in the Trash, so it comes with the Trash: until then it says so, and goes no further back.
+   **The Trash, for the next part:** what is in it is a record of the page's (TR, kept whole by each page in its own storage), which a second writer would overwrite; `idbm/put` is not in FILES_MAY. Proposed: the program asks the desktop's page to do it, over the shell's socket, as a file is opened.
+   **Faults of the page, not copied:** .GBA is not known to it as a type until the multimedia settings are applied once more after a start (`mmRecog` is called before it is made to know it); here it is refused as there.
+   **Found by the review of #1723 and of this, mended here:** Back pressed while a newly opened folder was on its way left out the folder still shown; "Add to favourites" could take one off when the favourites were read again while the menu was open.
+   **Next:** the rest of step 2: copy, cut, paste and drag within the home; the Trash and Delete; New…. **Left with their features:** the
+   keys Delete, Alt+Enter and Alt+P. **Left too:** the toolbar by Tab, and what a screen reader is told
    (the window is one drawing to it), to be done before the switch.
    **A fault of the page, not copied:** a double click on a column's edge never makes a wide column narrower, only wider each time (`xlist165.js` xlcFit measures
    the heading with the edge itself in it).

@@ -317,6 +317,7 @@ class H(http.server.BaseHTTPRequestHandler):
             return self.send(200, a)
         if rd('filesrd') is not None:   # (1.6.4, track NF: fixtures/files_rd.py; what it does not answer, disk_home below or as before)
             r = FILES.handle(m, w, q, b)
+            if r == 'mute': return   # (no answer comes)
             if r: return self.j(r[1], r[0]) if isinstance(r[1], dict) else self.send(r[0], r[1])
         if (w == 'home' or w.startswith('home/')) and rd('diskhome') is not None:   # (1.6.3 Part 8, item 4: DIR/diskhome: the accounts' homes on the disk)
             r = disk_home(self, m, w, q, b)
