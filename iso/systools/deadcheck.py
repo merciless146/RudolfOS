@@ -4,6 +4,7 @@ host test. Exits 1 and names what it found:
   - a top-level function (or arrow function) in desktop/*.js that nothing else in desktop/ names (its own module, another
     one, build19.py's patches or the base page base_v24.html);
   - a C program in sys/ with an unused static function (gcc -Wunused-function);
+  - a C program in sys/ that ci_release.sh does not build, or a file they include that is not in its list of what rebuilds the base layer (1.6.5);
   - build output committed into sys/root (such as Chromium's _metadata cache of an extension);
   - a program listed in systools/base-remove.txt that mkrootfs.sh still copies;
   - a script from another site in the desktop's page or an app window (noremote.py, 1.6.2).
@@ -39,6 +40,15 @@ for f, s in texts.items():
     for n in sorted(names):
         if uses(n) <= 1:
             bad.append(f'desktop/{os.path.basename(f)}: {n} is defined but never used')
+
+# ---- every C program of sys/ is built by the release (ci_release.sh asks the same, but only half an hour into a build: a beta failed on it, 2027-01-02)
+rel = open(os.path.join(ISO, 'systools', 'ci_release.sh'), encoding='utf-8').read()
+for c in sorted(os.path.basename(x) for x in glob.glob(os.path.join(ISO, 'sys', '*.c'))):
+    if not re.search(r'gcc[^#\n]*sys/' + re.escape(c) + r'\b', rel):
+        bad.append(f'sys/{c} is not built by systools/ci_release.sh: add it there (base programs), so that an update carries it')
+for c in sorted(os.path.basename(x) for e in ('inc', 'h') for x in glob.glob(os.path.join(ISO, 'sys', '*.' + e))):
+    if not re.search(r'sys/' + re.escape(c) + r'(?![\w.])', rel):
+        bad.append(f'sys/{c} is not in BSRC of systools/ci_release.sh: add it there, or a change to it alone would rebuild nothing and reach no computer')
 
 # ---- C programs
 gio = subprocess.run(['pkg-config', '--cflags', 'gio-2.0', 'gio-unix-2.0'], capture_output=True, text=True).stdout.split()
