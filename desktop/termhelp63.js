@@ -20,6 +20,9 @@ const HELP_SHORT=[
 '    RPK                  install and update programs   (RPK HELP shows how)',
 '    EXPLORER             open the file manager',
 '',
+'  RUDOLF OS',
+'    SETTINGS WI-FI       open Settings at what you name   (SETTINGS opens Settings)',
+'',
 '  THIS WINDOW',
 '    CLS   clear the screen    VER   version    DATE   date    TIME   time',
 '    EXIT  close this Command Prompt',
@@ -51,6 +54,9 @@ const HELP_FULL=[
 '  RPK                     install, remove and update programs (RPK HELP)',
 '  EXIT                    close this Command Prompt',
 '',
+'  Rudolf OS itself:',
+'  SETTINGS [words]        open Settings, at the setting the words find',
+'',
 '  Unix-style commands work too: ls cat grep head tail wc sort cp mv rm mkdir',
 '  touch pwd find tree, with | between them and > to save the result in a file.',
 '  Programs installed with RPK can be run by their name.',
@@ -74,6 +80,7 @@ const HELP_ONE={
  BLOCKLUA:'BLOCKLUA\n  Opens BlockLua, where you build a program by dragging blocks.',
  EXPLORER:'EXPLORER\n  Opens the file manager.',
  RPK:'RPK\n  Installs, removes and updates programs from the Rudolf OS Library.\n  RPK HELP            what RPK can do\n  RPK LIST            what is installed\n  RPK SEARCH <word>   find a program\n  RPK INSTALL <name>  install a program',
+ SETTINGS:'SETTINGS [words]\n  Opens Settings at the setting the words find, as the search at the top of\n  Settings finds it. Several matches are listed with numbers: type one.\n  With no words it opens Settings. It changes nothing by itself.\n  Example:  SETTINGS\n            SETTINGS NIGHT LIGHT',
  HELP:'HELP          this short list\n  HELP ALL      every command\n  HELP <name>   one command in detail, for example HELP DIR',
  EXIT:'EXIT\n  Closes this Command Prompt. Nothing you saved is lost.'};
 function termHelp(P0,a){const k=String((a&&a[0])||'').toUpperCase();

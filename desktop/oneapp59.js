@@ -661,7 +661,7 @@ function oaOpen(){if(OA.opened||!ONEAPP)return;OA.opened=1;
   if(ONEAPP.k=='terminal'&&q.get('cmd')=='1'&&typeof termCmd=='function'){OA.want=1;try{termCmd()}catch(e){console.warn(e)}setTimeout(()=>{if(!OA.main&&!OA.done){oaClosed('');oaPost({op:'close'})}},15000);return}
   /* (1.6.5) File Explorer's Open in Terminal: a new Terminal window in that folder (#app=terminal&file=@dir:JSON: termat165.js, rudolf-native.c term_at) */
   if(ONEAPP.k=='terminal'&&ONEAPP.file.startsWith('@dir:')&&typeof termAtMsg=='function'){OA.want=1;termAtMsg(ONEAPP.file).catch(e=>console.warn(e));setTimeout(()=>{if(!OA.main&&!OA.done){oaClosed('');oaPost({op:'close'})}},15000);return}
-  if((ONEAPP.k=='settings'||ONEAPP.k=='personalize')&&sp&&typeof settings=='function'){OA.want=1;try{(ONEAPP.k=='settings'?settings:personalize)(sp)}catch(e){console.warn(e)}setTimeout(()=>{if(!OA.main&&!OA.done){oaClosed('');oaPost({op:'close'})}},15000);return}
+  if((ONEAPP.k=='settings'||ONEAPP.k=='personalize')&&sp&&typeof settings=='function'){OA.want=1;try{ssGo(ONEAPP.k,sp)}catch(e){console.warn(e)}setTimeout(()=>{if(!OA.main&&!OA.done){oaClosed('');oaPost({op:'close'})}},15000);return}
   /* (2026-11-16, the owner's Vivobook) the start menu's search as Standard's: the page's own startSearch for the native shell, which draws
      what it finds (#app=do-srch, unseen, kept while the menu is used): each row's group, words, picture and place, and what it opens (an
      app, a page of Settings, a file, a sum's value to copy), found by running its action with those four standing in */
