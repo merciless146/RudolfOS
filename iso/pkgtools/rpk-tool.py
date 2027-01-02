@@ -40,7 +40,7 @@ def dvdcss_sources_ok(v):
     w = v.split()
     return (len(v) <= 600 and 1 <= len(w) <= 16 and 'libdvdcss.c' in w and 'css.c' in w
             and all(re.fullmatch(r'[a-z0-9_][a-z0-9_-]*(/[a-z0-9_-]+)?\.c', x) and len(x) < 100 for x in w))
-KINDS = ('cli', 'app', 'webapp', 'addon', 'sysext', 'debs', 'dvdcss')   # (1.6.4 Part 9, item 4) debs: Debian packages for rudolf-debian; (Part 18, item 6) dvdcss: DVD playback's TinyCC bundle
+KINDS = ('cli', 'app', 'webapp', 'addon', 'sysext', 'debs', 'dvdcss', 'rclone')   # (1.6.5 Part 14, item 3) rclone: File Explorer's big clouds; (1.6.4 Part 9, item 4) debs: Debian packages for rudolf-debian; (Part 18, item 6) dvdcss: DVD playback's TinyCC bundle
 
 def die(m): sys.exit('rpk-tool: ' + m)
 
@@ -79,6 +79,10 @@ def check_info(info, where):
         die(f'{where}: DVD playback (kind dvdcss) is rudolf-dvdcss, with dvdcss = X.Y.Z, dvdcss_sha256 = (VideoLAN\'s SHA-256), glibc = 2.N and arch')
     if info['kind'] == 'dvdcss' and (info.get('dvdcss_archive', '') not in ('', 'tar.bz2', 'tar.xz') or not dvdcss_sources_ok(info.get('dvdcss_sources', ''))):
         die(f'{where}: dvdcss_archive is tar.bz2 or tar.xz; dvdcss_sources is 1-16 of libdvdcss\'s src/ files (x.c or dir/x.c), libdvdcss.c and css.c among them')
+    if info['kind'] == 'rclone' and (info['name'] != 'rudolf-rclone' or not re.fullmatch(r'\d{1,3}\.\d{1,3}\.\d{1,3}', info.get('rclone', '')) or not info.get('arch')
+                                     or not all(re.fullmatch(r'[0-9a-f]{64}', info.get(k, '')) for k in ('rclone_sha256', 'rclone_zip_sha256'))):
+        die(f'{where}: rclone (kind rclone) is rudolf-rclone, with rclone = X.Y.Z, rclone_sha256 = (the program\'s SHA-256), rclone_zip_sha256 = (the archive\'s, as rclone publishes it) and arch')
+    if info['name'] == 'rudolf-rclone' and info['kind'] != 'rclone': die(f'{where}: only rclone itself (kind rclone) may have that name')
     for k, v in info.items():
         if '\t' in v or '\n' in v: die(f'{where}: {k} has a tab or newline')
     # (1.6.2) replaces: the old names of a renamed package, each a package name other than its own

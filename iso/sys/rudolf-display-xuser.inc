@@ -63,12 +63,15 @@ static int x_back(int all)
 	int left = end_all(XU_UID) != 0; struct stat st;
 	/* (the session's last way out: the X server has gone and will not start as its user. Every program of the desktop's and the accounts' ended
 	   first, so that none of them can be why) */
-	if (all) { DIR *d = opendir("/proc"); struct dirent *e;
+	/* (Debian's programs too: its own root and system users are users from 200000 on here, rudolf-debian.c's SHIFT; of the system's own users only nobody, 65534,
+	   has a number this high. Looked again until none is left: one may be starting another meanwhile) */
+	for (int t = 0, more = all; more && t < 20; t++) { DIR *d = opendir("/proc"); struct dirent *e; more = 0;
 		while (d && (e = readdir(d))) { char p[300], l[200]; unsigned u = 0; if (!isdigit((unsigned char)e->d_name[0])) continue;
 			snprintf(p, sizeof p, "/proc/%s/status", e->d_name); FILE *f = fopen(p, "r"); if (!f) continue;
-			while (fgets(l, sizeof l, f)) if (sscanf(l, "Uid: %u", &u) == 1) break;
-			fclose(f); if (u == 1000 || (u >= 1001 && u <= 59999)) kill(atoi(e->d_name), SIGKILL); }   /* (rudolfd-users.inc: AU_FIRST, AU_LAST) */
-		if (d) closedir(d); }
+			char z = 0; while (fgets(l, sizeof l, f)) { if (sscanf(l, "State: %c", &z) == 1) continue; if (sscanf(l, "Uid: %u", &u) == 1) break; }
+			fclose(f); if (u >= 1000 && u != 65534 && z != 'Z' && !kill(atoi(e->d_name), SIGKILL)) more = 1; }
+		if (d) closedir(d);
+		if (more) usleep(50000); }
 	unlink(CARDS_XORG);
 	card_t c[16]; int n = cards(c, 16);
 	for (int i = 0; i < n; i++) if (!lstat(c[i].p, &st) && st.st_uid == XU_UID && (chown(c[i].p, 0, 0) || chmod(c[i].p, 0600))) {}

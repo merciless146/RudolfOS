@@ -301,7 +301,11 @@ int main(int argc, char **argv)
 	int app = !strcmp(argv[1], "app");
 	if (app) say("started %ld", (long)getpid());
 	if (bus_open() || hello()) { say("error the session bus"); if (!app) return 3; }
-	if (!app) return do_one(argc - 1, argv + 1);
+	if (!app) {
+		/* (1.6.5: PORTALSTAND_HOLD: it stays on the bus after its answer, as an app does, until a file "go" is there) */
+		int r = do_one(argc - 1, argv + 1); char go[700]; snprintf(go, sizeof go, "%s/go", d);
+		if (getenv("PORTALSTAND_HOLD")) for (int i = 0; i < 1200 && access(go, F_OK); i++) usleep(50000);
+		return r; }
 	char cf[700]; snprintf(cf, sizeof cf, "%s/portalstand.cmd", d);
 	FILE *c = fopen(cf, "r"); char line[2000];
 	while (c && FD >= 0 && fgets(line, sizeof line, c)) {

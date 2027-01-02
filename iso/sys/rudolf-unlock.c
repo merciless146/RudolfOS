@@ -18,7 +18,8 @@
  *   rudolf-unlock tpm-seal DEV         (1.6.4 Part 4, item 5; the running system's encryption helper, as disktpm) the PIN on
  *                                      standard input: a new secret sealed in the TPM to PCR 7 and the PIN; "secret HEX" and
  *                                      "token JSON" on standard output, for keyslot 2 and the header's token (the TPM section below)
- *   rudolf-unlock tpm-status DEV       {"chip","pin","state":"none|ok|changed|locked|nochip","left"}
+ *                                      (1.6.5: 9 where the TPM holds no SHA-256 measurement of Secure Boot: nothing to seal to)
+ *   rudolf-unlock tpm-status DEV       {"chip","pin","state":"none|ok|unbound|changed|locked|nochip","left"}
  *   rudolf-unlock test-pin DEV         the PIN on standard input tried through the TPM: "slot 2"
  *
  * HANDOVER: /tmp/rudolf-volkey.cpio, a newc archive holding only etc/rudolf-volkey (the volume key, 0400), passed by the start-
@@ -28,7 +29,7 @@
  *
  * Exit codes: 0 opened (or found), 1 usage or not ours, 2 DEV has no LUKS2 header Rudolf OS can read, 3 the key does not open
  * it, 5 it could not be mapped; the TPM's (test-pin, tpm-seal): 3 a wrong PIN, 4 PCR 7 not as sealed, 6 the TPM's lockout, 7 no
- * PIN set or no TPM answering, 8 the TPM would not seal. Static, no libraries: SHA-256, PBKDF2, Blake2b and Argon2 (RFC 7693, RFC 9106), AES (FIPS 197)
+ * PIN set or no TPM answering, 8 the TPM would not seal, 9 PCR 7 not measured in SHA-256. Static, no libraries: SHA-256, PBKDF2, Blake2b and Argon2 (RFC 7693, RFC 9106), AES (FIPS 197)
  * and XTS are written out below, checked by iso/qt/host/unlock164_t.sh against volumes cryptsetup made. */
 #define _GNU_SOURCE
 #include <errno.h>
@@ -633,6 +634,7 @@ static const u8 *g2b(tr *r, uint16_t *len) { *len = g16(r); if (r->bad || r->i +
 #define CC_FlushContext 0x165
 #define CC_StartAuthSession 0x176
 #define CC_GetCapability 0x17A
+#define CC_PCR_Read 0x17E
 #define CC_PolicyPCR 0x17F
 #define CC_PolicyAuthValue 0x16B
 #define CC_PolicyGetDigest 0x189
@@ -700,6 +702,21 @@ static long tpm_session(u8 type, u32 *h, u8 nonce_tpm[64], uint16_t *ntl)
 	tr r; u8 a[256]; long rc = tpm_cmd(ST_NO_SESSIONS, CC_StartAuthSession, &b, 1, h, &r, a, sizeof a); if (rc) return rc;
 	uint16_t l; const u8 *n = g2b(&r, &l); if (!n || l > 64) { tflush(*h); return -1; }
 	if (nonce_tpm) { memcpy(nonce_tpm, n, l); *ntl = l; }
+	return 0;
+}
+/* 1.6.5 (docs/measured-boot-1.6.5.md, section 2, point 5): does the TPM hold a SHA-256 measurement of Secure Boot? 1 yes; 0 no: its
+   SHA-256 registers are off (some firmware keeps SHA-1 only), or the firmware never extended PCR 7 there (still all zeros); -1 not
+   known. A seal made without one says nothing about Secure Boot, and PolicyPCR does not refuse it. */
+static int tpm_measured(void)
+{
+	tb b = { .n = 0 }; t32(&b, 1); t16(&b, 0x000B); t8(&b, 3); tbytes(&b, PCR7SEL, 3);
+	tr r; u8 a[256]; if (tpm_cmd(ST_NO_SESSIONS, CC_PCR_Read, &b, 0, NULL, &r, a, sizeof a)) return -1;
+	g32(&r); u32 ns = g32(&r); if (ns > 16) return -1;   /* the update counter; the registers it read */
+	for (u32 i = 0; i < ns && !r.bad; i++) { g16(&r); u8 k = g8(&r); for (u8 j = 0; j < k && !r.bad; j++) g8(&r); }
+	u32 nd = g32(&r); if (r.bad) return -1;
+	if (!nd) return 0;
+	uint16_t l; const u8 *d = g2b(&r, &l); if (!d || nd != 1 || l != 32) return -1;
+	for (int i = 0; i < 32; i++) if (d[i]) return 1;
 	return 0;
 }
 /* the policy: PCR 7 as it is now, then the object's authValue (the PIN) */
@@ -932,8 +949,10 @@ int main(int argc, char **argv)
 		ttok tk; tpm_token(&tk);
 		if (!strcmp(mode, "tpm-status")) {
 			int left, st = tpm_state(&tk, &left), chip = st != 'x' && (st != 'n' || !tpm_open());
+			/* (1.6.5: a PIN set by 1.6.4 on a TPM without that measurement still opens the disk, as it did; Settings says what it lacks) */
+			if (st == 'r' && !tpm_measured()) st = 'u';
 			printf("{\"chip\":%s,\"pin\":%s,\"state\":\"%s\",\"left\":%d}\n", chip ? "true" : "false", tk.have ? "true" : "false",
-				st == 'n' ? "none" : st == 'x' ? "nochip" : st == 'c' ? "changed" : st == 'l' ? "locked" : "ok", left);
+				st == 'n' ? "none" : st == 'x' ? "nochip" : st == 'c' ? "changed" : st == 'l' ? "locked" : st == 'u' ? "unbound" : "ok", left);
 			return 0;
 		}
 		char pin[64]; read_line0(pin, sizeof pin);
@@ -943,8 +962,15 @@ int main(int argc, char **argv)
 			if (!r) printf("slot %d\n", v.slot); wipe(&v, sizeof v); return r;
 		}
 		/* tpm-seal: a new secret sealed; "secret HEX" and "token JSON" on standard output, for the helper to put in keyslot 2 and
-		   the header (it already checked the passphrase); 7 no TPM 2.0, 8 the TPM would not make or keep it (why on standard error) */
+		   the header (it already checked the passphrase); 7 no TPM 2.0, 8 the TPM would not make or keep it, 9 nothing in
+		   it to seal to (why on standard error) */
 		if (tpm_open()) { wipe(pin, sizeof pin); die(7, "this computer has no TPM 2.0 that answers"); }
+#ifndef UNLOCK_TEST_OLDSEAL   /* (the host test alone: a seal as 1.6.4 made it) */
+		int ms = tpm_measured();
+		if (ms != 1) { wipe(pin, sizeof pin);
+			if (ms < 0) die(8, "the TPM did not say what it has measured of Secure Boot");
+			die(9, "This computer's TPM holds no SHA-256 measurement of Secure Boot, so a PIN could not be tied to it. The firmware's settings may have SHA-256 for the TPM."); }
+#endif
 		u8 sec[32]; char tok[8192], hex[65];
 		if (getrandom(sec, sizeof sec, 0) != (ssize_t)sizeof sec) { wipe(pin, sizeof pin); die(8, "no random numbers"); }
 		long rc = tpm_seal(pin, sec, tok, sizeof tok); wipe(pin, sizeof pin);

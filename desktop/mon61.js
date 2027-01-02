@@ -74,7 +74,7 @@ function monCover(){const H=document.documentElement,L=$('#login'),off=$('#off')
 function monWin(W){if(!W||!W.el)return;const k=monOfWs(W.ws);W.el.classList.toggle('mon1',k==1);W.el.classList.toggle('mon2',k==2);
  if(MON_ON)W.el.style.display=k>=0&&!W.min?'flex':'none'}
 /* every window inside the monitor it shows on (the main one for a workspace not shown): at least its title bar within reach */
-function monKeep(){wins.forEach(W=>{const e=W.el;if(!e||e.classList.contains('max'))return;const k=Math.max(0,monOfWs(W.ws)),d=MON_ON?monDesk(k):{w:($('#desk')||e.parentElement).clientWidth,h:($('#desk')||e.parentElement).clientHeight};if(!(d.w>0&&d.h>0))return;
+function monKeep(){wins.forEach(W=>{const e=W.el;if(!e||e.classList.contains('max'))return;if(W.tile){tileFit(W);return}const k=Math.max(0,monOfWs(W.ws)),d=MON_ON?monDesk(k):{w:($('#desk')||e.parentElement).clientWidth,h:($('#desk')||e.parentElement).clientHeight};if(!(d.w>0&&d.h>0))return;
  const w=e.offsetWidth,h=e.offsetHeight;if(w>d.w-8&&w>200)e.style.width=Math.max(200,d.w-8)+'px';if(h>d.h-8&&h>120)e.style.height=Math.max(120,d.h-8)+'px';
  const l=e.offsetLeft,t=e.offsetTop,nw=e.offsetWidth,nh=e.offsetHeight;if(l>d.w-60||l+nw<60)e.style.left=Math.max(0,Math.min(d.w-nw-4,l))+'px';if(t>d.h-40||t<0)e.style.top=Math.max(0,Math.min(d.h-nh-4,t))+'px'})}
 /* a workspace shown on monitor K (its taskbar's button): the monitor that showed it takes K's */
@@ -118,8 +118,9 @@ function monPopNew(k,before){if(!k)return;const b=monBox(k),o=monBox(0),side=S.t
 function monAt(k,fn){const before=new Set(document.querySelectorAll('.ctx,.flyout'));fn();setTimeout(()=>monPopNew(k,before),0);setTimeout(()=>monPopNew(k,before),60)}
 /* ---- the other monitors' taskbars: the start button, the pinned apps, the workspace's windows, the workspaces, the clock */
 /* a maximised window fills its monitor's desk (the desk's size known once the taskbar is laid out: again at each refresh) */
-let MON_MAXC=null;function monMaxCss(){if(!MON_MAXC){MON_MAXC=document.createElement('style');MON_MAXC.id='monmax';document.head.appendChild(MON_MAXC)}let t='';
- for(let k=1;k<MONS.length;k++){const d=monDesk(k);if(d.w>0&&d.h>0)t+=`.win.max.mon${k}{width:${d.w-6}px!important;height:${d.h-6}px!important}`}if(MON_MAXC.textContent!=t)MON_MAXC.textContent=t}
+let MON_MAXC=null;function monMaxCss(){if(!MON_MAXC){MON_MAXC=document.createElement('style');MON_MAXC.id='monmax';document.head.appendChild(MON_MAXC)}let t='';const under=['top','left','right'].some(k=>document.body.classList.contains(k))?0:4;
+ for(let k=1;k<MONS.length;k++){const d=monDesk(k);if(d.w>0&&d.h>0)t+=`.win.max.mon${k}{box-sizing:border-box!important;width:${d.w}px!important;height:${d.h-under}px!important}`}   /* (1.6.5: to its edges, as maxFit does on the main one) */
+ if(MON_MAXC.textContent!=t)MON_MAXC.textContent=t}
 function monBars(){if(!MON_ON)return;monMaxCss();const B=$('#bar');for(let k=1;k<MONS.length;k++){let bar=document.getElementById('mbar'+k);
   if(!bar){bar=document.createElement('div');bar.id='mbar'+k;bar.className='mbar';bar.dataset.k=k;bar.setAttribute('role','toolbar');bar.setAttribute('aria-label','Taskbar, display '+(k+1));
    bar.innerHTML=ttUi`<button id='mstart${k}' title='Start' aria-label='Start'></button><div id='mpins${k}' role='toolbar' aria-label='Pinned apps'></div><div id='mtasks${k}' aria-label='Open windows'></div><div id='mwsw${k}' role='toolbar' aria-label='Workspaces'></div><div id='mtray${k}' class='sunk'></div>`;

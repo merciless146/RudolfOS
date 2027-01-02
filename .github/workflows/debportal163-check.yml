@@ -11,6 +11,7 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, closed]
     paths: ['iso/sys/rudolf-portal.c', 'iso/sys/rudolf-debian.c', 'iso/qt/gtkchooser.c', 'iso/qt/host/debportal163_t.sh', 'iso/qt/host/debbus164_t.sh',
+      'iso/qt/host/handover165_t.sh', 'iso/qt/portalstand.c',
       '.github/workflows/debportal163-check.yml']
 permissions: {contents: read}
 concurrency:
@@ -37,6 +38,10 @@ jobs:
         run: |
           sudo sysctl -q -w kernel.apparmor_restrict_unprivileged_userns=0
           sudo sh iso/qt/host/debbus164_t.sh
+      - name: "handover165_t.sh: a chosen file reaches a Flatpak app that cannot see it, and what it saves comes back"
+        run: |
+          sudo apt-get install -y -qq bubblewrap busybox-static >/dev/null
+          sudo sh iso/qt/host/handover165_t.sh
       - name: Earlier portal and environment checks
         run: sudo sh iso/qt/host/lxenv162_t.sh && sudo sh iso/qt/host/openshim60_t.sh
       - name: rudolf-portal and rudolf-debian build without a new warning

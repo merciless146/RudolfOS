@@ -137,20 +137,23 @@ static GtkWidget *bbtn(BRow *r, const char *l, int pri, GCallback cb, void *d, c
 /* .acr rows (grid: 1fr 110px 90px, gap 8, 4px above and below, a line under): the writing, a button (its words wrap in 110 px) */
 typedef struct { GtkWidget *a; char *t[8]; GtkWidget *b[8], *b2[8]; int n; } Acr;   /* (b2: Part 16's second button) */
 static double acr_bh(GtkWidget *b) { if (!b) return 0; return p_nat_w(b) > 110.5 ? 23 + 15 * (s_lines(gtk_button_get_label(GTK_BUTTON(b)), 13, 400, 88, NULL) - 1) : 23; }
-static double acr_rh(Acr *r, int i) { double bh = fmax(acr_bh(r->b[i]), acr_bh(r->b2[i])); return fmax(15, bh) + 8 + 1; }
+/* (.acr's writing is a plain cell of the body's font: 14 px at mono14, wrapping in its column, not 13 px on one line) */
+static double acr_cw(Acr *r, int i, double w) { return w - 110 - 90 - 16 - (r->b2[i] ? 118 : 0); }
+static double acr_th(Acr *r, int i, double w) { return MAX(1, s_lines(r->t[i], RUI.fs, 400, acr_cw(r, i, w), NULL)) * s_lh(RUI.fs, 400); }
+static double acr_rh(Acr *r, int i, double w) { double bh = fmax(acr_bh(r->b[i]), acr_bh(r->b2[i])); return fmax(acr_th(r, i, w), bh) + 8 + 1; }
 static double acr_lay(void *d, double x, double y, double w)
 {
 	Acr *r = d; double cy = 0;
-	for (int i = 0; i < r->n; i++) { double h = acr_rh(r, i), cw = w - 110 - 90 - 16 - (r->b2[i] ? 118 : 0); GtkWidget *bs[2] = { r->b[i], r->b2[i] };
+	for (int i = 0; i < r->n; i++) { double h = acr_rh(r, i, w), cw = acr_cw(r, i, w); GtkWidget *bs[2] = { r->b[i], r->b2[i] };
 		for (int k = 0; k < 2; k++) if (bs[k] && p_nat_w(bs[k]) > 110.5) { GtkWidget *l = gtk_bin_get_child(GTK_BIN(bs[k])); gtk_label_set_line_wrap(GTK_LABEL(l), TRUE); gtk_label_set_justify(GTK_LABEL(l), GTK_JUSTIFY_CENTER); }
-		if (r->b2[i]) p_place(r->b2[i], x + cw + 8, y + cy + 4, 110, h - 9);
-		p_place(r->b[i], x + cw + 8 + (r->b2[i] ? 118 : 0), y + cy + 4, 110, h - 9); cy += h; }
+		double ch = h - 9; for (int k = 0; k < 2; k++) if (bs[k]) { double bh = acr_bh(bs[k]); p_place(bs[k], x + cw + 8 + (k == 0 && r->b2[i] ? 118 : 0), y + cy + 4 + (ch - bh) / 2, 110, bh); } cy += h; }
 	p_place(r->a, x, y, w, MAX(1, cy)); return cy;
 }
 static gboolean acr_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 {
 	Acr *r = d; double W = gtk_widget_get_allocated_width(w) / s_z(), cy = 0;
-	for (int i = 0; i < r->n; i++) { double h = acr_rh(r, i); s_col(cr, "acr", 1); cairo_rectangle(cr, 0, cy + h - 1, W, 1); cairo_fill(cr); s_col(cr, "fg", 1); s_text(cr, r->t[i], 0, cy + (h - 1 - 15) / 2, 13, 400, W - 216 - (r->b2[i] ? 118 : 0), 15); cy += h; }
+	for (int i = 0; i < r->n; i++) { double h = acr_rh(r, i, W), th = acr_th(r, i, W), lh = s_lh(RUI.fs, 400); s_col(cr, "acr", 1); cairo_rectangle(cr, 0, cy + h - 1, W, 1); cairo_fill(cr); s_col(cr, "fg", 1);
+		s_text(cr, r->t[i], 0, cy + 4 + (h - 9 - th) / 2, RUI.fs, 400, acr_cw(r, i, W), lh); cy += h; }
 	return FALSE;
 }
 static Acr *acr(void) { Acr *r = g_new0(Acr, 1); r->a = gtk_drawing_area_new(); g_signal_connect(r->a, "draw", G_CALLBACK(acr_draw), r); p_put(r->a); return r; }

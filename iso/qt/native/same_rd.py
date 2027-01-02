@@ -317,6 +317,7 @@ class H(http.server.BaseHTTPRequestHandler):
             return self.send(200, a)
         if rd('filesrd') is not None:   # (1.6.4, track NF: fixtures/files_rd.py; what it does not answer, disk_home below or as before)
             r = FILES.handle(m, w, q, b)
+            if r == 'mute': return   # (no answer comes)
             if r: return self.j(r[1], r[0]) if isinstance(r[1], dict) else self.send(r[0], r[1])
         if (w == 'home' or w.startswith('home/')) and rd('diskhome') is not None:   # (1.6.3 Part 8, item 4: DIR/diskhome: the accounts' homes on the disk)
             r = disk_home(self, m, w, q, b)
@@ -325,8 +326,9 @@ class H(http.server.BaseHTTPRequestHandler):
             time.sleep(2); return self.j({'ok': True, 'events': '', 'native': True})
         if w in ('events/wait', 'events') and 'shell=1' in q and rd('std-on') is not None:   # (Standard's case: the native shell, left running from the case before, is not this machine's desktop now and takes none of its events)
             time.sleep(2); return self.j({'ok': True, 'events': ''})
-        if w in ('events/wait', 'events') and rd('ev-shell') is not None and 'shell=1' not in q and 'AppleWebKit/605' in (self.headers.get('User-Agent') or ''):   # (1.6.5, same_t.js, which has both desktops: a window of the native desktop, whose page got the event instead of the shell now and then: rudolfd's go to the shell alone there)
-            time.sleep(2); return self.j({'ok': True, 'events': '', 'native': True})
+        if w in ('events/wait', 'events') and rd('ev-shell') is not None and 'shell=1' not in q:   # (1.6.5, same_t.js, which has both desktops: only Standard's page while its case runs takes its events; a window of the native desktop (WebKit) is told the shell hears them, and a Chromium page with no Standard case running (closed, or left from one that failed) takes none either)
+            if 'Chrome' not in (self.headers.get('User-Agent') or '') or rd('std-on') is None:
+                time.sleep(2); return self.j({'ok': True, 'events': '', 'native': True})
         if w == 'events/wait':   # (DIR/event: one event for the page that asks first, as rudolfd's)
             for _ in range(30):
                 # (1.6.5: a page closed while it was asking, the case before's: its question took the next case's event, and no toast came)
@@ -335,6 +337,7 @@ class H(http.server.BaseHTTPRequestHandler):
                     except OSError: gone = True
                     if gone: self.close_connection = True; return
                 if 'shell=1' in q and rd('std-on') is not None: break   # (the native shell already asking as Standard's case began: none of its events either)
+                if 'shell=1' not in q and rd('ev-shell') is not None and 'Chrome' in (self.headers.get('User-Agent') or '') and rd('std-on') is None: break   # (Standard's case ended while this question waited: none of the next case's events)
                 with LOCK:
                     e = rd('event')
                     if e:

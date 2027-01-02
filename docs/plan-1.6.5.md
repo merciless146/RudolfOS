@@ -27,6 +27,8 @@ update, which is why it waits for 1.6.4's PCR 7 step to have had a release.
   `measured-boot-check.yml`). Where it differs from the items above: the policy travels inside each start-up file, so the update ships
   nothing beside it; the PIN is still asked for; and the start-up closes the TPM's key before the system starts. Next: step 2, signing
   and checking with test keys.
+- **Before step 2 (2027-01-02, task MB; branch `pcr165-bank`):** a PIN is set only where the TPM holds a SHA-256 measurement of Secure Boot
+  (the design's section 2, point 5), for 1.6.4's seal as for the new one.
 
 ### Part 2. An outside penetration test (the owner, 2026-12-06: "the outside pentest in 1.6.5")
 An independent tester engaged against a beta. The tester works from `docs/pentest-benchmark.md` (re-run for that release by
@@ -1153,6 +1155,7 @@ a current one mounts. Its confinement cannot be written without running it, so n
    `rudolf-davfs`, and the token in a file without a name, in memory.** See "How rclone connects: measured" at this part's end.
 3. **The package's way in (Claude; security-critical).** `rpk` gets a kind `rclone`, as DVD playback's has: the package is checked,
    and the binary checked again and put in a place only root can write, never where an account can run it.
+   **Built (Claude, task GD, 2027-01-02):** see "The package's way in, as it was built" below. Nothing offers it yet.
 4. **rclone confined (Claude; security-critical).** A user of its own (**959**: the 958 first meant for it is `unarc`'s since 1.6.4's
    Part 29), no capabilities, Landlock and seccomp lists made from what a real run asks for, always on. The sign-in's token comes
    from the account's keyring and is passed in memory: never in a file, the environment or the page.
@@ -1212,6 +1215,21 @@ on the same computer: they compare the ways, they do not foretell a real service
 workspace; on GitHub's runner, where item 7's tests belong, only once the owner has said so.
 
 Read for this: rclone: [release signing](https://rclone.org/release_signing), [v1.76.1](https://forum.rclone.org/t/rclone-version-1-76-1/54607), [v1.75.0](https://forum.rclone.org/t/rclone-release-v1-75-0/54092), and its source, from the same signed release.
+
+#### The package's way in, as it was built (item 3; Claude, 2027-01-02)
+Its files: `iso/sys/rpk-rclone.inc` (part of `rpk.c`), `iso/sys/rudolf-rclone.h` (shared with item 4's starter), `rpk-tool.py` (makes one only when it is right).
+- **The package** is `rudolf-rclone` and nothing else may have that name: `PKGINFO`, `rclone`, `licenses/`, `source/`. `PKGINFO` names the release (`rclone`), the program's SHA-256 (`rclone_sha256`), that of rclone's own
+  archive, which rclone signs (`rclone_zip_sha256`: rclone publishes none for the program itself), and `arch`. Only the system's or the Library's key may sign it: no outside developer, no disc's list. The program must be one for this processor that needs no
+  loader and no library (rclone's own release is so), which item 4's lists count on.
+- **An administrator installs and removes it** (`rpk install --rclone`, as DVD playback's `--dvdcss`), since it is for every account; updates then come with the others. **rudolfd has no request for it yet: item 6 adds it**, with the
+  administrator's password, the size and the question.
+- **Where it lies:** `/persist/var/lib/rudolf/rclone/rclone`, root's and group 959's, 0550, in a folder 0750. No account can enter, and rclone's own user can change nothing. Never mounted at `/pkg`. On a live start without a data partition it is in memory (81 MB).
+- **Checked three times:** the package's signature; the SHA-256 of what was written to the disk; and again at every start, by `rclone_open()`, which also looks at owners and permissions and gives the descriptor it read. **For item 4: start that descriptor
+  (`fexecve`), never the path, as root before becoming 959.** An update changes the whole folder in one step; a start in that moment may be told "missing": try once more.
+- **A full disk or a power cut** leaves the old one whole. A damaged one is got again by the next update. **A revocation takes the program away** at the next refresh (other kinds are only unmounted); item 4's keeper must then end a running one. `rpk rclone-check` says "ok 1.76.1" or why not.
+- **Measured with the real 1.76.1:** the package 23 MB, 81 MB on the disk beside it; 1.9 s to install; 0.1 s to check at a start.
+- **Names from the page are names only now:** `pkg/install` and `pkg/remove` take no name that begins with a dash (rudolfd's `pkg_names_ok`), as rpk's own rule says.
+- **Tests:** `rclone165_t.sh` (72 with a stand-in, 12 of them with a protection taken out in turn; 59 with the real rclone, in a session only), workflow "rclone's package" with a stand-in program.
 
 #### The shared sign-in: the design (item 1b, and Part 12's item 2; Claude, 2026-12-26)
 Written before any code, for "The order", Stage A, 5; merged as #1552 on 2026-12-26, and corrected where building step 2 showed otherwise
@@ -1677,8 +1695,19 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    (a) what a menu does is done in the folder and the pane it was opened for, or not at all (`menu_for`, `menu_ok`): a new menu calls the one and its choice asks the other; a toolbar button that changes something does nothing while `BUSY` is 2 ("Loading…");
    (b) what a change acts on is taken from a found file's own place (`e->at`), never from its key `e->n`, which is only there to tell two apart; (c) Ctrl+A chooses what is locked too (`e->bad`), as in the page: left out of every change;
    (d) no path with a hidden name goes into a `home/...` request (`rel_hid`), wherever it came from.
-   **Next:** step 2, what changes a file. **Left with their features:** the
-   keys Ctrl+Shift+N, F2, Delete, Alt+Enter and Alt+P, and the menu key on what is selected. **Left too:** the toolbar by Tab, and what a screen reader is told
+   **Step 2, its first part: made and renamed (branch nf165-make, 2027-01-02).** (The review's mends are merged: #1723.) Built, in the account's own home only: New folder and New file (their buttons, Ctrl+Shift+N, the menus), the name typed in its row (F2, the menus, and what was just
+   made), Undo of a name (Ctrl+Z, its button, the menu), and the menu of what is chosen (a right click, the menu key), in the page's order with what is not native yet greyed: Open, Open in new tab, Rename and the favourites work. New requests, all in FILES_MAY: home/mkdir, home/write
+   (base=new always), home/rename (never with replace). `files_name.c`: the page's rules for names, the security settings' rule on types among them, read from the page by `mkfiles.py`. `files164_t.sh make` (30 checks), `makelook`.
+   **How nothing is lost:** each change is one request on a thread, one at a time; the folder is read again after it, also after a failure; no answer to a new name is looked up, not guessed; the folder it is made in is asked for first, so one that is gone is not made again. rudolfd's own
+   look-then-rename left a moment in which another program's new file was written over: the kernel refuses that now (RENAME_NOREPLACE).
+   **Otherwise than in the page:** the file itself gets the new name and keeps its date (the page writes a small one anew and deletes the old); a tab that is in the folder stays in it, and its Back too (in the page it goes to the folder above); a name left as it was is never changed (the page takes a space off
+   its end); Undo never writes over something that has the old name by now.
+   **Left of it:** hidden ones (`HID_PROG`'s question), what a search found and Recent's (greyed), several names at once (rename56.js), New… with its templates, touch mode. **Undo of what was made** puts it in the Trash, so it comes with the Trash: until then it says so, and goes no further back.
+   **The Trash, for the next part:** what is in it is a record of the page's (TR, kept whole by each page in its own storage), which a second writer would overwrite; `idbm/put` is not in FILES_MAY. Proposed: the program asks the desktop's page to do it, over the shell's socket, as a file is opened.
+   **Faults of the page, not copied:** .GBA is not known to it as a type until the multimedia settings are applied once more after a start (`mmRecog` is called before it is made to know it); here it is refused as there.
+   **Found by the review of #1723 and of this, mended here:** Back pressed while a newly opened folder was on its way left out the folder still shown; "Add to favourites" could take one off when the favourites were read again while the menu was open.
+   **Next:** the rest of step 2: copy, cut, paste and drag within the home; the Trash and Delete; New…. **Left with their features:** the
+   keys Delete, Alt+Enter and Alt+P. **Left too:** the toolbar by Tab, and what a screen reader is told
    (the window is one drawing to it), to be done before the switch.
    **A fault of the page, not copied:** a double click on a column's edge never makes a wide column narrower, only wider each time (`xlist165.js` xlcFit measures
    the heading with the edge itself in it).
@@ -1822,7 +1851,16 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    changed", at the owner's word. `sishy165_t.js`.
    **Left, found in the review of PR 1564:** with High contrast on, Chromium mode's menus have a 2 px white border and a 3 px yellow focus ring
    (styles25.css `html.hc`), Native's a thin border and no ring (before: the same thin border and the blue ring; tbm-bar and tbm-clock with
-   `cb: 'contrast'` differ by 12 to 17 %, 13 to 20 % before).
+   `cb: 'contrast'` differ by 12 to 17 %, 13 to 20 % before). **Built (branch fb165-native-looks):** `rudolf-native.c` draws the 2 px white
+   border and 3 px yellow ring at 2 px offset; same_t's new HC cases pass (tbm-bar-hc 0.02 %, tbm-clock-hc 0.07 %, desk-menu-hc 0.06 %,
+   desk-menu-hc-dark 0.16 %; main 12.14, 14.50, 9.69, 13.58 %), with `pxdiff.py` applying the screen gamma's contrast to the Xvfb Native
+   picture (the display's gamma is not in Xvfb screenshots). Settings' wide/monospaced writing fits and wraps as Chromium's: mono14 0.134–1.632 % on
+   Update and recovery, Network, Web and User Settings and 0.106–0.153 % on Mobile network's top, mid2, mid3 and end (main 2.114–5.017 %),
+   mono13 0.108–0.251 % on Update and recovery and User Settings (main 2.691, 2.34 %), wide 20 px About 1.521 % and Mouse and touchpad
+   0.353 % (main 2.322, 4.258 %); a new CI step runs those pages. Default light and dark Network keep 23 px entries (light 0.138–0.466 %,
+   dark 0.273–0.822 %). Left: Storage's mid-scroll shots at mono14 (3.7 %, page-height drift above Drives), the horizontal scrollbar
+   Chromium draws on Display's and System health's last shot (3.4 %), Mobile network's mid shot at mono13/mono14 (2.7 %), and the 20 px
+   wide font's other pages (Update and recovery, Network and others, 2–5 %, mostly baseline drift).
    `oracle-native-check` was green with its case 6b failing: a gate since #1513.
 9. **The owner's checks on real computers that 1.6.4 has not had**: 1.6.4's Stage B list as it stands, above all
    `docs/dualboot-hardware-test.md`, the encrypted install, and a real security key. A fault found in 1.6.4 stable is fixed first,
@@ -1926,6 +1964,14 @@ Not left open: track Q (Quake Engine) said it was finished on 2026-12-24; its ch
      time too; another account's key; the app closed while sending; the page on the three engines, the new words in all nine languages. A
      real modem: the owner's check.
    - **Who:** Claude (a request of rudolfd's); small, may go at any time.
+   - **Built (task LF, 2027-01-02, branch lf165-smsonce); a real modem is the owner's check.** As above, and: `mmcli` itself gave up after 30 s, so
+     "Not sent" came even sooner than the 60 s. The modem script now asks for up to 3 minutes in the background and notes the answer
+     (`sms_mark`); while it asks, the message says "Sending…", and only then "This may have been sent". The states are files
+     `RUN/sms-keys/ACCOUNT.KEY` (made by one asker alone, O_EXCL), and `GET mobile/sms/send?key=` looks one up without ever sending, so a key
+     unknown after a restart is never sent by a question. An error counts as "no" only when it is ModemManager's own and not a time-out, a
+     cancelling or an unknown one. Send again asks for the first one's state once more, and is a message with a key of its own. Chosen: a message that cannot be
+     saved first is not sent. Found and mended on the way: Messages' two halves lay one below the other, the box to write in outside the window.
+     Tests: `smsonce165_t.sh`, `smsonce165_steps.js` on the three engines, in "Text messages check".
 
 ### Part 17. SpreadsheetPro's missing functions (the owner, 2026-12-25: "Add the missing functions to the 1.6.5 plan")
 SpreadsheetPro knows 167 function names (`desktop/spreng45.js`; 1,428 of 1,428 worked-out results in `spreng_ref_t.js`). Asked of the
@@ -1964,7 +2010,7 @@ rules of the engine stay: no `eval`, each function written with its one-line hel
      with shapes, pictures in a chart; each is asked about before a save. Drawing stacked charts as stacked: not built.
    - **Found on the way, mended with item 2:** with the first or last row of a range taken out, `=SUM(A1:A9)` became `=SUM(A1:#REF!)`; Excel
      makes it `=SUM(A1:A8)`.
-   - **Left after item 1**, each asked about before a save: pivot tables, tables, pictures,
+   - **Left after item 1**, each asked about before a save: pivot tables, pictures (tables: kept since Part 25, item 9),
      protection, page breaks, sparklines, macros, rules with a formula or icons, rows after 100,000 and columns after ZZ. Unmentioned to the
      person: the file's author and title (SpreadsheetPro's own are written).
 2. **`SUBTOTAL` and `AGGREGATE`**, rows hidden by a filter left out, as Excel does; AutoSum in a filtered list writes `SUBTOTAL`.
@@ -2564,6 +2610,21 @@ The rule is in AGENTS.md, the list in docs/keeps-working.md. On a finished relea
 app, a Debian program and SuperTuxKart already, when someone starts it. What is missing:
 1. **A 32-bit Windows program**: Debian's Wine with its 32-bit parts in that test's Debian, and a small program built here (as
    `fixtures/winbox163.c` is) started the way the desktop starts one, as the account; its window drawn, and a file written and read.
+   **Status:** built (fb165-keeps-win32, for review and the owner's merge). `iso/qt/sb/winq/keep32.c` is a small 32-bit Windows
+   program built in the test's Debian with `gcc-mingw-w64-i686`; check 8 starts it through the desktop as the account
+   (`debian/launch?id=wine`, Wine with its 32-bit parts in that Debian) and checks its window is drawn (its fill colour counted in a
+   QMP screendump), the file it writes is read back by the program, and both files are the account's. Check 9 moves Debian's 32-bit
+   Wine parts aside and shows the same launch fails: no window, no file, the log says `ntdll.so` could not load and the desktop shows
+   its box. Wine's folder in the account's home is about 1.4 GB, so RUDOLFDATA in the test is 15 GB with SuperTuxKart (11 GB without).
+   In `gl-check.yml` run 53248421637 (newest beta r2027010200) `host` passed 7/7; both `gl` matrices gave 10/11: check 8's program
+   drew its window (914489 and 921357 colour pixels after 19 s and 36 s), wrote and read back its file (`painted 1 / write 1 / read 1 /
+   match 1 / readback ...`), check 9 passed, check 10 (SuperTuxKart) passed; check 8 failed only on the test taking the serial
+   console's echo (wrapped at 80 columns) for part of the strings, mended after the run by marking the files' contents with BEGIN and END
+   lines in the guest shell (written with quotes, so the echo cannot match the real marks): tried locally with the same echo wrapping;
+   no third workflow run was started. It adds
+   about 3 to 4 minutes to each `gl` job (run 53248421637: test step 10.3 and 11.8 min, jobs 12.1 and 13.5 min; main's run 53224460535:
+   test step 7.9 and 7.3 min, jobs 10.6 and 9.6 min). Tried locally under QEMU with plain Debian's Wine: keep32 wrote and read back
+   its file in 27 s; not tried on a real computer.
 2. **The Debian terminal** with one command, **an AppImage** kept in the Start menu, and **a Library app** installed and opened.
 3. **What was there before the update**: an account made on stable, with files, settings, icons and Start menu entries, then the
    beta put on as an update does it, and each compared.
@@ -2571,7 +2632,7 @@ app, a Debian program and SuperTuxKart already, when someone starts it. What is 
    named in the report to the owner.
 
 Tests: each row is shown to fail when what it guards is taken out (for item 1, 32-bit programs refused).
-**Status:** not begun. Items 1 to 3 suit Freebuff, with a review by Claude; item 4 touches the release workflow, so it is Claude's.
+**Status:** item 1 built (fb165-keeps-win32; Claude should review it before the merge; checked by `gl-check.yml`, one test-side read-back fixed after the second run and tried locally); items 2 and 3 not begun, Freebuff's with a review by Claude; item 4 not begun, Claude's (it touches the release workflow).
 
 ### Part 20. A package brings its add-ons along (the owner, 2026-12-28: "Do the first now")
 Rifthelm's 3,072 world maps are about 58 MB, and the Library's packages are fetched whole: inside the game's package they would be
@@ -2719,8 +2780,12 @@ All three engines. It builds on 1.6.3's Part 29 (the workspace buttons, their me
   review for the lock screen is still wanted). A shortcut of one key could not close them: mended (#1698, merged). **Left, before (a) is whole on Native:** a window of a workspace that is not shown is a title bar and an empty page in its preview (since 1.6.3, the single preview's too; the page shows what is in it).
 - (b) items 3, 4 and 5 **on the page** (Chromium mode and Lite), code in `desktop/tabdrag165.js`: done 2027-01-01 (#1708, merged). Taken where the notes and this part leave it open: a tab over a workspace's button waits in its own
   place; a grouped tab let go over the desktop opens the window used last; on another monitor's taskbar or desktop, the window goes into the workspace shown there; no square in tablet mode; a Linux app's window waits behind the page while the square is there.
-  **On Native**, code in `iso/sys/native-tabs.inc`: built 2027-01-01 (`tiles165-native-tabs`), compared with the page by `iso/qt/native/tabs165_t.js`. Native does not group windows of one app (since 1.6.0), so each has a tab and a square of its own there.
-- (c), (d): not started.
+  **On Native**, code in `iso/sys/native-tabs.inc`: done 2027-01-01 (#1722, merged), compared with the page by `iso/qt/native/tabs165_t.js`. Native does not group windows of one app (since 1.6.0), so each has a tab and a square of its own there.
+- (c) item 6 **on the page** (Chromium mode and Lite), code in `desktop/tile165.js`: built 2027-01-02 (`tiles165-page-tiles`). Taken where this part leaves it open: at the screen's own edge letting go is enough, also before the outline is there; where two monitors meet, only once it is;
+  a maximized window can be dragged also with the setting unticked; Escape during a drag ends it at once; a tab of several windows makes a tile of the one used last. All of Rudolf OS's own apps that open in a browser were looked at in a quarter of 1366x768: Calendar, Font Viewer and
+  Contacts are mended. **Left:** a Linux or Windows program's smallest size (the page is not told it; such a program is sized to its tile, as when its edge is pulled), and a program that draws its own title bar, dragged by that one in Chromium mode: rudolf-display moves it, and no tile comes of it.
+  **On Native:** not started; the setting's row is in its Personalize already, so that the two pages stay the same, and **has no effect there until then** (rudolfd-desktop.inc's list of keys for the desktop needs `tiles` with it).
+- (d): not started.
 
 1. **Super+Shift+W: every preview at once.** "Toggles/holds" is taken as both: a **tap** opens the previews and they stay until the next tap; **held** for longer than 0.4 s, they close when the keys are let go.
    - One preview for each open workspace, in the buttons' order, in a row beside the taskbar (a column with the taskbar at a side), as near their own buttons as fits. Each with its number on it, since it can no longer stand over its button. Six at 210 px need
@@ -2807,10 +2872,13 @@ WordPro had 11, of Excel's 44 SpreadsheetPro had 26, of PowerPoint's 22 PresentP
    the show waits while what was opened is looked at, and goes on from a bar in PresentPro's window. The rules for addresses are one file for SpreadsheetPro and PresentPro (`desktop/offlink165.js`). Links in a table's cells
    are kept, shown and followed, but not made here (a table's cells are typed in a window of plain text). Not built: links in a PDF made here, links of an .ODP.
 8. **PresentPro's formatting copied and pasted** (Ctrl+Shift+C, Ctrl+Shift+V; before this Ctrl+Shift+C copies the object) **and a font window** (Ctrl+T).
-   **Built, waiting on the owner's merge** (2027-01-01, `off165-ppformat`, `desktop/ppformat165.js`): of words, objects, pictures and tables. Superscript and subscript are in the Font window and kept in .PPTX both ways. Not built: small and
+   **Done** (2027-01-01, #1724, merged; `desktop/ppformat165.js`): of words, objects, pictures and tables. Superscript and subscript are in the Font window and kept in .PPTX both ways. Not built: small and
    all capitals, other kinds of underline, space between letters; the alignment and the bullets of words (an object's own sides and spacing are copied); pasting from one PresentPro window into another on Native, where each window is a
    program of its own.
 9. **SpreadsheetPro's tables** (Ctrl+T): a range with a heading row, stripes and a filter, growing with what is typed under it, kept in .XLSX (the names of its columns in formulas may be a second step).
+   **Built, waiting on the owner's merge** (2027-01-02, `off165-sptables`, `desktop/sptable165.js`): Ctrl+T, 21 looks, ▾ buttons of each table's own, a row of totals, growing with what is typed or pasted under or beside it, Tab in its last
+   cell, one formula for a column. What adds up a whole column follows when the table grows. The names of columns are there too: a formula typed with them (`=SUM(Table1[Price])`) becomes cell addresses and is written in an .XLSX by the names
+   again; one from Excel keeps its own text. Not built: dragging a table's corner (Ctrl+T changes its cells), a table without headings from Excel (plain cells, asked about before a save as until now), the names shown in the formula bar.
 10. **SpreadsheetPro's Quick Fill** (Ctrl+E): the rest of a column filled after the example of a cell or two, by rules worked out on this computer; it shows what it will write before it does.
 11. **The last action again** (F4 in SpreadsheetPro while no cell is typed; Ctrl+Y where there is nothing to redo, in all three).
 12. **Spelling in SpreadsheetPro** (F7), with what WordPro uses. Nothing leaves the computer.
@@ -2821,7 +2889,7 @@ WordPro had 11, of Excel's 44 SpreadsheetPro had 26, of PowerPoint's 22 PresentP
 **Left as they are:** Super+Space, not Ctrl+Shift, for the keyboard's language (Ctrl+Shift begins many of the keys above). F11: the desktop in Chromium mode, the window's own on Native.
 The native office programs (`iso/sys/apps/wordpro.c`, `sheetpro.c`, `presentpro.c`) are not in use yet: each takes these keys before it is.
 
-**Tests:** `offkeys165_t.js` presses the keys on the page; `offkeys165_t.sh` on Native with an X keyboard; `ppfind165_t.js` item 6; `pplinks165_t.js` item 7; `ppformat165_t.js` item 8. Each later item adds its key there, and its file formats' round trip to its app's own test.
+**Tests:** `offkeys165_t.js` presses the keys on the page; `offkeys165_t.sh` on Native with an X keyboard; `ppfind165_t.js` item 6; `pplinks165_t.js` item 7; `ppformat165_t.js` item 8; `sptable165_t.js` item 9. Each later item adds its key there, and its file formats' round trip to its app's own test.
 
 ### Part 26. Runik, Rudolf OS's own typeface (the owner, 2026-12-31, with two photos of a handwritten alphabet: "review, complete, and refine this handwritten concept for a unique font/type-set that will be available for Rudolf and Rudolf's OfficePro applications. The name will be "Runik".")
 All three engines. *Built 2026-12-31 (`runik165`): items 1 to 4.*
@@ -2855,7 +2923,7 @@ All three engines. *Built 2027-01-01 (`acctpic165`): items 1 to 4.*
 3. *Built:* a later start of that day said why in full: "nvidia_drm: Unknown symbol drm_fbdev_ttm_driver_fbdev_probe". The kernel's `drm_ttm_helper` was never loaded first, as `gpudriver` read the module's needs with busybox's `modinfo`, which says nothing of a file; it reads the module itself now. Whether the black starts had the same cause is not known.
 4. **Next, with the owner:** one more start with the driver on a beta that has items 1 and 3, left alone for three minutes; then `/persist/var/log/trial`.
 5. *Built, and confirmed on the card with Claude's window (2027-01-01):* with the open driver, Debian's programs draw with the same newer driver as the screen (`nvk_wanted` in `rudolf-debian.c`), for the striped windows of Starport and Claude.
-6. *Built (task LF, 2027-01-02, branch lf165-winedesk), to be tried on the Asus with a setup such as Starport GE's* (the walls around Windows programs, `rudolf-winecage.h`, `wc_desktop`): an installer's shortcut on the desktop is refused, and setups such as Starport GE's say so in an error (0x80070005; the owner's photo, 2027-01-01). Wine's `users/NAME/Desktop`, a link to the account's Desktop, becomes a folder of Wine's own, also in a Wine folder made for the first time; the account's Desktop stays closed. Tried with the real Wine (`winecage164_wine_t.sh` 5 to 7: 0x80070005 before, made now). Still so: Wine's own copy of such a shortcut for the account's Desktop (a launcher) stays refused, as it would start outside the walls; the Start menu's entry is the one to use.
+6. *Built (task LF, merged on 2027-01-02 in #1728), to be tried on the Asus with a setup such as Starport GE's* (the walls around Windows programs, `rudolf-winecage.h`, `wc_desktop`): an installer's shortcut on the desktop is refused, and setups such as Starport GE's say so in an error (0x80070005; the owner's photo, 2027-01-01). Wine's `users/NAME/Desktop`, a link to the account's Desktop, becomes a folder of Wine's own, also in a Wine folder made for the first time; the account's Desktop stays closed. Tried with the real Wine (`winecage164_wine_t.sh` 5 to 7: 0x80070005 before, made now). Still so: Wine's own copy of such a shortcut for the account's Desktop (a launcher) stays refused, as it would start outside the walls; the Start menu's entry is the one to use.
 7. *Built (2027-01-02, to be tried on the Asus with the Library's rudolf-wine +rudolf3):* Starport GE's crash when it connects, the game's own mistake with the answer of `gethostbyname` (`iso/wine/patches/0002`).
 8. **Open: the Asus stopped by itself on 2027-01-01 at 20:56** (beta 2027010200, the open driver, the compositor switched on, Roblox's player started in Wine 50 s before). Nothing was logged: no error of the kernel's, no end of the desktop's, no shutdown. If it happens again: what
    the screen showed, whether the pointer moved, and the same work once with the compositor off. In the same log, ten times, pixman's "Invalid rectangle passed", from the desktop or a program it started: a rectangle of negative size, harmless by itself, its place not found.

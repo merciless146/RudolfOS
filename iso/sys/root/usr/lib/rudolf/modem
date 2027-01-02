@@ -32,7 +32,8 @@
 #   modem signal MODEM          JSON: the signal's details (LTE's RSRP, RSRQ, SINR, RSSI; 5G's; 3G's)
 # 1.6.0 (Part 6): messages
 #   modem sms MODEM             JSON: the messages the modem holds (mmcli's, with their ids)
-#   modem sms-send MODEM FILE   FILE: the number, then the text (root's only); modem sms-delete MODEM ID
+#   modem sms-send MODEM FILE [KEYFILE]   FILE: the number, then the text (root's only); KEYFILE: what became of it (sms_mark)
+#   modem sms-delete MODEM ID
 #   modem sms-preview on|off|status   a new message's text in its notice (and on the lock screen), or only its sender
 # The places can be moved for the host tests: RUDOLF_MODEM_SYS, RUDOLF_MODEM_DEV, RUDOLF_RUN, RUDOLF_MODEM_LOG,
 # RUDOLF_MODEM_PERSIST, RUDOLF_MM_FCC_AVAIL, RUDOLF_MM_FCC_DIR, RUDOLF_MBPI, RUDOLF_APN_FIXES, RUDOLF_RFKILL,
@@ -352,14 +353,30 @@ sms_list() {   # MODEM: JSON {"messages":[mmcli's own, with "id"]}
 	modem_ok "$1" || { echo '{"error":"no such modem"}'; return 1; }; first=1; printf '{"messages":['
 	for i in $(sms_ids "$1"); do J=$(smsj $i | tr -d '\n'); case "$J" in '{"sms":'*) ;; *) continue;; esac
 		[ $first = 1 ] || printf ','; first=0; printf '{"id":%s,%s' "$i" "${J#\{}"; done; printf ']}\n'; }
-sms_send() {   # MODEM FILE (line 1: the number; the rest: the text)
-	modem_ok "$1" || { echo "There is no such modem."; return 1; }
+# 1.6.5 (docs/plan-1.6.5.md Part 16, item 14): "not sent" is said only when the modem said no or was never asked. What became of a
+# message is kept in KEYFILE, one line "STATE MODEM ID WHY", never its number or text: empty (rudolfd made the file: the modem is
+# not asked yet), sending (asked), sent, failed, unknown (asked, and no answer that says which). The modem is asked in the background
+# for up to 3 minutes, so a late answer still settles the line after this command has gone; this command waits 60 s for it.
+# A KEYFILE that is gone (an old one cleared away) is not made again. Without one: the same, with a file of its own.
+sms_mark() { [ -e "$KF" ] || return 0; printf '%s %s %s %s\n' "$1" "$2" "$3" "$4" > "${KF%/*}/.n$$" && mv -f "${KF%/*}/.n$$" "$KF"; }
+# mmcli's answer, when it was not "sent": only an error of ModemManager's own says no, and not those that say that the modem, the
+# network or ModemManager itself gave up waiting. A message or a ModemManager mmcli did not find was never asked to send
+sms_why() { case "$1" in *"couldn't find "*) echo failed;;
+	*ModemManager1.Error.*[Tt]ime[Oo]ut*|*ModemManager1.Error.*.Cancelled:*|*ModemManager1.Error.*.Aborted:*|*ModemManager1.Error.*.InProgress:*|*ModemManager1.Error.*.Unknown*) echo unknown;;
+	*ModemManager1.Error.Serial.*) echo unknown;; *ModemManager1.Error.*) echo failed;; *) echo unknown;; esac; }
+sms_send() {   # MODEM FILE [KEYFILE] (FILE: line 1 the number, the rest the text)
+	umask 077; KF=$3; modem_ok "$1" || { echo "There is no such modem."; return 1; }
 	num=$(head -1 "$2" | tr -d ' ()-'); echo "$num" | grep -qE '^\+?[0-9]{3,20}$' || { echo "That is not a phone number."; return 1; }
-	mkdir -p $R/sms; umask 077; tail -n +2 "$2" > $R/sms/out.txt; [ -s $R/sms/out.txt ] || { echo "The message is empty."; rm -f $R/sms/out.txt; return 1; }
-	o=$(LC_ALL=C.UTF-8 mmcli -m "$1" --messaging-create-sms="number='$num',delivery-report-request=yes" --messaging-create-sms-with-text=$R/sms/out.txt 2>&1); rm -f $R/sms/out.txt
+	mkdir -p $R/sms; tx=$R/sms/out.$$.txt; tail -n +2 "$2" > $tx; [ -s $tx ] || { echo "The message is empty."; rm -f $tx; return 1; }
+	o=$(LC_ALL=C.UTF-8 mmcli -m "$1" --messaging-create-sms="number='$num',delivery-report-request=yes" --messaging-create-sms-with-text=$tx 2>&1); rm -f $tx
 	id=$(echo "$o" | sed -n 's#.*/org/freedesktop/ModemManager1/SMS/\([0-9]*\).*#\1#p' | head -1); [ -n "$id" ] || { echo "The message could not be made: ${o##*: }"; return 1; }
-	o=$(timeout 60 mmcli -s $id --send 2>&1) || { echo "The message was not sent: ${o##*: }"; return 1; }
-	echo "{\"id\":$id}"; }
+	own=; [ -n "$KF" ] || { own=1; KF=$R/sms/own.$$; : > $KF; }
+	sms_mark sending "$1" $id
+	( if o=$(LC_ALL=C timeout ${RUDOLF_SMS_ASK:-180} mmcli --timeout=${RUDOLF_SMS_ASK:-180} -s $id --send 2>&1); then sms_mark sent "$1" $id
+	  else w=$(printf '%s' "${o##*: }" | tr -d '\n' | cut -c1-200); sms_mark $(sms_why "$o") "$1" $id "${w%\'}"; fi ) </dev/null >/dev/null 2>&1 &
+	i=0; st=sending; while [ $i -lt $((${RUDOLF_SMS_WAIT:-60} * 5)) ]; do read -r st a b w < $KF; [ "$st" = sending ] || break; sleep 0.2; i=$((i+1)); done
+	[ -z "$own" ] || rm -f $KF
+	case "$st" in sent) echo "{\"id\":$id}";; failed) echo "The message was not sent: $w"; return 1;; *) echo "This may have been sent: the modem did not say."; return 2;; esac; }
 sms_delete() { modem_ok "$1" || { echo "There is no such modem."; return 1; }; echo "$2" | grep -qE '^[0-9]{1,6}$' || { echo "no such message"; return 1; }
 	mmcli -m "$1" --messaging-delete-sms="$2" >/dev/null 2>&1 && echo deleted || { echo "no such message"; return 1; }; }
 # (the watch, every 6 s, per modem): new received messages noted once
@@ -517,7 +534,7 @@ watch) watch ;;
 usage) usage "$2" ;;
 signal) signal "$2" ;;
 sms) sms_list "$2" ;;
-sms-send) sms_send "$2" "$3" ;;
+sms-send) sms_send "$2" "$3" "$4" ;;
 sms-delete) sms_delete "$2" "$3" ;;
 sms-preview) case "$2" in on) mkdir -p $P; : > $P/sms-preview;; off) rm -f $P/sms-preview;; *) [ -e $P/sms-preview ] && echo on || echo off; exit 0;; esac; echo saved ;;
 limits) for f in $R/cellular/*; do [ -f "$f" ] || continue; n=$(cat $f); MK=$(mmcli -m $n -K 2>/dev/null) && limits $n; done ;;   # (what the watch does every half minute)

@@ -19,7 +19,9 @@
    nr=0|1 (5G details too) modes=2g,3g,4g,5g (supported) apn (the only APN the network accepts) ip4 gw4 dns ip6 gw6
    dns6 (the bearer's addresses: ip6 only for an IPv6-only network) fcc=1|0 (the radio is FCC-locked: enabling fails
    until it is unlocked) failed=sim-missing|sim-error|unknown report=0|1 (delivery reports come back) rx tx (the
-   bearer's byte counters)
+   bearer's byte counters) smsend=ok|late|lost|cut|busy|die (what Send does: late, sent and answered after smsms
+   milliseconds; lost, sent and never answered; cut, never sent and never answered; busy, refused as the network's time
+   ran out; die, sent and ModemManager gone before it answers) smsms
    The log (--log): each call Rudolf made, one per line: "ID Enable 1", "ID SendPin 1234", "ID Connect apn=... ip-type=...
    allow-roaming=0", "ID Disconnect", "ID SetCurrentModes 12 8", "ID Create number=... text-length=N", "ID Send parts=N",
    "ID Delete N", "ID SignalSetup 5", "ID SetPowerState 1", "ID SetInitialEpsBearerSettings apn=...", "ScanDevices".
@@ -42,7 +44,8 @@ typedef struct {
 	MmGdbusSim *sim; MmGdbusBearer *bearer;
 	char path[96], simpath[96], bpath[96];
 	char pin[16], puk[16], apn[96], iface[32], ip4[64], gw4[64], dns[96], ip6[96], gw6[96], dns6[128], mccmnc[8], opname[64];
-	int haspin, pinleft, pukleft, locked, simon, enabled, fcc, report, reg, tech, signal, connected, nr;
+	int haspin, pinleft, pukleft, locked, simon, enabled, fcc, report, reg, tech, signal, connected, nr, smsms;
+	char smsend[8];
 	double rsrp, rsrq, sinr, rssi; guint64 rx, tx;
 	guint32 allowed, preferred, supported;
 } Modem;
@@ -270,6 +273,12 @@ static gboolean sms_report(gpointer p)
 	GDateTime *now = g_date_time_new_now_utc(); char *ts = g_date_time_format(now, "%Y-%m-%dT%H:%M:%S+00:00"); mm_gdbus_sms_set_discharge_timestamp(s->s, ts); g_free(ts); g_date_time_unref(now);
 	g_dbus_interface_skeleton_flush(G_DBUS_INTERFACE_SKELETON(s->s)); return G_SOURCE_REMOVE;
 }
+typedef struct { Sms *s; GDBusMethodInvocation *inv; } SmsLate;
+static gboolean sms_late(gpointer p)
+{
+	SmsLate *l = p; if (l->s->on) mm_gdbus_sms_set_state(l->s->s, MM_SMS_STATE_SENT);
+	mm_gdbus_sms_complete_send(l->s->s, l->inv); g_free(l); return G_SOURCE_REMOVE;
+}
 static gboolean sms_send(MmGdbusSms *o, GDBusMethodInvocation *inv, gpointer u)
 {
 	(void)u; Sms *s = NULL; for (int i = 0; i < nsms; i++) if (S[i].on && S[i].s == o) s = &S[i]; if (!s) return FALSE;
@@ -277,8 +286,13 @@ static gboolean sms_send(MmGdbusSms *o, GDBusMethodInvocation *inv, gpointer u)
 	long n = nchars(t); int g = gsm7(t); int parts = g ? (n <= 160 ? 1 : (int)((n + 152) / 153)) : (n <= 70 ? 1 : (int)((n + 66) / 67));
 	logf_("%d Send parts=%d", s->modem, parts);
 	if (!x || !x->enabled || !registered(x)) { g_dbus_method_invocation_return_error(inv, MM_CORE_ERROR, MM_CORE_ERROR_WRONG_STATE, "Cannot send SMS: not registered"); return TRUE; }
+	if (!strcmp(x->smsend, "late")) { SmsLate *l = g_new0(SmsLate, 1); l->s = s; l->inv = inv; g_timeout_add(x->smsms, sms_late, l); return TRUE; }
+	if (!strcmp(x->smsend, "cut")) return TRUE;
+	if (!strcmp(x->smsend, "busy")) { g_dbus_method_invocation_return_error(inv, MM_MESSAGE_ERROR, MM_MESSAGE_ERROR_NETWORK_TIMEOUT, "Network timeout"); return TRUE; }
+	if (!strcmp(x->smsend, "die")) _exit(0);
 	mm_gdbus_sms_set_state(o, MM_SMS_STATE_SENT); mm_gdbus_sms_set_message_reference(o, 40 + (int)(s - S));
 	if (mm_gdbus_sms_get_delivery_report_request(o) && x->report) g_timeout_add(600, sms_report, s);
+	if (!strcmp(x->smsend, "lost")) return TRUE;
 	mm_gdbus_sms_complete_send(o, inv); return TRUE;
 }
 static gboolean sms_store(MmGdbusSms *o, GDBusMethodInvocation *inv, guint st, gpointer u) { (void)u; (void)st; mm_gdbus_sms_set_state(o, MM_SMS_STATE_STORED); mm_gdbus_sms_complete_store(o, inv); return TRUE; }
@@ -369,6 +383,8 @@ static void setkv(Modem *x, const char *k, const char *v)
 	else if (!strcmp(k, "ip6")) S_(ip6); else if (!strcmp(k, "gw6")) S_(gw6); else if (!strcmp(k, "dns6")) S_(dns6);
 	else if (!strcmp(k, "fcc")) x->fcc = atoi(v);
 	else if (!strcmp(k, "report")) x->report = atoi(v);
+	else if (!strcmp(k, "smsend")) snprintf(x->smsend, sizeof x->smsend, "%s", v);
+	else if (!strcmp(k, "smsms")) x->smsms = atoi(v);
 	else if (!strcmp(k, "rx")) x->rx = g_ascii_strtoull(v, NULL, 10); else if (!strcmp(k, "tx")) x->tx = g_ascii_strtoull(v, NULL, 10);
 	else if (!strcmp(k, "enabled")) x->enabled = atoi(v);
 	else fprintf(stderr, "mmstub: unknown key %s\n", k);

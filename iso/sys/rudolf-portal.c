@@ -18,8 +18,8 @@
  * and as com.feralinteractive.GameMode and the portal's GameMode for games (1.6.1: the processor's preference raised),
  * and it hears the apps' com.canonical.Unity.LauncherEntry progress for their taskbar buttons (1.6.2, plan-1.6.2 Part 25b).
  * Questions go to the desktop through rudolfd: a JSON file per request in /run/rudolf/portal/req,
- * the answer comes back in /run/rudolf/portal/resp. Files are handed over by path, so an app can use
- * a chosen file only where its sandbox lets it read and write (most desktop apps may use the home folder).
+ * the answer comes back in /run/rudolf/portal/resp. Files are handed over by path; a Flatpak app whose closed
+ * space does not show that path gets the file through its own folder (1.6.5, hand_over below).
  * 1.6.0 (docs/plan-1.6.0.md Part 14): also, run by rudolfd as the signed-in account's user for Settings › Privacy ›
  * Saved passwords for apps:  rudolf-portal --keyring-list  (JSON: what the account's keyring and its Flatpak apps'
  * secrets hold, names only, never a secret) and  rudolf-portal --keyring-forget ID  (one of them removed).
@@ -40,6 +40,11 @@
 #include <errno.h>
 #include <sys/random.h>
 #include <sys/stat.h>
+#include <sys/statvfs.h>
+#include <sys/inotify.h>
+#include <dirent.h>
+#include <time.h>
+#include <glib-unix.h>
 #include <math.h>
 #include <openssl/bn.h>
 #include <openssl/evp.h>
@@ -52,7 +57,7 @@
 static GDBusConnection *BUS;
 static guint SEQ;
 
-typedef struct { char *id, *sender, *path; guint reg, watch; int dialog; } pending;
+typedef struct { char *id, *sender, *path; guint reg, watch; int dialog, save, handed; } pending;
 static GList *PENDING;
 
 static void jstr(GString *s, const char *v)
@@ -240,7 +245,7 @@ static void ask_desktop(GDBusMethodInvocation *inv, const char *sender, GVariant
 	}
 	q->reg = g_dbus_connection_register_object(BUS, q->path, REQ_INFO->interfaces[0], &REQ_VT, NULL, NULL, NULL);
 	PENDING = g_list_append(PENDING, q);
-	q->dialog = dialog; if (dialog) q->watch = g_bus_watch_name_on_connection(BUS, sender, G_BUS_NAME_WATCHER_FLAGS_NONE, NULL, req_vanished, q, NULL);
+	q->dialog = dialog != 0; q->save = dialog == 2; if (dialog) q->watch = g_bus_watch_name_on_connection(BUS, sender, G_BUS_NAME_WATCHER_FLAGS_NONE, NULL, req_vanished, q, NULL);
 	g_dbus_method_invocation_return_value(inv, g_variant_new("(o)", q->path));
 }
 /* reads {"response":N,"uris":["…",…]} written by the desktop (through rudolfd) */
@@ -261,6 +266,222 @@ static void parse_answer(const char *t, guint32 *code, GPtrArray *uris)
 		g_ptr_array_add(uris, g_string_free(v, FALSE));
 	}
 }
+/* ---------------- 1.6.5 (the owner's Asus, 2027-01-01 23:23 CT: a photo chosen in Discord: "file cannot be empty"): a Flatpak app's
+   closed space holds its own folder and what its permissions name, so the path of a chosen file is often nothing there, and an account's
+   /home/rudolf/... never is (the app's home is the account's own). Elsewhere Flatpak's document portal lends the one file; here the
+   portal does, when the app answering cannot see the file itself:
+     - the account's own path when the app sees that (HOME/Pictures/x for /home/rudolf/Pictures/x): nothing is copied
+     - else a copy in the app's own folder (HOME/.var/app/APP/cache/rudolf-files/RANDOM/NAME), which every Flatpak app sees
+     - a file to save: a place there, and what the app writes is brought to where the person chose, each time it is written
+     - an opened file the app writes (an editor's Save): brought back too, never over an original that changed meanwhile (then beside it)
+   The app gets that one file, nothing beside it. Its folder is the app's to change, so nothing there is followed through a link.
+   The copies go a minute after the app leaves the bus; older ones than a day when another is made, or when the portal starts. */
+#define HAND_DIR "rudolf-files"
+typedef struct { char *app, *sender, *dir, *name, *target; int dfd, ino; guint src, watch, end; int save, busy, again, gone; struct timespec cm, om; off_t csz; } hand;
+static GList *HANDS;
+static int same_file(const char *a, const char *b) { struct stat x, y; return !stat(a, &x) && !stat(b, &y) && x.st_dev == y.st_dev && x.st_ino == y.st_ino; }
+static int ts_eq(struct timespec a, struct timespec b) { return a.tv_sec == b.tv_sec && a.tv_nsec == b.tv_nsec; }
+/* the Flatpak app of a caller and a process inside its space (the caller itself is Flatpak's go-between for the bus, whose own space is
+   another: Flatpak's note of the instance names the app's); NULL: not a Flatpak app */
+static char *hand_app(const char *sender, guint32 *in)
+{
+	guint32 pid = sender_pid(sender); *in = 0; if (!pid) return NULL;
+	char p[200], *t = NULL, *app = NULL, *id = NULL; snprintf(p, sizeof p, "/proc/%u/root/.flatpak-info", pid);
+	if (!g_file_get_contents(p, &t, NULL, NULL)) return NULL;
+	GKeyFile *k = g_key_file_new();
+	if (g_key_file_load_from_data(k, t, -1, 0, NULL)) { app = g_key_file_get_string(k, "Application", "name", NULL); id = g_key_file_get_string(k, "Instance", "instance-id", NULL); }
+	g_key_file_free(k); g_free(t);
+	if (app && (!*app || *app == '.' || strlen(app) > 200 || strspn(app, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-") != strlen(app))) { g_free(app); app = NULL; }
+	if (app && id && *id && strspn(id, "0123456789") == strlen(id)) {
+		char *f = g_build_filename(g_get_user_runtime_dir(), ".flatpak", id, "bwrapinfo.json", NULL); t = NULL;
+		if (g_file_get_contents(f, &t, NULL, NULL)) { const char *c = strstr(t, "\"child-pid\""); if (c && (c = strchr(c, ':'))) *in = (guint32)strtoul(c + 1, NULL, 10); g_free(t); }
+		g_free(f);
+	}
+	g_free(id); return app;
+}
+/* does the app see this very file (or folder) at this path? (w: and may it write there?) */
+static int hand_seen(guint32 in, const char *path, int w)
+{
+	if (!in) return 0;
+	char *r = g_strdup_printf("/proc/%u/root%s", in, path); int ok = same_file(path, r); struct statvfs v;
+	if (ok && w && (statvfs(r, &v) || (v.f_flag & ST_RDONLY))) ok = 0;
+	g_free(r); return ok;
+}
+/* (a folder inside the app's own: made if missing, never through a link) */
+static int hand_cd(int at, const char *n, int make)
+{
+	if (make && mkdirat(at, n, 0700) && errno != EEXIST) { close(at); return -1; }
+	int d = openat(at, n, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC); close(at); return d;
+}
+static int hand_base(const char *app, int make)
+{
+	int d = open(g_get_home_dir(), O_RDONLY | O_DIRECTORY | O_CLOEXEC); const char *s[] = { ".var", "app", app, "cache", HAND_DIR };
+	for (int i = 0; i < 5 && d >= 0; i++) d = hand_cd(d, s[i], make);
+	return d;
+}
+/* one copy's folder emptied and removed (its files; the app's own folders in it, if it made any, stay with it) */
+static void hand_rm(int base, const char *n)
+{
+	int d = openat(base, n, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC); if (d < 0) return;
+	DIR *D = fdopendir(d); if (!D) { close(d); return; }
+	struct dirent *e; while ((e = readdir(D))) if (strcmp(e->d_name, ".") && strcmp(e->d_name, "..")) unlinkat(d, e->d_name, 0);
+	closedir(D); unlinkat(base, n, AT_REMOVEDIR);
+}
+static void hand_sweep(const char *app)
+{
+	int b = hand_base(app, 0); if (b < 0) return;
+	DIR *D = fdopendir(dup(b)); struct dirent *e; time_t now = time(NULL);
+	while (D && (e = readdir(D))) { struct stat st; if (*e->d_name == '.' || fstatat(b, e->d_name, &st, AT_SYMLINK_NOFOLLOW) || !S_ISDIR(st.st_mode) || now - st.st_mtime < 86400) continue;
+		int live = 0; for (GList *l = HANDS; l; l = l->next) if (!strcmp(((hand *)l->data)->dir, e->d_name)) live = 1;
+		if (!live) hand_rm(b, e->d_name); }
+	if (D) closedir(D);
+	close(b);
+}
+static void hand_start(void)
+{
+	char *p = g_build_filename(g_get_home_dir(), ".var", "app", NULL); GDir *d = g_dir_open(p, 0, NULL); const char *n;
+	while (d && (n = g_dir_read_name(d))) if (*n != '.') hand_sweep(n);
+	if (d) g_dir_close(d);
+	g_free(p);
+}
+static int copy_fd(int from, int to)
+{
+	static const size_t B = 1 << 20; char *b = g_malloc(B); ssize_t n; int ok = 1;
+	while (ok && (n = read(from, b, B)) != 0) { if (n < 0) { if (errno == EINTR) continue; ok = 0; break; }
+		for (ssize_t o = 0; o < n; ) { ssize_t w = write(to, b + o, (size_t)(n - o)); if (w < 0) { if (errno == EINTR) continue; ok = 0; break; } o += w; } }
+	g_free(b); return ok ? 0 : -1;
+}
+static void hand_tell(const char *title, const char *body)
+{
+	GString *j = g_string_new("{\"app\":\"\",\"kind\":\"notify\",\"title\":"); jstr(j, title); g_string_append(j, ",\"body\":"); jstr(j, body); g_string_append(j, "}");
+	char rid[48]; snprintf(rid, sizeof rid, "n%ld-%u", (long)getpid(), ++SEQ); write_request(rid, j); g_string_free(j, TRUE);
+}
+static void hand_free(hand *h)
+{
+	if (h->src) g_source_remove(h->src);
+	if (h->end) g_source_remove(h->end);
+	if (h->watch) g_bus_unwatch_name(h->watch);
+	if (h->ino >= 0) close(h->ino);
+	if (h->dfd >= 0) close(h->dfd);
+	int b = hand_base(h->app, 0); if (b >= 0) { hand_rm(b, h->dir); close(b); }
+	HANDS = g_list_remove(HANDS, h); g_free(h->app); g_free(h->sender); g_free(h->dir); g_free(h->name); g_free(h->target); g_free(h);
+}
+static gboolean hand_end(gpointer u) { hand *h = u; if (h->busy) return G_SOURCE_CONTINUE; h->end = 0; hand_free(h); return G_SOURCE_REMOVE; }
+static void hand_vanished(GDBusConnection *c, const char *n, gpointer u)
+{
+	(void)c; (void)n; hand *h = u; const char *s = getenv("RUDOLF_PORTAL_HAND_KEEP"); if (!h->end) h->end = g_timeout_add_seconds(s && *s ? (guint)atoi(s) : 60, hand_end, h);
+}
+/* what the app wrote, brought to where the person chose: whole under a name of its own first, then in the place at once */
+static void hand_back_run(GTask *t, gpointer s, gpointer d, GCancellable *c)
+{
+	(void)s; (void)c; hand *h = d; struct stat st, os; int rc = 0;
+	int f = openat(h->dfd, h->name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+	if (f < 0 || fstat(f, &st) || !S_ISREG(st.st_mode) || (st.st_size == h->csz && ts_eq(st.st_mtim, h->cm))) { if (f >= 0) close(f); g_task_return_int(t, 0); return; }
+	char *dir = g_path_get_dirname(h->target), *bn = g_path_get_basename(h->target), *to = g_strdup(h->target);
+	if (!h->save && (stat(h->target, &os) || !ts_eq(os.st_mtim, h->om))) {   /* the original changed or went meanwhile: beside it */
+		const char *dot = strrchr(bn, '.'); int stem = dot && dot != bn ? (int)(dot - bn) : (int)strlen(bn);
+		for (int i = 2; i < 1000 && g_file_test(to, G_FILE_TEST_EXISTS); i++) { g_free(to); to = g_strdup_printf("%s/%.*s (%d)%s", dir, stem, bn, i, bn + stem); }
+	}
+	char *tmp = g_strdup_printf("%s/.rudolf-%08x.part", dir, g_random_int());
+	mode_t m = !stat(to, &os) ? os.st_mode & 0777 : 0644;
+	int o = open(tmp, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+	if (o < 0 || copy_fd(f, o) || fchmod(o, m) || fsync(o) || close(o) || rename(tmp, to)) { rc = errno ? errno : EIO; unlink(tmp); }
+	else { if (strcmp(to, h->target)) { g_free(h->target); h->target = to; to = NULL; } h->csz = st.st_size; h->cm = st.st_mtim; if (!stat(h->target, &os)) h->om = os.st_mtim; rc = -1; }
+	close(f); g_free(tmp); g_free(to); g_free(dir); g_free(bn); g_task_return_int(t, rc);
+}
+static void hand_back(hand *h);
+static void hand_back_done(GObject *o, GAsyncResult *r, gpointer u)
+{
+	(void)o; hand *h = u; int rc = (int)g_task_propagate_int(G_TASK(r), NULL); h->busy = 0;
+	if (rc > 0) { fprintf(stderr, "rudolf-portal: what %s saved could not be brought to its place: %s\n", h->app, g_strerror(rc)); char *bn = g_path_get_basename(h->target), *b = g_strdup_printf("%s: %s", bn, g_strerror(rc)); hand_tell("A file could not be saved", b); g_free(b); g_free(bn); }
+	else if (rc < 0) fprintf(stderr, "rudolf-portal: what %s saved was brought to its place\n", h->app);
+	if (h->again) { h->again = 0; hand_back(h); }
+}
+static void hand_back(hand *h)
+{
+	if (h->busy) { h->again = 1; return; }
+	h->busy = 1; GTask *t = g_task_new(NULL, NULL, hand_back_done, h); g_task_set_task_data(t, h, NULL); g_task_run_in_thread(t, hand_back_run); g_object_unref(t);
+}
+static gboolean hand_event(gint fd, GIOCondition c, gpointer u)
+{
+	(void)c; hand *h = u; char b[4096] __attribute__((aligned(__alignof__(struct inotify_event)))); ssize_t n; int hit = 0;
+	while ((n = read(fd, b, sizeof b)) > 0) for (char *p = b; p < b + n; ) { struct inotify_event *e = (struct inotify_event *)p; if (e->len && !strcmp(e->name, h->name)) hit = 1; p += sizeof *e + e->len; }
+	if (hit) hand_back(h);
+	return G_SOURCE_CONTINUE;
+}
+/* an answer on its way to a Flatpak app: each file made one it can use (in a thread: a large one takes its time), then the answer */
+typedef struct { char *id, *sender, *app; guint32 in, code; int save, fail; GPtrArray *uris; GList *made; } handing;
+static char *hand_one(handing *g, const char *uri)
+{
+	char *path = g_filename_from_uri(uri, NULL, NULL); if (!path) return g_strdup(uri);
+	const char *home = g_get_home_dir(); char *mine = NULL, *out = NULL;
+	if (g_str_has_prefix(path, "/home/rudolf/") && strcmp(home, "/home/rudolf")) mine = g_build_filename(home, path + 13, NULL);
+	char *pd = g_path_get_dirname(path), *md = mine ? g_path_get_dirname(mine) : NULL; struct stat st;
+	if (g->save) { if (mine && same_file(pd, md) && hand_seen(g->in, md, 1)) out = g_filename_to_uri(mine, NULL, NULL); else if (hand_seen(g->in, pd, 1)) out = g_strdup(uri); }
+	else { if (mine && same_file(path, mine) && hand_seen(g->in, mine, 0)) out = g_filename_to_uri(mine, NULL, NULL); else if (hand_seen(g->in, path, 0)) out = g_strdup(uri); }
+	int have = !stat(path, &st);
+	if (!out && !g->save && (!have || !S_ISREG(st.st_mode))) out = g_strdup(uri);   /* (a folder, or nothing there: as it was) */
+	if (!out) {
+		hand *h = g_new0(hand, 1); h->dfd = h->ino = -1; h->app = g_strdup(g->app); h->sender = g_strdup(g->sender); h->save = g->save; h->target = g_strdup(path); h->name = g_path_get_basename(path);
+		h->dir = g_strdup_printf("%08x%08x", g_random_int(), g_random_int()); h->csz = -1;
+		int b = hand_base(g->app, 1), ok = b >= 0 && !mkdirat(b, h->dir, 0700); if (ok) h->dfd = openat(b, h->dir, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+		if (b >= 0) close(b);
+		ok = h->dfd >= 0;
+		if (ok && !g->save) {
+			struct statvfs v; int f = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC), o = -1;
+			ok = f >= 0 && !fstatvfs(h->dfd, &v) && (unsigned long long)v.f_bavail * v.f_frsize > (unsigned long long)st.st_size + (64ull << 20);
+			if (f >= 0 && !ok) errno = ENOSPC;
+			if (ok) { o = openat(h->dfd, h->name, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600); ok = o >= 0 && !copy_fd(f, o); }
+			if (ok) { struct timespec ts[2] = { st.st_atim, st.st_mtim }; futimens(o, ts); struct stat c; ok = !fstat(o, &c); h->csz = c.st_size; h->cm = c.st_mtim; h->om = st.st_mtim; }
+			if (o >= 0) close(o);
+			if (f >= 0) close(f);
+		}
+		if (ok) {
+			char *np = g_build_filename(home, ".var", "app", g->app, "cache", HAND_DIR, h->dir, h->name, NULL); out = g_filename_to_uri(np, NULL, NULL); g_free(np);
+			char l[40]; snprintf(l, sizeof l, "/proc/self/fd/%d", h->dfd); h->ino = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
+			if (h->ino >= 0 && inotify_add_watch(h->ino, l, IN_CLOSE_WRITE | IN_MOVED_TO) < 0) { close(h->ino); h->ino = -1; }
+		} else { fprintf(stderr, "rudolf-portal: a file could not be handed to %s: %s\n", g->app, g_strerror(errno)); g->fail = errno ? errno : EIO; }
+		g->made = g_list_append(g->made, h);
+	}
+	g_free(pd); g_free(md); g_free(mine); g_free(path); return out;
+}
+static void hand_run(GTask *t, gpointer s, gpointer d, GCancellable *c)
+{
+	(void)s; (void)c; handing *g = d; GPtrArray *n = g_ptr_array_new_with_free_func(g_free);
+	for (guint i = 0; i < g->uris->len && !g->fail; i++) { char *u = hand_one(g, g->uris->pdata[i]); if (u) g_ptr_array_add(n, u); }
+	g_ptr_array_free(g->uris, TRUE); g->uris = n; g_task_return_boolean(t, TRUE);
+}
+static void answer_app(pending *q, guint32 code, GPtrArray *uris)
+{
+	GVariantBuilder res; g_variant_builder_init(&res, G_VARIANT_TYPE("a{sv}"));
+	/* (1.6.3 Part 22, item 4: a file dialog's answer always has its "uris", none when cancelled: GTK 3's portal dialog reads
+	   them unchecked and crashed on Cancel, measured with debportal163_t.sh, GTK 3.24) */
+	if (uris->len || q->dialog) { g_ptr_array_add(uris, NULL); g_variant_builder_add(&res, "{sv}", "uris", g_variant_new_strv((const char *const *)uris->pdata, -1)); }
+	g_dbus_connection_emit_signal(BUS, q->sender, q->path, "org.freedesktop.portal.Request", "Response", g_variant_new("(ua{sv})", code, &res), NULL);
+	req_free(q);
+}
+static void hand_done(GObject *o, GAsyncResult *r, gpointer u)
+{
+	(void)o; (void)r; handing *g = u; pending *q = NULL;
+	for (GList *l = PENDING; l; l = l->next) if (!strcmp(((pending *)l->data)->id, g->id)) q = l->data;
+	for (GList *l = g->made; l; l = l->next) { hand *h = l->data; HANDS = g_list_append(HANDS, h);
+		if (!q || g->fail) { hand_free(h); continue; }
+		if (h->ino >= 0) h->src = g_unix_fd_add(h->ino, G_IO_IN, hand_event, h);
+		h->watch = g_bus_watch_name_on_connection(BUS, h->sender, G_BUS_NAME_WATCHER_FLAGS_NONE, NULL, hand_vanished, h, NULL); }
+	if (g->made && q && !g->fail) fprintf(stderr, "rudolf-portal: %u file(s) handed to %s through its own folder (%s)\n", g_list_length(g->made), g->app, g->save ? "to save" : "opened");
+	if (q && g->fail) { hand_tell("That file could not be handed over", g_strerror(g->fail)); g_ptr_array_set_size(g->uris, 0); g->code = 2; }
+	if (q) answer_app(q, g->code, g->uris);
+	hand_sweep(g->app);
+	g_ptr_array_free(g->uris, TRUE); g_list_free(g->made); g_free(g->id); g_free(g->sender); g_free(g->app); g_free(g);
+}
+/* 1: the answer waits for its files (hand_done sends it) */
+static int hand_over(pending *q, guint32 code, GPtrArray *uris)
+{
+	if (code || !uris->len || !q->dialog) return 0;
+	guint32 in; char *app = hand_app(q->sender, &in); if (!app) return 0;
+	handing *g = g_new0(handing, 1); g->id = g_strdup(q->id); g->sender = g_strdup(q->sender); g->app = app; g->in = in; g->code = code; g->save = q->save; g->uris = uris; q->handed = 1;
+	GTask *t = g_task_new(NULL, NULL, hand_done, g); g_task_set_task_data(t, g, NULL); g_task_run_in_thread(t, hand_run); g_object_unref(t); return 1;
+}
 static void kp_check(void);
 static gboolean check_answers(gpointer u)
 {
@@ -269,15 +490,10 @@ static gboolean check_answers(gpointer u)
 	for (GList *l = PENDING; l;) {
 		pending *q = l->data; GList *next = l->next;
 		char f[256], *text = NULL; snprintf(f, sizeof f, DIR_ "/resp/%s.json", q->id);
-		if (g_file_get_contents(f, &text, NULL, NULL)) {
+		if (!q->handed && g_file_get_contents(f, &text, NULL, NULL)) {
 			unlink(f);
 			guint32 code; GPtrArray *uris = g_ptr_array_new_with_free_func(g_free); parse_answer(text, &code, uris); g_free(text);
-			GVariantBuilder res; g_variant_builder_init(&res, G_VARIANT_TYPE("a{sv}"));
-			/* (1.6.3 Part 22, item 4: a file dialog's answer always has its "uris", none when cancelled: GTK 3's portal dialog reads
-			   them unchecked and crashed on Cancel, measured with debportal163_t.sh, GTK 3.24) */
-			if (uris->len || q->dialog) { g_ptr_array_add(uris, NULL); g_variant_builder_add(&res, "{sv}", "uris", g_variant_new_strv((const char *const *)uris->pdata, -1)); }
-			g_dbus_connection_emit_signal(BUS, q->sender, q->path, "org.freedesktop.portal.Request", "Response", g_variant_new("(ua{sv})", code, &res), NULL);
-			g_ptr_array_free(uris, TRUE); req_free(q);
+			if (!hand_over(q, code, uris)) { answer_app(q, code, uris); g_ptr_array_free(uris, TRUE); }
 		}
 		l = next;
 	}
@@ -698,7 +914,7 @@ static void portal_method(GDBusConnection *c, const char *sender, const char *pa
 				g_variant_unref(pats); }
 			g_variant_unref(fl); }
 		g_string_append(j, "]}");
-		ask_desktop(inv, sender, o, j, 1); g_variant_unref(o);
+		ask_desktop(inv, sender, o, j, strcmp(method, "OpenFile") ? 2 : 1); g_variant_unref(o);
 	} else if (!strcmp(iface, "org.freedesktop.portal.OpenURI")) {
 		GVariant *o = NULL;
 		if (!strcmp(method, "OpenURI")) {
@@ -1504,6 +1720,7 @@ int main(int argc, char **argv)
 	inh_start();
 	gm_start();   /* 1.6.1 (plan-1.6.1 Part 19): GameMode */
 	lp_start();   /* 1.6.2 (plan-1.6.2 Part 25b): apps' progress for their taskbar buttons */
+	hand_start();
 	g_timeout_add(200, check_answers, NULL);
 	fprintf(stderr, "rudolf-portal: ready\n");
 	g_main_loop_run(g_main_loop_new(NULL, FALSE));

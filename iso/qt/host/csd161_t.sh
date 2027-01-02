@@ -114,10 +114,10 @@ ok "19. ...and the keyboard is the app's again (the shell's grab gone)" "$([ "$(
 # ---- maximize and restore from the app (its button; a double-click on its bar), minimize
 G0=$(geo $ID); lpw $ID & LW=$!; $XC max 0x$ID 1; wait $LW
 ok "20. maximize from the app (_NET_WM_STATE_MAXIMIZED_VERT and _HORZ): Rudolf's maximize, with its transition (lp max)" "$([ "$(flag $ID max)" = 1 ] && grep -q "^lp max " $T/lpw && echo 1)" "$(cl $ID); $(grep '^lp' $T/lpw | sort | uniq -c | head -3)"
-ok "21. ...where Rudolf puts a maximized window: #desk less 6 px (its frame's height the window's, Rudolf's title bar and its edges)" "$([ "$(geo $ID)" = "0 0 1274 718" ] && echo 1)" "$(geo $ID)"
+ok "21. ...where Rudolf puts a maximized window: #desk, filled to its edges (its frame's height the window's, Rudolf's title bar and its edges)" "$([ "$(geo $ID)" = "0 0 1278 718" ] && echo 1)" "$(geo $ID)"
 ok "22. ...and its _NET_WM_STATE says so (the app shows its restore button)" "$([ "$(nst $ID)" = "MAXIMIZED_VERT,MAXIMIZED_HORZ" ] && grep -q '^state MAXIMIZED_VERT,MAXIMIZED_HORZ' $T/a2.log && echo 1)" "$(nst $ID); $(grep '^state' $T/a2.log | tail -2)"
 pdrag 400 50 100 100 8
-ok "23. ...maximized, its bar does not move it (as Rudolf's own title bar)" "$([ "$(geo $ID)" = "0 0 1274 718" ] && echo 1)" "$(geo $ID)"
+ok "23. ...maximized, its bar does not move it (as Rudolf's own title bar)" "$([ "$(geo $ID)" = "0 0 1278 718" ] && echo 1)" "$(geo $ID)"
 lpw $ID & LW=$!; $XC max 0x$ID 2; wait $LW
 ok "24. restore (toggled): back to its size and place, with the transition (lp res), the state cleared" "$([ "$(flag $ID max)" = 0 ] && [ "$(geo $ID)" = "$G0" ] && grep -q "^lp res " $T/lpw && [ "$(nst $ID)" = - ] && echo 1)" "$(cl $ID) want $G0; $(nst $ID)"
 $XC iconify 0x$ID; timeout 1.2 tail -f /dev/null
@@ -205,7 +205,7 @@ rtest() {   # NAME ID N DX DY LOG: Rudolf's title bar above its own; a drag of i
 	# (GTK asks from where the button went down; Chromium once the pointer has gone past its drag threshold, the first step here)
 	ok "$3b. $nm: dragging its own bar moves it (it asks _NET_WM_MOVERESIZE)" "$(dx=$(($(cv $R 4)-X)); dy=$(($(cv $R 5)-Y)); [ "$dx $dy" = "90 60" ] || [ "$dx $dy" = "75 50" ] && echo 1)" "$(cl $R) from $X $Y; $(tail -2 $6)"
 	X=$(cv $R 4); Y=$(cv $R 5); G0=$(geo $R); xdotool mousemove $((X+W/2+$4)) $((Y+35+$5)) click --repeat 2 --delay 90 1; w8 '[ "$(flag $R max)" = 1 ]' 12; timeout 0.8 tail -f /dev/null
-	ok "$3c. $nm: a double-click on its bar maximizes it (Rudolf's maximize: _NET_WM_STATE)" "$([ "$(flag $R max)" = 1 ] && [ "$(geo $R | cut -d' ' -f1-3)" = "0 0 1274" ] && echo 1)" "$(cl $R)"
+	ok "$3c. $nm: a double-click on its bar maximizes it (Rudolf's maximize: _NET_WM_STATE)" "$([ "$(flag $R max)" = 1 ] && [ "$(geo $R | cut -d' ' -f1-3)" = "0 0 1278" ] && echo 1)" "$(cl $R)"
 	xdotool mousemove $((637+$4)) $((35+$5)) click --repeat 2 --delay 90 1; w8 '[ "$(flag $R max)" = 0 ]' 12; timeout 0.8 tail -f /dev/null
 	# (its place; its size is what it asks again after: gtk3-widget-factory's smallest is wider than this screen)
 	ok "$3d. $nm: ...and again restores it" "$([ "$(flag $R max)" = 0 ] && [ "$(geo $R | cut -d' ' -f1-2)" = "$(echo $G0 | cut -d' ' -f1-2)" ] && echo 1)" "$(cl $R) want $G0"; }

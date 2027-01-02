@@ -342,6 +342,7 @@
 [["Position",""],
 ["Windows",""],
 ["Group windows of the same app",""],
+["Tile windows at the screen’s edges",""],
 ["Style",""],
 ["Buttons",""],
 ["Button colours",""],

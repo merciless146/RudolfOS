@@ -85,6 +85,12 @@ const PINS2 = {['bd95pins:' + ACCT]: ['explorer', 'notepad', 'calc', 'settings',
 for (const r of ['bar', 'start', 'pin:notepad', 'pin:browser', 'vol', 'net', 'clock']) CASES.push({n: 'tbm-' + r.replace(':', '-'), set: {}, more: PINS2, rc: r, parts: ['ctx']});
 /* (1.6.5: the keyboard's selected row on a menu with no outline round it: Down goes to the first row that is not greyed) */
 CASES.push({n: 'tbm-bar-kbd', set: {}, more: PINS2, rc: 'bar', key: 'down', parts: ['ctx']});
+/* (1.6.5, docs/plan-1.6.5.md Part 16 item 8: High contrast's menus, a 2 px white border and a 3 px yellow focus ring, as html.hc's) */
+/* (Native's shell surfaces get High contrast from the screen's gamma, which Xvfb's screenshots do not show: pxdiff's PXDIFF_GAMMA picks the
+   contrast curve up, as the display shows it; Chromium's already has its html filter) */
+for (const r of ['bar', 'clock']) CASES.push({n: 'tbm-' + r + '-hc', set: {cb: 'contrast'}, more: PINS2, rc: r, parts: ['ctx'], gamma: true});
+CASES.push({n: 'desk-menu-hc', set: {cb: 'contrast'}, files: 1, act: 'deskmenu', parts: ['ctx'], gamma: true});
+CASES.push({n: 'desk-menu-hc-dark', set: {cb: 'contrast', dm: 'dark', darkui: true}, files: 1, act: 'deskmenu', parts: ['ctx'], gamma: true});
 CASES.push({n: 'tbm-win', set: {}, more: PINS2, act: 'notepad', rc: 'win:notepad', parts: ['ctx']});
 /* (item 3, second part) the tray's pop-ups: the calendar under the clock (with the Calendar's events; the next month; the dark
    theme; the taskbar at the top) and the volume's */
@@ -320,9 +326,11 @@ const rdSet = c => { for (const k of ['deb', 'ai', 'net', 'engine', 'vpn', 'wxfa
 async function stdCase(c) {
   fs.writeFileSync(path.join(D, 'ev-shell'), '');
   fs.writeFileSync(path.join(D, 'std-on'), '');   /* (rudolfd's events Standard's while its case runs: same_rd.py, the native shell's events thread since #410) */
+  try { fs.unlinkSync(path.join(D, 'event')) } catch (e) {}   /* (no event left from a case that failed before) */
   XTRA.std = {}; XTRA.nat = {};
   state(c.set, c.more); micSet(c); rdSet(c);
   const ctx = await BR.newContext(HEAD ? {viewport: null, timezoneId: 'UTC'} : {viewport: {width: W, height: H}, deviceScaleFactor: 1, timezoneId: 'UTC'});
+  try {
   await ctx.clock.install({time: new Date('2026-11-14T09:41:00Z')});
   /* (nothing from outside: the internet's check answers, as on a connected computer, the rest is refused) */
   await ctx.route(u => !/^https?:\/\/127\.0\.0\.1/.test(u.href), r => /generate_204/.test(r.request().url()) ? r.fulfill({status: 204, body: ''}) :
@@ -387,7 +395,8 @@ async function stdCase(c) {
        no delay under it, are not run: its first picture) */
     if (c.saver) { fs.writeFileSync(path.join(D, 'idle'), '3600000'); await p.evaluate(() => idleCheck()); await wait(1500) }
     if (c.ev) { for (const e of c.ev) { const n0 = await p.evaluate(() => document.querySelectorAll('#ntoasts .ntoast').length); fs.writeFileSync(path.join(D, 'event'), e);
-        /* (1.6.5: the page's own pause between two questions to rudolfd is on the test's clock, which stands still: caught in one it never asked again, and no toast came) */
+        /* (1.6.5: the page's own pause between two questions to rudolfd is on the test's clock, which stands still: caught in one it never asked again, and no toast came. Woken at once: on a busy computer a few round trips of the loop below may be all the test gets in 20 s, and 100 ms a trip would leave a 1 s pause asleep) */
+        await p.clock.runFor(1100);
         let up = 0; for (const t0 = Date.now(); !up && Date.now() - t0 < 20000;) { up = await p.evaluate(n0 => document.querySelectorAll('#ntoasts .ntoast').length > n0, n0); if (!up) { await wait(150); await p.clock.runFor(100) } }
         if (!up) throw new Error('no toast in 20 s') } await wait(900) }
     if (c.drag) { const r = await rectOf('.win'); if (r) { const a = [r[0] + 100, r[1] + 15], b = [c.drag[0] + 100, c.drag[1] + 15]; await p.mouse.move(a[0], a[1]); await p.mouse.down();
@@ -411,7 +420,7 @@ async function stdCase(c) {
   rects.title = await p.evaluate(() => { const v = [...document.querySelectorAll('.win')].filter(e => e.offsetParent && e.getBoundingClientRect().width), w = v.find(e => e.classList.contains('act')) || v.pop();   /* (the window in use: Settings makes other .win of its own) */ const t = w && w.querySelector('.tb'); if (!t) return null; const r = w.getBoundingClientRect(), q = t.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(q.bottom - r.top)] });
   rects.titlei = await p.evaluate(() => { const v = [...document.querySelectorAll('.win')].filter(e => e.offsetParent && e.getBoundingClientRect().width), w = v.find(e => !e.classList.contains('act')), a = v.find(e => e.classList.contains('act')); const t = w && w.querySelector('.tb'); if (!t) return null;
     const r = w.getBoundingClientRect(), q = t.getBoundingClientRect(), o = a && a.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(Math.min(q.bottom, o && o.top > r.top ? o.top - 5 : 1e9) - r.top)] });   /* (another window's, not in use: above the one in use, which may cover its bar's foot) */
-  { const r = await rectOf('.ctx'); rects.ctx = r ? [r[0] - 4, r[1] - 4, r[2] + 8, r[3] + 8] : null; rects.dlg = await rectOf('.rmodal .rmbox') }   /* (a menu with its focus ring) */
+  { const r = await rectOf('.ctx'), hc = await p.evaluate(() => document.documentElement.classList.contains('hc')), m = hc ? 6 : 4; rects.ctx = r ? [r[0] - m, r[1] - m, r[2] + 2 * m, r[3] + 2 * m] : null; rects.dlg = await rectOf('.rmodal .rmbox') }   /* (a menu with its focus ring: 3 px at 2 px in High contrast, 2 px at 2 px otherwise) */
   for (let i = 0; i < (c.wg || 0); i++) rects['wg' + i] = await p.evaluate(i => { const e = document.querySelectorAll('#desk > .wgt')[i]; if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left) - 20, Math.round(r.top) - 10, Math.round(r.width) + 40, Math.round(r.height) + 40] }, i);   /* (with its shadow) */
   { const r = await rectOf('#ntoasts'); rects.toast = r ? [r[0] - 30, r[1] - 16, r[2] + 42, r[3] + 52] : null }   /* (with their shadows) */
   { const r = await rectOf('#calp') || await rectOf('.svp') || await rectOf('#qsp') || await rectOf('#ncp') || await rectOf('.np'); rects.fly = r }
@@ -424,8 +433,13 @@ async function stdCase(c) {
   const f = path.join(OUT, c.n + '.std.png'); await shot(p, f);
   if (c.moving) { for (let i = 0; i < c.moving / 250; i++) { await p.clock.runFor(250); await wait(60) } await shot(p, path.join(OUT, c.n + '.std2.png')) } if (c.saver) fs.unlinkSync(path.join(D, 'idle'));
   if (c.key == 'altab') await p.keyboard.up('Alt');
-  try { fs.unlinkSync(path.join(D, 'std-on')) } catch (e) {}
-  await ctx.close(); return {f, rects, errs, pt, read, hov};
+  return {f, rects, errs, pt, read, hov};
+  } finally {
+    /* (the case's page and its right to the events end even when it throws: a context left open keeps asking for events, and takes the next cases' ones) */
+    try { fs.unlinkSync(path.join(D, 'std-on')) } catch (e) {}
+    try { fs.unlinkSync(path.join(D, 'event')) } catch (e) {}
+    try { await ctx.close() } catch (e) {}
+  }
 }
 // ---- Native: rudolf-native under Xvfb, the same storage
 let NP = null, NLOG = path.join(OUT, 'native.log');
@@ -469,8 +483,10 @@ async function natFiles() {
   xdo('mousemove ' + W / 2 + ' ' + Math.round(H / 3)); await wait(300);
 }
 let NIS = 100;
+const tlogN = () => { const l = nlines0('toasted').pop(); return l ? (+l.split(' ')[1] || 0) : 0 };   /* (the shell's last toast's number: it only ever grows, where a toast gone from the screen is gone from "toast" lines) */
 async function natCase(c, s) {
   try { fs.unlinkSync(path.join(D, 'std-on')) } catch (e) {}
+  try { fs.unlinkSync(path.join(D, 'event')) } catch (e) {}   /* (no event left from a case that failed before) */
   state(c.set, c.more); micSet(c); rdSet(c);
   /* (1.6.4: another size of icons comes with the page's icons, which Settings' own page gives; here from the start) */
   { const is = (c.set || {}).is || 100; if (is != NIS && NP && !c.signin) { try { fs.unlinkSync(path.join(D, 'session')) } catch (e) {} NP.kill(); NP = null; await wait(500) } NIS = is }
@@ -519,7 +535,7 @@ async function natCase(c, s) {
   if (c.saver) { fs.writeFileSync(path.join(D, 'idle'), '3600000'); await until(() => (nst('saver') || '').startsWith('1') && /^client .* full=1 .* app=do-saver /m.test(fs.readFileSync(path.join(D, 'state'), 'utf8')), 40000); await wait(2500) }
   if (c.mic) { await until(() => (nst('mic') || '').startsWith(c.mic.length + ' ' + (c.micmuted ? 1 : 0)), 12000); await wait(600) }
   if (c.ws) { const h = nhit('ws ' + c.ws); if (h) xdo('mousemove ' + h.map(Math.round).join(' ') + ' click 1'); await until(() => nst('ws') == String(c.ws) && nlines0('toast').length > 0, 8000); xdo('mousemove ' + W / 2 + ' ' + Math.round(H / 3)); await wait(700) }
-  if (c.ev) { for (const e of c.ev) { const n0 = nlines0('toast').length; fs.writeFileSync(path.join(D, 'event'), e); await until(() => nlines0('toast').length > n0, 20000) } xdo('mousemove ' + W / 2 + ' ' + Math.round(H / 3)); await wait(900) }
+  if (c.ev) { for (const e of c.ev) { const n0 = tlogN(); fs.writeFileSync(path.join(D, 'event'), e); await until(() => tlogN() > n0, 20000) } xdo('mousemove ' + W / 2 + ' ' + Math.round(H / 3)); await wait(900) }
   if (c.drag && cl) { const a = [cl[0] + 100, cl[1] + 15], b = [c.drag[0] + 100, c.drag[1] + 15]; xdo('mousemove ' + a.join(' ') + ' mousedown 1');
     for (let i = 1; i <= 10; i++) { xdo('mousemove ' + Math.round(a[0] + (b[0] - a[0]) * i / 10) + ' ' + Math.round(a[1] + (b[1] - a[1]) * i / 10)); await wait(30) } xdo('mouseup 1'); xdo('mousemove ' + W / 2 + ' ' + Math.round(H / 3)); await wait(500) }
   if (c.act == 'lock') { xdo('key super+l'); await until(() => nst('locked') == '1', 8000); await wait(1200) }
@@ -595,12 +611,12 @@ async function natCase(c, s) {
 /* (the share of a screenshot in testsrc2's colour bars: the video's picture, not a black screen) */
 const PICPY = "import sys\nfrom PIL import Image\nd=Image.open(sys.argv[1]).convert('RGB').resize((480,270)).tobytes()\nB=[(191,191,0),(0,191,191),(0,191,0),(191,0,191),(191,0,0),(0,0,191),(255,255,0),(0,255,255),(0,255,0),(255,0,255),(255,0,0),(0,0,255)]\n" +
   "n=sum(1 for i in range(0,len(d),3) if any(abs(d[i]-b[0])<48 and abs(d[i+1]-b[1])<48 and abs(d[i+2]-b[2])<48 for b in B))\nprint(round(100*n/(480*270)))";
-function cmp(name, a, b, ra, rb, shift) {
+function cmp(name, a, b, ra, rb, shift, gamma) {
   const o = path.join(OUT, name);
   /* (1.6.2 Part 39's rule, as every other engine comparison uses it: a pixel that differs only because a letter's edge is
      anti-aliased in one picture and not in the other is text anti-aliasing, not a difference in what was drawn -- Chromium's
      and Pango's rasterisers differ by the runner's versions; the limit is unchanged) */
-  try { const r = JSON.parse(cp.execFileSync('python3', [path.join(__dirname, 'pxdiff.py'), a, b, ra.join(','), (rb || ra).join(','), String(TOL), o, String(shift || 0)], {env: Object.assign({}, process.env, {PXDIFF_AA: '1'})}).toString()); return r }
+  try { const r = JSON.parse(cp.execFileSync('python3', [path.join(__dirname, 'pxdiff.py'), a, b, ra.join(','), (rb || ra).join(','), String(TOL), o, String(shift || 0)], {env: Object.assign({}, process.env, {PXDIFF_AA: '1'}, gamma ? {PXDIFF_GAMMA: '1'} : {})}).toString()); return r }
   catch (e) { return {pct: 100, err: String(e.message).slice(0, 300)} }
 }
 (async () => {
@@ -644,7 +660,7 @@ function cmp(name, a, b, ra, rb, shift) {
          puts its pop-up 25 % further out, off the screen at the bottom; Native's is where the page means it, so their drawings are compared) */
       if (part == 'fly' && c.ownplace && n.np && ra) rb = [n.np.x, n.np.top, ra[2], ra[3]];
       if (!ra) { ok(c.n + ' ' + part + ': Standard has it', 0, s.rects); continue }
-      const r = cmp(c.n + '.' + part, s.f, n.f, ra, rb, part == 'win' ? 1 : 0);   /* (a whole window: its page drawn by WebKit, a pixel's match one pixel away allowed) */
+      const r = cmp(c.n + '.' + part, s.f, n.f, ra, rb, part == 'win' ? 1 : 0, c.gamma);   /* (a whole window: its page drawn by WebKit, a pixel's match one pixel away allowed) */
       rows.push([c.n, part, r.pct]);
       ok(c.n + ' ' + part + ': ' + (r.pct != null ? r.pct.toFixed(2) : '?') + ' % of the pixels differ (at most ' + LIMIT + ' %)', r.pct <= LIMIT, r);
     }

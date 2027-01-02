@@ -21,10 +21,10 @@
  *                                             Change the passphrase (the recovery key's keyslot kept). On the fresh-confirmation
  *                                             list (an administrator's), and the current key is checked by the helper itself.
  *   (1.6.4 Part 4, item 5: the TPM with a PIN)
- *   crypt/status                              also "tpm": {"chip":true|false,"pin":true|false,"state":"none|ok|changed|locked|nochip",
+ *   crypt/status                              also "tpm": {"chip":true|false,"pin":true|false,"state":"none|ok|unbound|changed|locked|nochip",
  *                                             "left": wrong PINs the TPM takes before its lockout, -1 unknown}, or null (not encrypted)
  *   POST crypt/tpm-pin                        body {"k": the current passphrase or the recovery key, "pin": 6 to 12 digits}: the PIN set,
- *                                             or set again (after "changed"); refused (400) with Secure Boot off or no TPM 2.0. On the
+ *                                             or set again (after "changed"); refused (400) with Secure Boot off, no TPM 2.0 or (1.6.5) none of Secure Boot measured in it. On the
  *                                             fresh-confirmation list (an administrator's)
  *   POST crypt/tpm-off                        body {"k"}: the PIN taken out (the passphrase and the recovery key stay). On the list too.
  * The helper's statuses: 0 done; 2 refused (400); 3 the key does not open it (403); 5 it could not be done (500); 6 Rudolf OS's
@@ -44,7 +44,7 @@ static int fde_tpm_json(const char *t)
 	char c[8], p[8], st[12]; int left, n = 0;
 	if (sscanf(t, "{\"chip\":%7[a-z],\"pin\":%7[a-z],\"state\":\"%11[a-z]\",\"left\":%d}%n", c, p, st, &left, &n) != 4 || (size_t)n != strlen(t)) return 0;
 	return (!strcmp(c, "true") || !strcmp(c, "false")) && (!strcmp(p, "true") || !strcmp(p, "false"))
-	    && (!strcmp(st, "none") || !strcmp(st, "ok") || !strcmp(st, "changed") || !strcmp(st, "locked") || !strcmp(st, "nochip")) && left >= -1 && left < 100000;
+	    && (!strcmp(st, "none") || !strcmp(st, "ok") || !strcmp(st, "unbound") || !strcmp(st, "changed") || !strcmp(st, "locked") || !strcmp(st, "nochip")) && left >= -1 && left < 100000;
 }
 /* the helper asked with IN on its standard input; its first line in out; the HTTP status its exit status means */
 static int fde_ask(const char *const av[], const char *in, char *out, size_t on)

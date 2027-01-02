@@ -5,10 +5,10 @@ on:
   workflow_dispatch:
   push:
     branches: ['ws163-menu']
-    paths: ['desktop/ws163.js', 'desktop/tabdrag165.js', 'desktop/shell25.js', 'desktop/mon61.js', 'desktop/xframe62.js', 'desktop/settings25.js', 'iso/qt/shell2/ws163_t.js', 'iso/qt/shell2/previews165_t.js', 'iso/qt/webkit/previews165_ci.py', 'iso/qt/shell2/tabs165_t.js', 'iso/qt/webkit/tabs165_ci.py', '.github/workflows/ws163-check.yml']   # (1.6.4: the same files this check's pull request runs on; a push that touches none of them -- a rebuilt page, a CHANGELOG line -- no longer starts it)
+    paths: ['desktop/ws163.js', 'desktop/tabdrag165.js', 'desktop/tile165.js', 'desktop/base_v24.html', 'desktop/apps25b.js', 'desktop/shell25.js', 'desktop/mon61.js', 'desktop/xframe62.js', 'desktop/settings25.js', 'iso/qt/shell2/ws163_t.js', 'iso/qt/shell2/previews165_t.js', 'iso/qt/webkit/previews165_ci.py', 'iso/qt/shell2/tabs165_t.js', 'iso/qt/webkit/tabs165_ci.py', 'iso/qt/shell2/tile165_t.js', 'iso/qt/webkit/tile165_ci.py', '.github/workflows/ws163-check.yml']   # (1.6.4: the same files this check's pull request runs on; a push that touches none of them -- a rebuilt page, a CHANGELOG line -- no longer starts it)
   pull_request:
     types: [opened, synchronize, reopened, closed]
-    paths: ['desktop/ws163.js', 'desktop/tabdrag165.js', 'desktop/shell25.js', 'desktop/mon61.js', 'desktop/xframe62.js', 'desktop/settings25.js', 'iso/qt/shell2/ws163_t.js', 'iso/qt/shell2/previews165_t.js', 'iso/qt/webkit/previews165_ci.py', 'iso/qt/shell2/tabs165_t.js', 'iso/qt/webkit/tabs165_ci.py', '.github/workflows/ws163-check.yml']
+    paths: ['desktop/ws163.js', 'desktop/tabdrag165.js', 'desktop/tile165.js', 'desktop/base_v24.html', 'desktop/apps25b.js', 'desktop/shell25.js', 'desktop/mon61.js', 'desktop/xframe62.js', 'desktop/settings25.js', 'iso/qt/shell2/ws163_t.js', 'iso/qt/shell2/previews165_t.js', 'iso/qt/webkit/previews165_ci.py', 'iso/qt/shell2/tabs165_t.js', 'iso/qt/webkit/tabs165_ci.py', 'iso/qt/shell2/tile165_t.js', 'iso/qt/webkit/tile165_ci.py', '.github/workflows/ws163-check.yml']
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -17,7 +17,7 @@ jobs:
   page:
     if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
       - name: Tools
@@ -32,6 +32,8 @@ jobs:
         run: NODE_PATH=$PWD/node_modules node iso/qt/shell2/previews165_t.js "" $PWD/out
       - name: "tabs165_t.js: a taskbar tab dragged: the order at each side, the square, into a workspace, over the desktop (1.6.5 Part 24, items 3 to 5)"
         run: NODE_PATH=$PWD/node_modules node iso/qt/shell2/tabs165_t.js "" $PWD/out
+      - name: "tile165_t.js: a window or a tab's square at an edge or a corner: that half, that quarter (1.6.5 Part 24, item 6)"
+        run: NODE_PATH=$PWD/node_modules node iso/qt/shell2/tile165_t.js "" $PWD/out
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: previews165, retention-days: 7, path: out, if-no-files-found: ignore}
@@ -40,7 +42,7 @@ jobs:
   lite:   # (1.6.5 Part 24) the same on the Lite desktop, with a real keyboard
     if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
       - name: Tools
@@ -57,6 +59,8 @@ jobs:
           mkdir -p lite && cd lite && DISPLAY=:95 LIBGL_ALWAYS_SOFTWARE=1 python3 ../iso/qt/webkit/previews165_ci.py ../rudolf-webkit
       - name: "tabs165_ci.py: a taskbar tab dragged with a real pointer on the Lite desktop"
         run: cd lite && DISPLAY=:95 LIBGL_ALWAYS_SOFTWARE=1 python3 ../iso/qt/webkit/tabs165_ci.py ../rudolf-webkit
+      - name: "tile165_ci.py: windows as tiles with a real pointer on the Lite desktop"
+        run: cd lite && DISPLAY=:95 LIBGL_ALWAYS_SOFTWARE=1 python3 ../iso/qt/webkit/tile165_ci.py ../rudolf-webkit
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: previews165-lite, retention-days: 7, path: lite, if-no-files-found: ignore}
