@@ -427,8 +427,9 @@ static void revoke_installed(void)
 		const char *why = revoked("pkg", n[i], iget(&in, "version")) ? "the Rudolf OS Library revoked this package"
 			: !strcmp(iget(&in, "signed"), "developer") && revoked("key", iget(&in, "certkey"), NULL) ? "the Rudolf OS Library revoked its developer's key" : NULL;
 		char dis[400]; snprintf(dis, sizeof dis, "%s/db/%s.disabled", ROOT, n[i]);
-		if (!why || !access(dis, F_OK)) continue;
-		if (!strcmp(iget(&in, "kind"), "rclone") && rclone_drop()) say("  its program could not be taken away");   /* (1.6.5 Part 14: it is not in the mount) */
+		if (!why) continue;
+		if (!strcmp(iget(&in, "kind"), "rclone") && rclone_drop()) say("  its program could not be taken away");   /* (1.6.5 Part 14: it is not in the mount; tried at each refresh until it is gone) */
+		if (!access(dis, F_OK)) continue;
 		umount_pkg(n[i]); FILE *o = fopen(dis, "w"); if (o) { fprintf(o, "%s\n", why); fclose(o); }
 		say("Disabled %s: %s", n[i], why); lib_health("disabled %s %s: %s", n[i], iget(&in, "version"), why);
 	}

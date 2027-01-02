@@ -66,6 +66,7 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **On the Native desktop, icons no longer disappear from the desktop and come back.** Each time Oracle opened, the shortcuts you had added and those of Linux and Windows programs could go until another window put them back.
 
 ### 1.6.5 in detail
+- **A revoked rclone that could not be taken away is tried again at each refresh** (the review of #1754; `rpk.c`, `revoke_installed`). It was tried once: on a disk that took no change at that moment the program stayed, marked as revoked. Nothing starts rclone yet. `rclone165_t.sh` R1b.
 - **A chosen file reaches a Flatpak app whose closed space does not show it** (the owner's Asus, 2027-01-01: a photo chosen in Discord: "file cannot be empty"; `rudolf-portal.c`, `hand_over`). The file chooser's answer is a path, `/home/rudolf/Pictures/...`:
   a Flatpak app without leave to read the home folder has nothing there, and with an account signed in no Flatpak app has, since its home is the account's own. Elsewhere Flatpak's document portal lends the one file; Rudolf OS has none. Now the portal looks in the
   app's own space (Flatpak's note of the instance): it gets the account's path when it sees that, else a copy in its own folder (`~/.var/app/APP/cache/rudolf-files`), which goes a minute after the app does. A save is given a place there, and what the app writes

@@ -1136,6 +1136,19 @@ a current one mounts. Its confinement cannot be written without running it, so n
    a. **How a current rclone is tested: decided (the owner, 2026-12-23):** Claude's sessions may run rclone's official release
       binary, taken from rclone's own release, its published SHA-256 and signature checked first, in the session's own
       workspace with test accounts and stand-in services only.
+      **On GitHub's runner too, while it is safe and follows Rudolf OS's security and privacy rules (the owner, 2027-01-02).** That
+      means all of these; where one cannot be kept, the test does not run rclone there:
+      - **One fixed release.** Its version and the archive's SHA-256 are written in this repository, by a pull request, after a
+        session has checked rclone's signature. Another file: the job stops before anything is unpacked. Never "the latest".
+        (The SHA-256 is what protects: rclone's signing key is an old one, whose signatures use SHA-1.)
+      - **No secrets.** A workflow of its own, started by `push`, `pull_request` or by hand, with `contents: read` alone, no
+        secret and no environment named in it, and `persist-credentials: false` at the checkout, so that the job's token is in no file.
+      - **No internet for rclone.** It is started in a network of its own, where only stand-in services are; the download comes
+        before. As user 959, without rights, in an empty home.
+      - **Nobody's data.** Made-up accounts, tokens and files. No real account, client ID or folder of the owner's.
+      - **Nothing kept or published.** Neither rclone nor a package with it is uploaded as an artifact or put in a cache. Its words
+        are searched for the made-up token before they are shown.
+      - **Never** `selfupdate`, `--rc`, `-vv` or `--dump`.
    b. **Whose sign-in: decided (the owner, 2026-12-23: "Go with B, with C as an advanced setting").** Rudolf OS's own app,
       registered by the owner with Google, Microsoft and Dropbox, is what "Add a cloud…" uses; and an advanced setting, "Use my
       own ID", takes a client ID and secret a person registered themselves (kept in the account's keyring with the sign-in, never
@@ -1212,7 +1225,7 @@ on the same computer: they compare the ways, they do not foretell a real service
    and run. Its messages name files and, in errors, addresses: the keeper keeps none of them. Never `-vv` or `--dump`, which may write what it sends. Never with its remote control (`--rc`): most of the faults mended in 1.75 and 1.76 were there.
 
 **Not tried:** a real service (the owner's checklist); Google's own documents (Docs, Sheets), which have no length until they are exported: item 7 says how they are shown; shared folders; files over 20 MB. **No workflow runs rclone yet:** item 1a lets it run in a session's own
-workspace; on GitHub's runner, where item 7's tests belong, only once the owner has said so.
+workspace; on GitHub's runner, where item 7's tests belong, under the conditions there (the owner, 2027-01-02).
 
 Read for this: rclone: [release signing](https://rclone.org/release_signing), [v1.76.1](https://forum.rclone.org/t/rclone-version-1-76-1/54607), [v1.75.0](https://forum.rclone.org/t/rclone-release-v1-75-0/54092), and its source, from the same signed release.
 
@@ -1226,7 +1239,7 @@ Its files: `iso/sys/rpk-rclone.inc` (part of `rpk.c`), `iso/sys/rudolf-rclone.h`
 - **Where it lies:** `/persist/var/lib/rudolf/rclone/rclone`, root's and group 959's, 0550, in a folder 0750. No account can enter, and rclone's own user can change nothing. Never mounted at `/pkg`. On a live start without a data partition it is in memory (81 MB).
 - **Checked three times:** the package's signature; the SHA-256 of what was written to the disk; and again at every start, by `rclone_open()`, which also looks at owners and permissions and gives the descriptor it read. **For item 4: start that descriptor
   (`fexecve`), never the path, as root before becoming 959.** An update changes the whole folder in one step; a start in that moment may be told "missing": try once more.
-- **A full disk or a power cut** leaves the old one whole. A damaged one is got again by the next update. **A revocation takes the program away** at the next refresh (other kinds are only unmounted); item 4's keeper must then end a running one. `rpk rclone-check` says "ok 1.76.1" or why not.
+- **A full disk or a power cut** leaves the old one whole. A damaged one is got again by the next update. **A revocation takes the program away** at the next refresh (other kinds are only unmounted); item 4's keeper must then end a running one. If it cannot be taken away then (a disk that takes no change), each refresh tries again; **so item 4 asks `rclone_state()` too, which knows of the revocation, not `rclone_open()` alone.** `rpk rclone-check` says "ok 1.76.1" or why not.
 - **Measured with the real 1.76.1:** the package 23 MB, 81 MB on the disk beside it; 1.9 s to install; 0.1 s to check at a start.
 - **Names from the page are names only now:** `pkg/install` and `pkg/remove` take no name that begins with a dash (rudolfd's `pkg_names_ok`), as rpk's own rule says.
 - **Tests:** `rclone165_t.sh` (72 with a stand-in, 12 of them with a protection taken out in turn; 59 with the real rclone, in a session only), workflow "rclone's package" with a stand-in program.
