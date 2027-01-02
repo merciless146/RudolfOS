@@ -22,6 +22,8 @@
  *   rudolf-debian runfile appimage|bin FILE (1.5.7) run a Linux program that needs no installing, as the user
  *   rudolf-debian keepfile FILE NAME        (1.5.7) ...and put it in the Start menu (a launcher of the person's)
  *   (1.6.5: packages' services inside Debian, and its systemctl: rudolf-svc.c, given to Debian by rudolf-svchook.h)
+ *   rudolf-debian services                  (1.6.5) those services for Task Manager (JSON); Debian is not started for it
+ *   rudolf-debian service stop|restart UNIT [--user]    one of them (--user: the person's own)
  *   rudolf-debian devices                   (1.5.7) cameras and controllers plugged in since Debian started
  *   rudolf-debian winefolders               (1.6.4 Part 9, item 6) the folders each Windows program may use beside its
  *                                           Wine folder (JSON; rudolf-winecage.h has the list's file and the walls)
@@ -2279,6 +2281,8 @@ int main(int argc, char **argv)
 	if (!strcmp(c, "runfile")) { if (argc < 4) die("runfile appimage|bin FILE"); return cmd_runfile(argv[2], argv[3]); }
 	if (!strcmp(c, "keepfile")) { if (argc < 4) die("keepfile FILE NAME"); return cmd_keepfile(argv[2], argv[3]); }
 	if (!strcmp(c, "devices")) return cmd_devices();
+	if (!strcmp(c, "services")) return cmd_services();   /* 1.6.5: for Task Manager (rudolf-svchook.h) */
+	if (!strcmp(c, "service")) return cmd_service(argc - 2, argv + 2);
 	if (!strcmp(c, "debs")) {   /* 1.6.4 Part 9, item 4 (rpk runs it) */
 		int r = debs_sync(1);
 		if (installed() && !access(ROOT "/usr/bin/wine-stable", X_OK) && !gecko_there()) wine_addons();   /* (Wine just installed by it) */

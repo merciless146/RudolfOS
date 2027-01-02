@@ -12,7 +12,7 @@ for t in gcc git python3 unshare chroot tar gzip; do command -v $t >/dev/null ||
 T=$(mktemp -d /tmp/debsvc165.XXXXXX); chmod 755 "$T"; trap 'rm -rf "$T"' EXIT
 . "$ISO/systools/hardflags.sh"
 gcc -O2 -w $HARD_STATIC -o "$T/svc" "$SYS/rudolf-svc.c" 2>"$T/cc.txt" || { cat "$T/cc.txt"; echo "FAIL build rudolf-svc"; exit 1; }
-gcc -O2 -w "-DSVC_BIN=\"$T/svc\"" -o "$T/rudolf-debian" "$SYS/rudolf-debian.c" -lcrypto -ldl 2>"$T/cc.txt" || { cat "$T/cc.txt"; echo "FAIL build rudolf-debian"; exit 1; }
+gcc -O2 -w "-DSVC_BIN=\"$T/svc\"" -DSVC_WAIT=2000 -o "$T/rudolf-debian" "$SYS/rudolf-debian.c" -lcrypto -ldl 2>"$T/cc.txt" || { cat "$T/cc.txt"; echo "FAIL build rudolf-debian"; exit 1; }
 python3 -I - "$ISO/systools/mkdebian.sh" "$T/settings.sh" <<'P' || { echo "FAIL extract mkdebian settings"; exit 1; }
 import sys
 s = open(sys.argv[1]).read(); a = s.index('# ---- Rudolf OS settings'); b = s.index('mkdir -p "$OUT"')
@@ -23,6 +23,7 @@ SRC=${DEBIAN_ARTIFACTS:-$T/art}
 if [ ! -f "$SRC/trixie/oci/blobs/rootfs.tar.gz" ]; then
 	git clone -q --depth 1 --branch dist-amd64 --filter=blob:none --sparse https://github.com/debuerreotype/docker-debian-artifacts "$SRC" </dev/null 2>/dev/null && git -C "$SRC" sparse-checkout set trixie </dev/null 2>/dev/null || { echo "SKIP: Debian's image could not be fetched"; echo "0/0 passed"; exit 0; }
 fi
+cp -L /etc/resolv.conf "$T/resolv.conf" 2>/dev/null   # (before /run is the test's own: on many computers this file is a link into it)
 unshare -m --propagation private sh -s "$T" "$SRC" "${NOAPT:-}" <<'EOF'
 T=$1; SRC=$2; NOAPT=$3; N=0; F=0; R="$T/rudolf-debian"; D=/persist/debian
 ok() { N=$((N+1)); if [ "$2" = 1 ]; then echo "PASS $1"; else echo "FAIL $1 - $(printf '%s' "${3:-}" | head -c 900)"; F=$((F+1)); fi; }
@@ -32,10 +33,10 @@ trap '"$R" stop >/dev/null 2>&1' EXIT
 mkdir -p /persist /home /run; for m in /persist /home /run; do mount -t tmpfs -o mode=0755 t $m || { echo "FAIL tmpfs $m"; exit 1; }; done
 mkdir -p /run/rudolf/pulse /run/rudolf $D && tar -C $D --numeric-owner -xzf "$SRC/trixie/oci/blobs/rootfs.tar.gz" || { echo "FAIL the Debian image"; exit 1; }
 R=$D HERE=$T/iso bash "$T/settings.sh" > "$T/settings.log" 2>&1 || { echo "FAIL mkdebian.sh's settings"; tail -20 "$T/settings.log"; exit 1; }
-R="$T/rudolf-debian"; APT=; cp -L /etc/resolv.conf $D/etc/resolv.conf 2>/dev/null
+R="$T/rudolf-debian"; APT=; cp "$T/resolv.conf" $D/etc/resolv.conf 2>/dev/null
 if [ -z "$NOAPT" ]; then
 	mkdir -p $D/dev/pts $D/proc; mount --bind /proc $D/proc; mount --bind /dev $D/dev
-	chroot $D /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin DEBIAN_FRONTEND=noninteractive HOME=/root TERM=dumb sh -c 'apt-get -q update && apt-get -q install -y --no-install-recommends redis-server nginx-light cron curl && apt-get clean' > "$T/apt.log" 2>&1 </dev/null && APT=1
+	chroot $D /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin DEBIAN_FRONTEND=noninteractive HOME=/root TERM=dumb sh -c 'apt-get -q update && apt-get -q install -y --no-install-recommends redis-server nginx-light cron && apt-get clean' > "$T/apt.log" 2>&1 </dev/null && APT=1
 	umount -l $D/dev $D/proc; [ -n "$APT" ] || { echo "FAIL Debian's packages could not be installed (NOAPT=1 leaves them out)"; tail -20 "$T/apt.log"; exit 1; }
 fi
 echo 13 > $D/etc/rudolf-debian; touch $D/.rudolf-ready
@@ -160,6 +161,9 @@ After=t-bad.service
 ExecStart=/opt/t/loop dep'
 unit 't-inst@.service' '[Service]
 ExecStart=/opt/t/loop inst %i %p'
+unit t-slow.service '[Service]
+TimeoutStopSec=5
+ExecStart=/bin/sh -c "trap : TERM; while :; do sleep 0.33; done"'
 unit t-noisy.service '[Service]
 Type=oneshot
 ExecStart=/usr/bin/perl -e "print qq(\\x1b]0;owned\\x07\\n); print qq(0123456789012345678901234567890123456789012345678901234567890123456789\\n) for 1..40000"'
@@ -240,13 +244,41 @@ rm -f $D/var/tmp/hit; t0=$(date +%s%N); timeout 20 "$R" stop; t1=$(( ($(date +%s
 ok "26. links, pipes and false states in the person's folder: the stop is not held up ($t1 ms; $base with none), and a process of root's that is not theirs is not signalled" "$([ $t1 -lt $((base + 1000)) ] && [ ! -e $D/var/tmp/hit ] && echo 1)" "$t1 $(ls $D/var/tmp)"
 mkdir -p $D/usr/local/bin; "$R" stop; rm -f $D/usr/local/bin/systemctl; printf '#!/bin/sh\necho mine\n' > $D/usr/local/bin/systemctl; chmod 755 $D/usr/local/bin/systemctl; chown 200000:200000 $D/usr/local/bin/systemctl; o=$(me systemctl x); "$R" stop; rm $D/usr/local/bin/systemctl
 ok "27. a systemctl the person put there is left alone" "$([ "$o" = mine ] && echo 1)" "$o"
+# ---- for Task Manager (rudolf-svchook.h: rudolf-debian services, service)
+j() { "$R" services 2>&1 | python3 -I -c "
+import json,sys
+try: d=json.load(sys.stdin); S={x['unit']:x for x in d['services']}; print(1 if ($1) else json.dumps(d))
+except Exception as e: print('no JSON', e)"; }
+o=$(j "not d['running'] and d['services']==[] and not d['incomplete']"); ok "28. Debian is not running: the list says so and does not start it" "$([ "$o" = 1 ] && [ ! -e /run/rudolf/debian/init.pid ] && echo 1)" "$o"
+root systemctl start t-simple t-bad t-once >/dev/null; me systemctl --user start t-mine; root systemctl enable t-tick.timer >/dev/null
+o=$(j "d['running'] and not d['incomplete'] and [(S[u]['own'],S[u]['active'],S[u]['sub'],S[u]['enabled']) for u in ('t-simple.service','t-bad.service','t-once.service','t-mine.service','t-tick.timer')]==[(False,'active','running',False),(False,'failed','failed',False),(False,'active','exited',False),(True,'active','running',False),(False,'inactive','dead',True)] and len(S)==5 and S['t-simple.service']['desc']=='A simple one' and S['t-simple.service']['since']>1700000000")
+ok "29. the list: one running, one failed, one done, the person's own, and one that is enabled and has not run" "$([ "$o" = 1 ] && echo 1)" "$o"
+o=$("$R" service stop t-simple.service 2>&1); r=$?; a=$(j "S['t-simple.service']['active']=='inactive'"); "$R" service restart t-simple.service; r2=$?; b=$(j "S['t-simple.service']['active']=='active'"); q=$(outer 'supervise t-simple'); u=$(awk '/^Uid/{print $2}' /proc/$q/status); m=$("$R" service restart t-mine.service --user 2>&1); r3=$?
+ok "30. stopped (it stays in the list), and started again: kept by Debian's root as before (200000), and it goes on after the request; the person's own too" "$([ $r$r2$r3 = 000 ] && [ "$a$b" = 11 ] && [ "$u" = 200000 ] && echo 1)" "$r $r2 $r3 $o $a $b $u $m"
+o=$("$R" service stop t-simple.service --user 2>&1); r=$?; a=$(j "S['t-simple.service']['active']=='active'"); o2=$("$R" service restart t-gone.service 2>&1); r2=$?; bad=; for n in --now -H ../../etc/x.service /etc/x.service 'a b.service' t-simple x.socket ''; do "$R" service stop "$n" >/dev/null 2>&1; [ $? = 1 ] || bad="$bad [$n]"; done
+ok "31. asked for as the person's, one of Debian's root is not stopped; one that is not there is said; a name that is an option or a path is refused" "$([ $r != 0 ] && [ "$a" = 1 ] && [ $r2 = 1 ] && has "$o2" 'not found' && [ -z "$bad" ] && echo 1)" "$r $o $a $r2 $o2 $bad"
+root systemctl start t-slow; t0=$(date +%s%N); "$R" service stop t-slow.service; r=$?; t1=$(( ($(date +%s%N) - t0) / 1000000 )); a=$(j "S['t-slow.service']['active']=='deactivating'"); nap 5; b=$(j "S['t-slow.service']['active']=='inactive'")
+ok "32. one that takes its time to end: the answer comes meanwhile ($t1 ms, and says so), and it ends by itself" "$([ $r = 2 ] && [ $t1 -lt 3500 ] && [ "$a$b" = 11 ] && echo 1)" "$r $t1 $a $b"
+as 1002; o=$(j "not d['running'] and d['services']==[]"); e=$("$R" service stop t-simple.service 2>&1); r=$?; as 1001; a=$(j "S['t-simple.service']['active']=='active'")
+ok "33. another account, while the first one's Debian is still there: it sees none of its services and stops none" "$([ "$o" = 1 ] && [ $r = 1 ] && has "$e" 'not running' && [ "$a" = 1 ] && echo 1)" "$o $r $e $a"
+# hostile: Debian's root puts programs of its own in rudolf-svc's place
+fake() { printf '%s\n' "$1" > $D/opt/t/fake; chmod 755 $D/opt/t/fake; }; fake '#!/bin/sh'; x=$(root mount --bind /opt/t/fake /run/rudolf-os/svc)
+fake '#!/bin/sh
+exec sleep 777'; t0=$(date +%s%N); o=$(j "d['incomplete'] and d['services']==[]"); t1=$(( ($(date +%s%N) - t0) / 1000000 )); p=$(outer 'sleep 777'); fake '#!/bin/sh
+exec yes'; o2=$(j "d['incomplete'] and d['services']==[]"); nap 0.3; p2=$(outer '^yes')
+ok "34. a Debian whose root answers in rudolf-svc's place, never or without an end: the list ends by itself ($t1 ms), says it is not whole, and leaves nothing running" "$([ -z "$x" ] && [ "$o$o2" = 11 ] && [ $t1 -lt 8000 ] && [ -z "$p$p2" ] && echo 1)" "$x $o $o2 $t1 $p $p2"
+fake '#!/bin/sh
+printf "a.service\tactive\trunning\t1\t1\t<b>\"\\\\\377\033[2J\n--now.service\tactive\trunning\t1\t1\tx\n"; id -u >&2; ls /persist /run/rudolf 2>&1 | head -c 200 > /var/tmp/sees; grep Cap /proc/self/status >> /var/tmp/sees; ls /proc/self/fd | wc -l >> /var/tmp/sees'
+o=$(j "list(S)==['a.service'] and S['a.service']['desc'].startswith('<b>') and '\\x1b' not in S['a.service']['desc']"); v=$(cat $D/var/tmp/sees)
+ok "35. ...or with lines of its own: only the shape and the names allowed get out, and that program sees no more than any of Debian's (none of Rudolf OS's folders, no open file of ours)" "$([ "$o" = 1 ] && has "$v" 'No such file' && ! has "$v" acct-session && [ "$(echo "$v" | tail -1)" -le 4 ] && echo 1)" "$o $v"
+root umount /run/rudolf-os/svc; o=$(j "'t-simple.service' in S"); root systemctl disable t-tick.timer >/dev/null; ok "36. and as before once it is taken away" "$([ "$o" = 1 ] && echo 1)" "$o"
 if [ -n "$APT" ]; then
-	o=$(root sh -c 'ls /etc/systemd/system/multi-user.target.wants; systemctl list-units'); ok "28. Debian's redis-server, nginx and cron, enabled by their packages: not started by themselves" "$(has "$o" redis && has "$o" '^0 units' && echo 1)" "$o"
+	"$R" stop; o=$(root sh -c 'ls /etc/systemd/system/multi-user.target.wants; systemctl list-units'); ok "37. Debian's redis-server, nginx and cron, enabled by their packages: not started by themselves" "$(has "$o" redis && has "$o" '^0 units' && echo 1)" "$o"
 	o=$(root systemctl start redis-server); r=$?; a=$(root redis-cli ping); root redis-cli set k v >/dev/null; root systemctl restart redis; b=$(root redis-cli get k); p=$(outer redis-server | tail -1)
-	ok "29. redis-server (Type=notify, User=redis, 20 walls): answers, keeps its data over a restart, runs as Debian's redis" "$([ $r = 0 ] && [ "$a" = PONG ] && [ "$b" = v ] && [ "$(awk '/^Uid/{print $2}' /proc/$p/status)" -gt 200000 ] && echo 1)" "$r $o $a $b $(slog redis-server.service | tail -5)"
-	root sed -i 's/listen 80 /listen 8680 /;s/listen \[::\]:80 /listen [::]:8680 /' /etc/nginx/sites-available/default; o=$(root systemctl start nginx); r=$?; a=$(me curl -s http://127.0.0.1:8680/ | grep -c 'Welcome to nginx'); root systemctl reload nginx; r2=$?; root systemctl stop nginx
-	ok "30. nginx (Type=forking, on port 8680): its page is served, reloaded, and all of it ended" "$([ $r = 0 ] && [ "$a" -ge 1 ] && [ $r2 = 0 ] && [ -z "$(outer nginx)" ] && echo 1)" "$r $r2 $a $o $(slog nginx.service | tail -5)"
-	o=$(root systemctl enable --now cron); r=$?; "$R" stop; me true; nap 1; s=$(root systemctl is-active cron); ok "31. cron: enabled, it is there when Debian starts again" "$([ $r = 0 ] && [ "$s" = active ] && echo 1)" "$r $o $s $(slog cron.service | tail -3)"
+	ok "38. redis-server (Type=notify, User=redis, 20 walls): answers, keeps its data over a restart, runs as Debian's redis" "$([ $r = 0 ] && [ "$a" = PONG ] && [ "$b" = v ] && [ "$(awk '/^Uid/{print $2}' /proc/$p/status)" -gt 200000 ] && echo 1)" "$r $o $a $b $(slog redis-server.service | tail -5)"
+	root sed -i 's/listen 80 /listen 8680 /;/listen \[::\]:80 /d' /etc/nginx/sites-available/default; o=$(root systemctl start nginx); r=$?; a=$(me bash -c 'exec 3<>/dev/tcp/127.0.0.1/8680; printf "GET / HTTP/1.0\r\n\r\n" >&3; cat <&3' | grep -c 'Welcome to nginx'); root systemctl reload nginx; r2=$?; root systemctl stop nginx
+	ok "39. nginx (Type=forking, on port 8680): its page is served, reloaded, and all of it ended" "$([ $r = 0 ] && [ "$a" -ge 1 ] && [ $r2 = 0 ] && [ -z "$(outer nginx)" ] && echo 1)" "$r $r2 $a $o $(slog nginx.service | tail -5)"
+	o=$(root systemctl enable --now cron); r=$?; "$R" stop; me true; nap 1; s=$(root systemctl is-active cron); ok "40. cron: enabled, it is there when Debian starts again" "$([ $r = 0 ] && [ "$s" = active ] && echo 1)" "$r $o $s $(slog cron.service | tail -3)"
 else echo "NOT TRIED: Debian's own packages (NOAPT)"; fi
 "$R" stop; echo "$((N-F))/$N passed"; [ "$F" = 0 ]
 EOF

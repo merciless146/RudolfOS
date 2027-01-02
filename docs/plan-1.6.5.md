@@ -182,6 +182,9 @@ power limits can be moved. Expect a few percent to perhaps 10-15 % in long, proc
    RESTART | SHUTDOWN`; `WIFI LIST | JOIN <name> | OFF | ON`; `DISPLAY BRIGHTNESS <n>`, `THEME LIGHT | DARK`; `SOUND <n> | MUTE`;
    `UPDATE CHECK | INSTALL`; `ACCOUNT LIST`; `FIREWALL STATUS`. A read (`LIST`, `STATUS`) prints; a change says what it did.
    HELP, HELP ALL and HELP <name> list them in a group of their own (termhelp63.js).
+   **The reads are built** (2027-01-02, task SC, branch cmd165-reads): `WIFI LIST`, `FIREWALL STATUS`, `ACCOUNT LIST`, `UPDATE CHECK`, in
+   `cmdset165.js`'s table `CX_READ`. They are refused where parental controls turn Settings off, and the changes must be too. A `.BAT`'s lines
+   now wait for one of these (`cxBat`): the changes' questions (item 3) hang on that. **Left:** the changes, one group a pull request.
 3. **Scripts and programs ask too:** from a `.BAT` file, a Lua program or an RPK program a change always shows its prompt, even
    where a typed command would not need one (a dialog naming the program and the change: "HELLO.BAT wants to turn Wi-Fi off").
    An approval is for one command only, never kept for the next.
@@ -658,12 +661,15 @@ time drive a card, and Xorg does. On the software display nobody does, so there 
    for `start`, `stop`, `restart`, `enable`, `disable`, `status`, `list-units` and `--user`; `enable` starts the service with
    Debian. Directives that ask for more than Debian has (devices or capabilities outside it, `PrivateNetwork=` on the host) are
    refused and logged. Task Manager lists Debian's services (their state, Stop and Restart). About 70 KB.
-   **Built, first part (2027-01-02, task DX, branch `deb165-services`; waits on a fresh review and the owner's merge):** the runner, `systemctl`, timers and what starts with Debian (`iso/sys/rudolf-svc.c`, `rudolf-svcunit.h`, `rudolf-svchook.h`). As built:
+   **Built, first part (2027-01-02, task DX; merged, #1731; a fresh review of it is still wanted):** the runner, `systemctl`, timers and what starts with Debian (`iso/sys/rudolf-svc.c`, `rudolf-svcunit.h`, `rudolf-svchook.h`). As built:
    - No service of its own in the middle: one supervisor for each running service, so nothing runs when none does, and a program in a cage that starts a service starts it in that cage. `Type=notify` is done too (redis, MariaDB, ssh use it).
    - System services run as the user their unit names, of Debian's own (Debian's root when none is named), and need `sudo`: as the account alone, most packages' services could not start. `--user` ones run as the account. Outside Debian each is an unprivileged number, and a test shows a service of root's reaches what Debian's root reached before.
    - What a package enables for itself is not started. What the person enables is kept for that account only, and starts when Debian starts for it; nobody without an account of their own can enable.
    - `PrivateNetwork=` is done inside Debian (a network with nothing in it), not refused. Limits on memory and processor are named in the log as not done.
-   - **Still to build, the second part:** Task Manager's list with Stop and Restart (rudolfd's request, the page, Lite and Native). Not here: socket units, `Type=dbus` (item 2's bus first), `DynamicUser=`.
+   - **Built, the second part (2027-01-02, branch `deb165-svclist`; waits on a fresh review and the owner's merge):** Task Manager's System tab lists Debian's services below Rudolf OS's own, on all three engines, each with its
+     state, Stop and Restart or Start: what ran since Debian started, and what starts with it (`debian/services`; Debian is not started for it). One of Debian's root's needs an administrator, checked by rudolfd (`debian/service`, on the list of `rudolfd-fresh.inc`);
+     the person's own need nobody (`debian/service-own`). What Debian answers is taken as a stranger's: its length, its time and its shape are limited. In the same change, a fault of the first part: a timer could fire several times in the second it was due.
+   - Not here: socket units, `Type=dbus` (item 2's bus first), `DynamicUser=`.
 2. **The system D-Bus, filtered (Claude).** A filtering bus in rudolfd (not `xdg-dbus-proxy`) given to Debian at the system bus's
    place, answering for a short list: BlueZ, NetworkManager and `udisks2` (reading), `login1` (reading). A change (pairing,
    connecting, mounting) becomes rudolfd's request with the administrator prompt, as Settings' own; every other name and method

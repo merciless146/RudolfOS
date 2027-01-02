@@ -27,7 +27,7 @@ const SET = {light: {dm: 'light', darkui: true, accent: '#2563eb'}, dark: {dm: '
    DejaVu Sans at 13 px and this one not, and Chromium follows it; the comparison is of the controls, not of the machine's fonts) */
 let BR;
 // ---- the page's Task Manager (Chromium mode)
-async function page(mode, tabs) {
+async function page(mode, tabs, then) {
   ST.state(D, Object.assign({restore: false}, SET[mode]), {['bd95sess:' + ST.ACCT]: ['notepad', 'calc'], bd95sec: {fw: {on: true, mode: 'open'}, av: {on: true}}});
   const ctx = await BR.newContext({viewport: {width: 1280, height: 800}, deviceScaleFactor: 1, timezoneId: 'UTC'});
   await ctx.clock.install({time: new Date('2026-11-14T09:41:00Z')});
@@ -51,6 +51,7 @@ async function page(mode, tabs) {
       W.querySelectorAll('.tmtabs,.tmtabs button,.tmb,.tmfoot,.tmfoot span,.tmfoot button,.tmb > *,.tmcard,.tmcard small,.tmcard b,.rmrow,.tmmrow,.tmt tr:first-child,.tmt').forEach(e => { const r = e.getBoundingClientRect();
         o.push([e.tagName.toLowerCase() + (e.className ? '.' + String(e.className).split(' ').join('.') : ''), Math.round(r.left - b[0]), Math.round(r.top - b[1]), Math.round(r.width * 10) / 10, Math.round(r.height * 10) / 10]) }); return o }, b)));
   }
+  if (then) await then(p, out);
   await ctx.close(); return out;
 }
 // ---- the native one
@@ -66,7 +67,7 @@ const xdo = a => sh('xdotool ' + a);
 const focus = () => { try { sh(`xdotool search --onlyvisible --class rudolf-taskmgr | head -1 | xargs -r -I{} xdotool windowfocus {} 2>/dev/null`) } catch (e) {} };
 const click = (r, btn) => { xdo(`mousemove ${Math.round(r[0] + r[2] / 2)} ${Math.round(r[1] + r[3] / 2)} click ${btn || 1}`) };
 async function natTab(i) { const r = rect('tab' + i); click(r); await until(() => line('tab') == String(i), 8000); await wait(1500) }
-async function native(mode, tabs) {
+async function native(mode, tabs, then) {
   ST.state(D, Object.assign({restore: false}, SET[mode]), {['bd95sess:' + ST.ACCT]: ['notepad', 'calc'], bd95sec: {fw: {on: true, mode: 'open'}, av: {on: true}}});
   natStart(); await until(() => rect('body') && line('procs') != '' , 20000); await wait(1500); xdo('mousemove 5 5');
   const out = {};
@@ -84,6 +85,7 @@ async function native(mode, tabs) {
     }
     try { fs.unlinkSync(g) } catch (x) {}
     out[t] = {f, b} }
+  if (then) await then(out);
   natStop(); return out;
 }
 // ---- the checklist on the native one
@@ -193,6 +195,28 @@ async function shell() {
       ok('37. ..."Hide input delay": gone again', !rect('latency') && !lat().length) }
   } finally { sp.kill(); try { sh('pkill -x rudolf-taskmgr || true') } catch (e) {} }
 }
+// ---- 1.6.5 (docs/plan-1.6.5.md Part 10, item 1): Debian's services on the System tab, on both, and what their buttons do on the native one
+async function debsvc() {
+  const S = (unit, active, sub, o) => Object.assign({unit, own: false, active, sub, since: 1790000000, enabled: false, desc: ''}, o), file = path.join(D, 'tm');
+  const list = () => ({ok: true, running: true, incomplete: false, services: [S('redis-server.service', 'active', 'running', {enabled: true, desc: 'Advanced key-value store'}), S('backup.timer', 'active', 'waiting', {desc: 'Every night'}), S('nginx.service', 'failed', 'failed', {desc: '<b>A web server</b> &amp; proxy'}),
+    S('cron.service', 'inactive', 'dead', {enabled: true}), S('mine.service', 'active', 'running', {own: true})]}), put = l => fs.writeFileSync(file, JSON.stringify(Object.assign({}, TMD, {'debian/services': l})));
+  const down = async () => { const b = rect('body'); for (let i = 0; i < 30; i++) { const r = rect('debsvc'); if (r && r[1] + r[3] < b[1] + b[3] - 60) return r; xdo(`mousemove ${b[0] + 300} ${b[1] + 200} click 5`); await wait(250) } return rect('debsvc') };
+  for (const mode of ['light', 'dark']) { put(list()); let P, N;
+    await page(mode, ['system'], async p => { await p.evaluate(() => document.querySelector('.dsv').scrollIntoView({block: 'center'})); await wait(400); const f = path.join(OUT, `${mode}-debsvc.page.png`); await p.screenshot({path: f});
+      P = {f, b: await p.evaluate(() => { const r = document.querySelector('.dsv table').getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round) })} });
+    await native(mode, ['system'], async () => { const r = await down(); xdo('mousemove 5 5'); await wait(700); const f = path.join(OUT, `${mode}-debsvc.nat.png`); sh(`import -window root ${f}`); N = {f, b: rect('debsvc') || r} });
+    const d = P && N && N.b && px(P.f, N.f, P.b, N.b, path.join(OUT, `${mode}-debsvc`)); ok(`${mode} Debian's services: ${d && d.pct}% of their pixels differ (page ${P && P.b.slice(2).join('x')}, native ${N && N.b && N.b.slice(2).join('x')})`, d && d.pct < LIMIT && Math.abs(P.b[3] - N.b[3]) <= 3, d) }
+  put(list()); ST.state(D, SET.light, {}); let mark = calls().length; const since = () => calls().slice(mark), st = u => (nst().split('\n').find(x => x.startsWith('debsvc ') && x.split(' ')[2] == u) || '').split(' ').slice(3).join(' ');
+  natStart(); await until(() => rect('body') && line('procs') != '', 20000); await wait(1200); focus(); await natTab(3); await until(() => st('redis-server.service'), 8000); await down(); const admin = async () => { await until(() => rect('dialog'), 5000); xdo(`type --delay 30 '${PW.replace(/'/g, "'\\''")}'`); xdo('key Return') };
+  ok("30. Debian's services: each with its state", ['redis-server.service', 'backup.timer', 'nginx.service', 'cron.service', 'mine.service'].map(st).join() == 'Running,Waiting for its time,Failed,Not running,Running', nst());
+  click(rect('debsvc0-0')); await until(() => rect('dialog'), 5000); const asked = /ask Stop “redis-server” in Debian\?/.test(nst()), early = /POST debian\/service/.test(since()); xdo('key Escape'); await until(() => !rect('dialog'), 4000); await wait(500);
+  ok('31. Stop asks an administrator, naming it; called off, nothing is sent', asked && !early && !/POST debian\/service/.test(since()), [asked, early, since().slice(-300)]);
+  click(rect('debsvc0-0')); await admin(); await until(() => st('redis-server.service') == 'Not running', 8000); ok('32. ...allowed: stopped, and shown so', /POST debian\/service\?do=stop&unit=redis-server\.service/.test(since()) && st('redis-server.service') == 'Not running', [since().slice(-400), st('redis-server.service')]);
+  mark = calls().length; fs.writeFileSync(path.join(D, 'debsvc-slow'), '3'); await down(); click(rect('debsvc4-1')); await wait(700); const t = Date.now(); click(rect('tab4')); await until(() => line('tab') == '4', 8000); const ms = Date.now() - t; fs.unlinkSync(path.join(D, 'debsvc-slow'));
+  ok(`33. the person's own: nobody is asked; and while Debian takes 3 s to answer the window goes on (another tab in ${ms} ms)`, /POST debian\/service-own\?do=restart&unit=mine\.service/.test(since()) && !/desktop\/admin/.test(since()) && ms < 1500, [ms, since().slice(-300)]); await wait(3000);
+  ok('34. ...an answer that comes when the tab is gone does no harm', NP && NP.exitCode === null && line('tab') == '4', NP && NP.log);
+  natStop(); fs.writeFileSync(file, JSON.stringify(TMD));
+}
 // ---- the memory at idle with the Processes tab open
 const rss = pid => { const s = fs.readFileSync(`/proc/${pid}/status`, 'utf8'); const g = k => +((s.match(new RegExp('^' + k + ':\\s+(\\d+)', 'm')) || [])[1] || 0) / 1024; let pss = null;
   try { pss = +((fs.readFileSync(`/proc/${pid}/smaps_rollup`, 'utf8').match(/^Pss:\s+(\d+)/m) || [])[1]) / 1024 } catch (e) {} return {anon: g('RssAnon'), rss: g('VmRSS'), pss} };
@@ -226,6 +250,7 @@ const TMD = require('../host/fixtures/tmdata.js').make();
       ok(`${mode} ${t}: ${d.pct}% of the window's pixels differ (page ${P[t].b.slice(2).join('x')}, native ${N[t].b.slice(2).join('x')})`, d.pct < LIMIT, {box: d.box, map: d.map});
     }
   }
+  if (only('debsvc')) await debsvc();
   await BR.close();
   if (only('checklist')) await checklist();
   if (only('shell')) await shell();

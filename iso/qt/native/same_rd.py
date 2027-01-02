@@ -394,6 +394,12 @@ class H(http.server.BaseHTTPRequestHandler):
             if w in T and w not in ('bt', 'remote') and not (w == 'job' and rd('wifijob')) and (m == 'GET' or w in ('apps/running', 'wifi/scan', 'print/jobs', 'debian/status', 'debian/apps', 'ai/status', 'ai/know/learn', 'ai/know/notes', 'ai/dev/settings', 'debian/check', 'debian/winefolders')): return self.j(T[w])
             if w == 'proc/end' and m == 'POST': return self.j({'ok': True, 'message': 'proc', 'ended': 3, 'kept': 0} if 'tree=1' in q else {'ok': True, 'message': 'proc'})
             if w in ('service/restart', 'apps/end', 'apps/kill', 'shell/switch') and m == 'POST': return self.j({'ok': True, 'message': w})
+            # (1.6.5 Part 10, item 1, taskmgr_t.js debsvc: Debian's services, stopped and started as rudolfd does; DIR/debsvc-slow: seconds an answer takes)
+            if w in ('debian/service', 'debian/service-own') and m == 'POST' and 'debian/services' in T:
+                from urllib.parse import parse_qs
+                time.sleep(float(rd('debsvc-slow') or 0)); a = parse_qs(q); u = (a.get('unit') or [''])[0]; x = [s for s in T['debian/services']['services'] if s['unit'] == u]
+                if not x: return self.err(409, 'Unit <i>%s</i> not found.' % u)
+                x[0].update({'active': 'inactive', 'sub': 'dead'} if a['do'][0] == 'stop' else {'active': 'active', 'sub': 'running'}); open(os.path.join(D, 'tm'), 'w').write(json.dumps(T)); return self.j({'ok': True, 'message': 'done'})
             if w == 'memory/dropcache' and m == 'POST': return self.j({'ok': True, 'freed': 104857600})
             if w == 'desktop/priority': return self.j({'ok': True, 'on': False})
             # (Settings › Bring in files, settings_t.js U14-U15: rudolfd's bring/* answered ok; the account's files from DIR/home, a Range read as
