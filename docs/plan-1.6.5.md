@@ -242,6 +242,8 @@ power limits can be moved. Expect a few percent to perhaps 10-15 % in long, proc
   not built yet, since no real card was tried and NVIDIA's own driver is an open question. **The owner, 2026-12-27: to be built in 1.6.5 after Parts 6 and 11 (decided,
   waiting for its turn), NVIDIA's own driver staying as it is.** Before it: the graphics cards' own nodes ("The graphics cards' own nodes", below). On the way: the software display was black on
   Chromium and Lite ("Found with item 3", below), mended.
+- **Where it stands (2027-01-02):** the graphics cards' own nodes are merged (#1622), and **item 3 is built**: the X server is not root any more ("Item 3 as it was built",
+  below). Left: its fence, as item 2's, and the questions root's own programs ask the X server (the same section, "What is left").
 - **Not this part:** a display manager (GDM, LightDM, SDDM: Rudolf keeps its own sign-in in rudolfd); several accounts signed in
   at once; Wayland (WendigOS's).
 
@@ -481,8 +483,31 @@ time drive a card, and Xorg does. On the software display nobody does, so there 
 | a click | 134 -> 129 µs | 137 -> 138 µs | not measured | 159 -> 187 µs |
 | the volume key, to its script's first line | 1.02 -> 0.95 ms | 0.84 -> 0.79 ms | 1.05 -> 1.08 ms | 1.18 -> 1.25 ms |
 
-- **One number is past the letter of its gate** (0.3 s): Chromium's settled desktop, by one look of 0.5 s (six of nine starts at 10.8 s or later with the change, four on `main`). The session's own mark is no later. It is measured again with the next run.
+- **Every gate is met.** One number was past the letter of its gate (0.3 s) in this run: Chromium's settled desktop, by one look of 0.5 s. Measured again (run 52189073798, 2026-12-28): 10.3 -> 10.3 s, and the same over all 18 starts of each; Lite's idle memory there +5 MiB, its gate being 5.
 - **Native's keys** could not be timed: its sign-in screen now keeps the keyboard and covers every window (Part 11), on `main` too. The test now sees them as X gets them.
+
+#### Item 3 as it was built: the X server without root (Claude, 2027-01-02)
+What the write-up proposed (docs/xorg-rootless-1.6.5.md, section 6), and the software display's X server (Xvfb) with it: otherwise ending Xorg would have been the
+way to one that is root.
+- **Who it is:** the user `rxorg` (962), in no group and with nobody in its own; no new privileges; one right, `CAP_IPC_OWNER` (programs' shared memory pictures), and no
+  other to be had. `rudolf-display --xuser Xorg|Xvfb ...` (`rudolf-display-xuser.inc`) gives it what it needs and becomes it, in the same process, so nothing is added to a key or a frame.
+- **What it is given:** the cards' own nodes until it drives the card (udev's rule keeps to that); the text console as its own terminal; on the software display one file
+  for its picture, in a folder that stays root's; a folder of its own, `/run/rudolf/xorg`, new each time. All of it is taken back when it ends (`--xback`).
+- **Its log** is brought from that folder to where everybody reads it, with care (`--xlog`). So the logs kept of the last starts have Xorg's again: as root it put a new file in
+  place of the link to them.
+- **NVIDIA's own driver:** its Xorg is root, as before; the software display after it is not.
+- **Never without a picture, and no way back to root:**
+  - Ended as it starts, before the first desktop: started as root, for that start, and the health log says so. No account's program runs then that could be why.
+  - One that stands still is not tried again as root (that would be waited for too): the software display, as before.
+  - Once one has run as `rxorg`, Xorg is never root again in that start: when it does not come up, the software display does. When that does not come up either, it is started again, and
+    a third time after every program of the accounts was ended. Only if that fails as well, when nobody's program is left that could be why, is it root.
+  - The start-up option `rudolf.xroot=1`: root, as before 1.6.5.
+- **Tests:** `xuser165_t.sh` (42: who it is, an X server taken over and the traps it leaves, each thing it needs taken away in turn; each of ten faults made on purpose is
+  noticed) and `xuser165_t.py` in the real system on each engine (`xuser165-check.yml`).
+- **What is left:** a fence as item 2's (its list is longer: Mesa opens more, and the keyboard's map is made by a program of its own), and root's own programs that ask the X server something
+  (its size, a screenshot, the monitors) asking as a user of their own. Each a pull request of its own.
+
+GATES_HERE
 
 **The numbers the gates compare with** (release 2026122510 in QEMU with KVM, GitHub's machines, 2 processors, 4 GB):
 
