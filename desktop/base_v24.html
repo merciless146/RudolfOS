@@ -483,7 +483,7 @@ function promptMount(startCmd,host){
   BLOCKLUA(){blocklua()},EXPLORER(){explorer()},EXIT(){host.__close&&host.__close()}};
  function exec(line){const t=line.trim();if(!t||t[0]=='@')return;const [c,...a]=t.split(/\s+/),U=c.toUpperCase();
   if(U=='CD..')return C.CD(['..']);if(C[U])return C[U](a);
-  for(const e of ['','.LUA','.BAT']){const p=resolve(c+e,P.cwd),n=node(p);if(typeof n=='string'&&/\.(LUA|BAT)$/.test(p.at(-1))){if(window.__sys&&/\.BAT$/.test(p.at(-1))){const g=secRunGate(n,p.at(-1));if(g)return P.print(g)}if(/\.LUA$/.test(p.at(-1)))return runLua(n,P,p.at(-1));return n.split('\n').forEach(l=>{P.print('>'+l);exec(l.replace('\r',''))})}}
+  for(const e of ['','.LUA','.BAT']){const p=resolve(c+e,P.cwd),n=node(p);if(typeof n=='string'&&/\.(LUA|BAT)$/.test(p.at(-1))){if(window.__sys&&/\.BAT$/.test(p.at(-1))){const g=secRunGate(n,p.at(-1));if(g)return P.print(g)}if(/\.LUA$/.test(p.at(-1)))return runLua(n,P,p.at(-1));if(typeof cxBat=='function')return cxBat(P,exec,n);return n.split('\n').forEach(l=>{P.print('>'+l);exec(l.replace('\r',''))})}}
   if(typeof cmdSet=='function'&&cmdSet(P,U,a))return;   /* (1.6.5 Part 7: SETTINGS…: after the account's own programs of that name) */
   {sfx('error');P.print('Bad command or file name')}}
  i.onkeydown=e=>{if(e.key=='Enter'){P.print(pr.textContent+i.value);i.value&&P.hist.push(i.value);const v=i.value;P.hi=P.hist.length;i.value='';
@@ -1014,7 +1014,7 @@ function openPath(path){const n=node(path),name=path.at(-1),e=ext(name);
  if(window.__net&&netOpenGuard(path,e))return;
  if(window.__mm&&mmOpenFile(path,n,e))return;
  if(e=='LUA'){const P=prompt();P.cwd=path.slice(0,-1);P.ps();P.print(name);runLua(n,P,name)}
- else if(e=='BAT'){const P=prompt();P.cwd=path.slice(0,-1);P.ps();P.print('');n.split('\n').forEach(l=>{P.print('>'+l);P.exec&&P.exec(l.replace('\r',''))})}
+ else if(e=='BAT'){const P=prompt();P.cwd=path.slice(0,-1);P.ps();P.print('');if(typeof cxBat=='function'&&P.exec)cxBat(P,P.exec,n);else n.split('\n').forEach(l=>{P.print('>'+l);P.exec&&P.exec(l.replace('\r',''))})}
  else if(e=='DOC'||e=='RDOC'||e=='DOCX'||e=='ODT')wordpro(path);else if(e=='PNG')paint(path);else if(n.startsWith('data:audio')||n.startsWith('data:video'))media(path);
  else if(e=='HTM'||e=='HTML')browser('file:///'+path.join('/'));
  else if(n.startsWith('data:image'))browser('file:///'+path.join('/'));

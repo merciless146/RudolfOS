@@ -86,7 +86,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok('21. ...switched off: the game\'s rumble stops and none begins; kept for this account, another account\'s is its own', off && quiet && String(saved) == 'false,false,true', {off, quiet, saved});
   await clear(); await p.evaluate(() => [...__C.body.querySelectorAll('[data-rum]')][1].click()); await wait(200); l = await log();
   ok('22. ...Try rumble: that controller, both motors, for 0.6 s (also with the switch off)', l.length == 1 && l[0][1] == 'P' && l[0][3] === 1 && l[0][4] === 1 && l[0][5] == 600, l);
-  const at = await p.evaluate(() => { lockScreen('test'); return __log.at(-1)[2] }), tl = at == 'reset' && await stopped('P'); await p.evaluate(() => { document.getElementById('lockov').remove(); LOCKED = false });
+  /* (pressed again and locked in one step: on a busy computer the 0.6 s of the press above could be over before the lock came) */
+  const at = await p.evaluate(() => { [...__C.body.querySelectorAll('[data-rum]')][1].click(); const a = __log.at(-1)[2]; lockScreen('test'); return a + ' ' + __log.at(-1)[2] }), tl = at == 'play reset' && await stopped('P'); await p.evaluate(() => { document.getElementById('lockov').remove(); LOCKED = false });
   ok('23. ...and the lock screen stops that too, in the same moment', tl, at);
   await p.evaluate(() => [...__C.body.querySelectorAll('[data-rum]')][1].click()); const sv = await p.evaluate(() => { const a = __log.at(-1)[2]; saverStart(); const b = __log.at(-1)[2], on = !!SAVER; saverStop(); return [a, on, b] });
   ok('23b. ...and so does the screen saver', String(sv) == 'play,true,reset', sv); await wait(300);
