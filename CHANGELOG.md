@@ -66,7 +66,6 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **On the Native desktop, icons no longer disappear from the desktop and come back.** Each time Oracle opened, the shortcuts you had added and those of Linux and Windows programs could go until another window put them back.
 
 ### 1.6.5 in detail
-<<<<<<< HEAD
 - **Debian has a system D-Bus, to read** (1.6.5 Part 10, item 2, first part; task DX). Debian had none, so a Linux program that asks BlueZ, NetworkManager, UDisks2 or login1 got "Failed to connect to socket". `iso/sys/rudolf-sysbus.c` (86 KB) is no filter before
   Rudolf OS's own system bus, which Debian still never reaches: it is a small bus of its own that answers by itself and passes nothing on. It tells of the Bluetooth adapter and the paired devices, whether there is a network and by which adapter, the drives with their
   partitions, and the one session, and says so when one of them changes. Not told: devices nearby that are not paired, a Wi-Fi network's name or those nearby, serial numbers, what is on a drive. Every change (pairing, connecting, mounting, restarting) is refused in
@@ -74,12 +73,10 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
   (root by number, for BlueZ's bus lets in only root; no capability, `/sys` to read) is sent nothing a program wrote. GLib tells a program the same of the network as before (`GNetworkMonitor`: a default route is "online"). At rest neither wakes. Only for a
   signed-in account's Debian, and it ends with it: none for a guest, for what Blitzen runs, or for a Windows program started from the desktop, which had none before. Debian's root can still start a `dbus-daemon` of its own in its place. New: `debsysbus165_t.sh`
   (41 checks: 300,000 broken messages and lists under AddressSanitizer, the walls, a stand-in BlueZ that writes down every call it gets, nmcli, udisksctl and bluetoothctl), `addsysbus.sh`, `debsysbus165-check.yml`.
-=======
 - **Dasher, Rudolf OS's own email app, step 2: its mail accounts, kept and asked** (1.6.5 Part 12, items 1 and 8, task DA; `rudolfd-mail.inc`, `rudolfd-mail-keep.inc`). Off (`MAIL_OFFER`): nothing of it runs, rudolfd refuses every request of it, and nobody
   sees anything. When it is on, a mail account is tried at its two servers and then kept in the account's keyring, its password, servers and accepted certificates sealed together, so that no program of the account can read the password or have it sent elsewhere.
   Folders, lists and searches are read and messages marked, moved or deleted through `rudolf-mail`, one for each mail account, as a user of its own (`rmail`, 963, in the image now: `addmail.sh`), which ends with the sign-in. A password the server refuses is not
   tried again until there is a new one. Nothing can be sent and no message's text is given out yet. `mailkeep165_t.sh`, in the workflow "Dasher's mail helper".
->>>>>>> origin/main
 - **A revoked rclone that could not be taken away is tried again at each refresh** (the review of #1754; `rpk.c`, `revoke_installed`). It was tried once: on a disk that took no change at that moment the program stayed, marked as revoked. Nothing starts rclone yet. `rclone165_t.sh` R1b.
 - **A chosen file reaches a Flatpak app whose closed space does not show it** (the owner's Asus, 2027-01-01: a photo chosen in Discord: "file cannot be empty"; `rudolf-portal.c`, `hand_over`). The file chooser's answer is a path, `/home/rudolf/Pictures/...`:
   a Flatpak app without leave to read the home folder has nothing there, and with an account signed in no Flatpak app has, since its home is the account's own. Elsewhere Flatpak's document portal lends the one file; Rudolf OS has none. Now the portal looks in the
