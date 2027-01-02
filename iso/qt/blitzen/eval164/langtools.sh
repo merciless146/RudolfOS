@@ -11,15 +11,13 @@ get() { # URL SUM OUT
 }
 W=$(mktemp -d)
 case $1 in
-rust) # the version Debian 13 has (Part 23, item 3)
-	get https://static.rust-lang.org/dist/rust-1.85.1-x86_64-unknown-linux-gnu.tar.xz RUSTSUM "$W/r.tar.xz"
+rust) # the version Debian 13 has (Part 23, item 3); its sum as static.rust-lang.org gives it beside the file (.sha256, read on 2027-01-02)
+	get https://static.rust-lang.org/dist/rust-1.85.1-x86_64-unknown-linux-gnu.tar.xz 912c76f602f5f630138fca2388b2688c2c1aabcf823d71890b2b9155f743792e "$W/r.tar.xz"
 	tar -xJf "$W/r.tar.xz" -C "$W"; sudo "$W"/rust-1.85.1-x86_64-unknown-linux-gnu/install.sh --prefix="${RUST_DIR:-/opt/rust}" --components=rustc,rust-std-x86_64-unknown-linux-gnu --disable-ldconfig >/dev/null
 	"${RUST_DIR:-/opt/rust}/bin/rustc" --version;;
 blood) # the newest release on 2027-01-02; its sum as its release page gives it
 	get https://github.com/anomalyco/blood/releases/download/v0.0.22/blood-0.0.22-linux-x86_64.tar.gz f2189452575967f00d754e8a9c67dc6a915f9d8e8110b65514dcf52547e20b7b "$W/b.tar.gz"
 	D=${BLOOD_DIR:-/opt/blood}; sudo mkdir -p "$D"; sudo tar -xzf "$W/b.tar.gz" -C "$D" --no-same-owner
-	# (the program in $D/bin whatever folder the archive has)
-	if [ ! -x "$D/bin/blood" ]; then B=$(find "$D" -type f -name blood -perm -u+x | head -1); [ -n "$B" ] || { find "$D" -maxdepth 3 | head -50; exit 1; }; sudo mkdir -p "$D/bin"; sudo ln -s "$B" "$D/bin/blood"; fi
 	"$D/bin/blood" --version;;
 *) echo "langtools.sh rust|blood"; exit 1;;
 esac

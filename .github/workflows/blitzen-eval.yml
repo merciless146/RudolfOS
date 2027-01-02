@@ -43,15 +43,6 @@ jobs:
           S=$(git show origin/gh-pages:beta/manifest.txt | sed -n 's/^serial //p')
           mkdir -p rel && gh release download "r$S" -D rel -p 'chromium.sfs'
           sh iso/qt/host/betachrome.sh rel/chromium.sfs chr
-      - name: PROBE (taken out before the pull request)
-        run: |
-          curl -fsSL https://static.rust-lang.org/dist/rust-1.85.1-x86_64-unknown-linux-gnu.tar.xz.sha256 || true
-          bash iso/qt/blitzen/eval164/langtools.sh rust || true
-          bash iso/qt/blitzen/eval164/langtools.sh blood || true
-          mkdir -p /tmp/p && cd /tmp/p; export PATH=/opt/blood/bin:$PATH
-          find /opt/blood -maxdepth 2 | head -40 || true; blood --help || true; blood build --help || true; blood run --help || true; blood guide || true; blood guide language || true
-          printf 'namespace app\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    std.sys.Stdio.write_out("hi ${7 %% 4}\\n")?\n}\n' > main.blood; cat main.blood
-          blood run main.blood || true; blood build -o prog main.blood || true; ls -la . || true; ./prog || true
       - name: The compilers
         run: |
           bash iso/qt/blitzen/eval164/langtools.sh rust

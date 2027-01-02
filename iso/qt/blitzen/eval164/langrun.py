@@ -10,7 +10,7 @@ What is right: a program that builds, ends without an error and prints exactly w
 lines at the end aside); a page with no error in the console and the asked elements there.
 Where it runs: bubblewrap, no network (a network of its own with nothing in it), its own folder the only one it can write and no
 folder of the runner's to read but the compilers, no right to more, and a time limit: 10 s as rudolfd's ai/run, after at most 30 s to
-build C++ and 60 s Rust and Blood. The compilers: $RUST_DIR, $BLOOD_DIR (langtools.sh), g++ and python3 the machine's own; $CHROME with
+build C++ and 60 s Rust (70 s in all for Blood, which builds and starts in one step). The compilers: $RUST_DIR, $BLOOD_DIR (langtools.sh), g++ and python3 the machine's own; $CHROME with
 $CHROME_DIR (its folder, when that is not the one the program is in), $NODE_PATH.
 GPL-2.0-or-later."""
 import json, os, re, resource, shutil, signal, subprocess, sys, tempfile
@@ -18,8 +18,8 @@ H = os.path.dirname(os.path.abspath(__file__)); BOX = os.path.join(H, '../../../
 DOC = json.load(open(os.path.join(H, 'langs.json')))
 RUST, BLOOD = os.environ.get('RUST_DIR', '/opt/rust'), os.environ.get('BLOOD_DIR', '/opt/blood')
 FILES = {'python': 'main.py', 'cpp': 'main.cpp', 'rust': 'main.rs', 'blood': 'main.blood'}
-BUILD = {'cpp': (30, ['g++', '-std=c++17', '-O1', '-Wall', '-o', 'prog', 'main.cpp']), 'rust': (60, [RUST + '/bin/rustc', '--edition', '2021', '-O', '-o', 'prog', 'main.rs']), 'blood': (60, ['sh', H + '/langblood.sh', BLOOD])}
-RUN = {'python': ['python3', '-I', 'main.py'], 'cpp': ['./prog'], 'rust': ['./prog'], 'blood': ['./prog']}
+BUILD = {'cpp': (30, ['g++', '-std=c++17', '-O1', '-Wall', '-o', 'prog', 'main.cpp']), 'rust': (60, [RUST + '/bin/rustc', '--edition', '2021', '-O', '-o', 'prog', 'main.rs'])}
+RUN = {'python': ['python3', '-I', 'main.py'], 'cpp': ['./prog'], 'rust': ['./prog'], 'blood': ['sh', '-c', f'export PATH={BLOOD}/bin:$PATH BLOOD_CPU=generic; blood run main.blood 2>err.txt; c=$?; [ $c = 0 ] || cat err.txt; exit $c']}   # (Blood builds and starts one file in one step: 70 s for both; what its compiler says is shown when it failed)
 TAGS = {'python': ('python', 'py', 'python3'), 'cpp': ('cpp', 'c++', 'cc', 'cxx', 'hpp', 'c'), 'rust': ('rust', 'rs'), 'blood': ('blood',), 'html': ('html', 'htm')}
 BLOCK = re.compile(r'```([\w+#.-]*)[^\n]*\n(.*?)(?:```|\Z)', re.S)
 
@@ -57,11 +57,11 @@ def box(d, cmd, secs, extra=(), fsize=1 << 20, env=()):
 def run(lang, code):
     d = tempfile.mkdtemp(prefix='blzlang.')
     try:
-        open(os.path.join(d, FILES[lang]), 'w').write(code); extra = [x for x in ((RUST,) if lang == 'rust' else (BLOOD, H) if lang == 'blood' else ())]; said = ''
+        open(os.path.join(d, FILES[lang]), 'w').write(code); extra = [x for x in ((RUST,) if lang == 'rust' else (BLOOD,) if lang == 'blood' else ())]; said = ''
         if lang in BUILD:
             secs, cmd = BUILD[lang]; c, late, said = box(d, cmd, secs, extra, 1 << 29)
             if c: return {'ok': True, 'code': c, 'timeout': late, 'out': said, 'stage': 'build'}
-        c, late, out = box(d, RUN[lang], 10)
+        c, late, out = box(d, RUN[lang], *((70, extra, 1 << 29) if lang == 'blood' else (10,)))
         return {'ok': True, 'code': c, 'timeout': late, 'out': said + out, 'stage': 'run', 'printed': out}   # (rudolfd's answer has the compiler's warnings before what it printed)
     finally: shutil.rmtree(d, ignore_errors=True)
 def page(code, t):

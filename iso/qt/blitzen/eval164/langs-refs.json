@@ -4,7 +4,7 @@
    "python": "print(sum(n for n in range(1, 101) if n % 2 == 0))",
    "cpp": "#include <iostream>\n#include <vector>\n#include <string>\n#include <algorithm>\n#include <map>\nint main() { int s = 0; for (int i = 2; i <= 100; i += 2) s += i; std::cout << s << \"\\n\"; }",
    "rust": "fn main() {\n    let s: u32 = (1..=100).filter(|n| n % 2 == 0).sum();\n    println!(\"{}\", s);\n}",
-   "blood": "namespace app\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    let s: u64 = 0\n    for i in 1..=100 {\n        if i % 2 == 0 { s += i }\n    }\n    std.sys.Stdio.write_out(\"${s}\\n\")?\n}"
+   "blood": "namespace app\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    let s: u64 = 0\n    let last: u64 = 100\n    for i in 1..=last {\n        if i % 2 == 0 { s += i }\n    }\n    std.sys.Stdio.write_out(\"${s}\\n\")?\n}"
   },
   "wrong": {
    "python": [
@@ -20,8 +20,8 @@
     "1..100"
    ],
    "blood": [
-    "1..=100",
-    "1..100"
+    "1..=last",
+    "1..last"
    ]
   }
  },
@@ -56,7 +56,7 @@
    "python": "a, b = 0, 1\nout = []\nfor _ in range(10):\n    out.append(str(a))\n    a, b = b, a + b\nprint(\" \".join(out))",
    "cpp": "#include <iostream>\n#include <vector>\n#include <string>\n#include <algorithm>\n#include <map>\nint main() { int a = 0, b = 1; for (int i = 0; i < 10; i++) { std::cout << (i ? \" \" : \"\") << a; int c = a + b; a = b; b = c; } std::cout << \"\\n\"; }",
    "rust": "fn main() {\n    let (mut a, mut b) = (0u32, 1u32);\n    let mut v = Vec::new();\n    for _ in 0..10 { v.push(a.to_string()); let c = a + b; a = b; b = c; }\n    println!(\"{}\", v.join(\" \"));\n}",
-   "blood": "namespace app\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    let a: u64 = 0\n    let b: u64 = 1\n    let line = \"\"\n    for i in 0..10 {\n        if i > 0 { line.push(\" \") }\n        line.push(\"${a}\")\n        let c = a + b\n        a = b\n        b = c\n    }\n    std.sys.Stdio.write_out(\"${line}\\n\")?\n}"
+   "blood": "namespace app\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    let a: u64 = 0\n    let b: u64 = 1\n    let line = \"\"\n    let n: u64 = 10\n    for i in 0..n {\n        if i > 0 { line.push(\" \") }\n        line.push(\"${a}\")\n        let c = a + b\n        a = b\n        b = c\n    }\n    std.sys.Stdio.write_out(\"${line}\\n\")?\n}"
   },
   "wrong": {
    "python": [
@@ -82,7 +82,7 @@
    "python": "print(*[n for n in range(2, 50) if all(n % d for d in range(2, n))])",
    "cpp": "#include <iostream>\n#include <vector>\n#include <string>\n#include <algorithm>\n#include <map>\nint main() { bool first = true; for (int n = 2; n < 50; n++) { bool p = true; for (int d = 2; d * d <= n; d++) if (n % d == 0) p = false; if (p) { if (!first) std::cout << \" \"; std::cout << n; first = false; } } std::cout << \"\\n\"; }",
    "rust": "fn main() {\n    let v: Vec<String> = (2..50u32).filter(|n| (2..*n).all(|d| n % d != 0)).map(|n| n.to_string()).collect();\n    println!(\"{}\", v.join(\" \"));\n}",
-   "blood": "namespace app\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    let line = \"\"\n    for n in 2..50 {\n        let prime = true\n        for d in 2..n {\n            if n % d == 0 { prime = false }\n        }\n        if prime {\n            if n > 2 { line.push(\" \") }\n            line.push(\"${n}\")\n        }\n    }\n    std.sys.Stdio.write_out(\"${line}\\n\")?\n}"
+   "blood": "namespace app\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    let line = \"\"\n    let end: u64 = 50\n    for n in 2..end {\n        let prime = true\n        for d in 2..n {\n            if n % d == 0 { prime = false }\n        }\n        if prime {\n            if n > 2 { line.push(\" \") }\n            line.push(\"${n}\")\n        }\n    }\n    std.sys.Stdio.write_out(\"${line}\\n\")?\n}"
   },
   "wrong": {
    "python": [
@@ -98,8 +98,8 @@
     "(1..50u32)"
    ],
    "blood": [
-    "2..50",
-    "2..47"
+    "= 50",
+    "= 47"
    ]
   }
  },
@@ -160,7 +160,7 @@
    "python": "for i in range(1, 16):\n    print(\"Fizz\" * (i % 3 == 0) + \"Buzz\" * (i % 5 == 0) or i)",
    "cpp": "#include <iostream>\n#include <vector>\n#include <string>\n#include <algorithm>\n#include <map>\nint main() { for (int i = 1; i <= 15; i++) { if (i % 15 == 0) std::cout << \"FizzBuzz\"; else if (i % 3 == 0) std::cout << \"Fizz\"; else if (i % 5 == 0) std::cout << \"Buzz\"; else std::cout << i; std::cout << \"\\n\"; } }",
    "rust": "fn main() {\n    for i in 1..=15 {\n        if i % 15 == 0 { println!(\"FizzBuzz\"); } else if i % 3 == 0 { println!(\"Fizz\"); } else if i % 5 == 0 { println!(\"Buzz\"); } else { println!(\"{}\", i); }\n    }\n}",
-   "blood": "namespace app\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    for i in 1..=15 {\n        let s = if i % 15 == 0 { \"FizzBuzz\" } else if i % 3 == 0 { \"Fizz\" } else if i % 5 == 0 { \"Buzz\" } else { \"${i}\" }\n        std.sys.Stdio.write_out(\"${s}\\n\")?\n    }\n}"
+   "blood": "namespace app\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    let last: u64 = 15\n    for i in 1..=last {\n        let s = if i % 15 == 0 { \"FizzBuzz\" } else if i % 3 == 0 { \"Fizz\" } else if i % 5 == 0 { \"Buzz\" } else { \"${i}\" }\n        std.sys.Stdio.write_out(\"${s}\\n\")?\n    }\n}"
   },
   "wrong": {
    "python": [
@@ -394,7 +394,7 @@
    "python": "for i in range(1, 6):\n    print(\"*\" * i)",
    "cpp": "#include <iostream>\n#include <vector>\n#include <string>\n#include <algorithm>\n#include <map>\nint main() { for (int i = 1; i <= 5; i++) std::cout << std::string(i, '*') << \"\\n\"; }",
    "rust": "fn main() { for i in 1..=5 { println!(\"{}\", \"*\".repeat(i)); } }",
-   "blood": "namespace app\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    let row = \"\"\n    for _ in 0..5 {\n        row.push(\"*\")\n        std.sys.Stdio.write_out(\"${row}\\n\")?\n    }\n}"
+   "blood": "namespace app\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    let row = \"\"\n    let rows: u64 = 5\n    for _ in 0..rows {\n        row.push(\"*\")\n        std.sys.Stdio.write_out(\"${row}\\n\")?\n    }\n}"
   },
   "wrong": {
    "python": [
@@ -410,8 +410,8 @@
     "1..5"
    ],
    "blood": [
-    "0..5",
-    "0..4"
+    "= 5",
+    "= 4"
    ]
   }
  },
@@ -420,7 +420,7 @@
    "python": "for i in range(1, 11):\n    print(f\"7 x {i} = {7 * i}\")",
    "cpp": "#include <iostream>\n#include <vector>\n#include <string>\n#include <algorithm>\n#include <map>\nint main() { for (int i = 1; i <= 10; i++) std::cout << \"7 x \" << i << \" = \" << 7 * i << \"\\n\"; }",
    "rust": "fn main() { for i in 1..=10 { println!(\"7 x {} = {}\", i, 7 * i); } }",
-   "blood": "namespace app\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    for i in 1..=10 {\n        std.sys.Stdio.write_out(\"7 x ${i} = ${7 * i}\\n\")?\n    }\n}"
+   "blood": "namespace app\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    let last: u64 = 10\n    for i in 1..=last {\n        std.sys.Stdio.write_out(\"7 x ${i} = ${7 * i}\\n\")?\n    }\n}"
   },
   "wrong": {
    "python": [
@@ -436,8 +436,8 @@
     "1..10"
    ],
    "blood": [
-    "1..=10",
-    "1..10"
+    "1..=last",
+    "1..last"
    ]
   }
  },
