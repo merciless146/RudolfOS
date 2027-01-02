@@ -67,6 +67,9 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 
 ### 1.6.5 in detail
 - **Full measured boot for the encrypted disk, the design** (1.6.5 Part 1, step 1, task MB; `docs/measured-boot-1.6.5.md`). No program is changed and nothing can be turned on yet. What the TPM is told on each way Rudolf OS starts was measured in QEMU with the releases' own start-up files, and the policy for the disk's key was tried against a TPM in software. Two checks measure it again (`pcr165_q.py`, `pcrpol165_t.py`; `measured-boot-check.yml`).
+- **A program that Blitzen runs is kept apart from your other open programs too** (`run_only` and `run_alone` in `rudolf-debian.c`; 1.6.5 Part 30, task BD). A Python or C++ program started with Run has had no network and only a folder of its own since 1.6.1. Now it also has a list of
+  processes, terminals and shared memory of its own, so a Linux program that is open beside it is no way to your files, and nothing of the services' sockets is there, nor the encrypted Downloads' own place. What a program left running ends with it. Python and C++ programs run as before.
+  `blzrun161_t.sh` 9 to 13 (17 of 17; 12 of 17 without this).
 - **Rumble in Emu** (1.6.5 Part 16, item 5; `desktop/rumble165.js`). A game that asks for it makes the controller of the player it asks for rumble, both motors, each at the strength the game wants. It is asked of the controller 0.4 s at a time, so it
   ends by itself whatever happens, and it stops at once when the game is paused or closed, its window is out of sight, the screen locks or the controller goes. Emu's Controls has Rumble for the PlayStation, the one console here whose games ask
   for it: on unless turned off, each account's own, with "Try rumble" beside each controller that can. **Chromium mode can; Lite and the Native desktop cannot**, as WebKitGTK gives a page no way to a controller's motors: there, and with a
