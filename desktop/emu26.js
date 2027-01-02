@@ -24,7 +24,7 @@ const EMU_SYS={
     from memory; a PlayStation disc is read from the library as the core asks for it (emuDiscFs). Saves: the Genesis
     cartridge's battery memory, the PlayStation's memory card 1 (1.6.4: the NES's battery memory) */
  md:{name:'Sega Genesis / Mega Drive',short:'Genesis',dir:'MD',re:/\.(md|gen|smd|bin)$/i,core:'clownmd',ic:'🔷',lr:{fmt:1},pl:2},
- ps1:{name:'PlayStation',short:'PlayStation',dir:'PS1',re:/\.(cue|chd|pbp)$/i,core:'pcsx',ic:'💿',pl:2,
+ ps1:{name:'PlayStation',short:'PlayStation',dir:'PS1',re:/\.(cue|chd|pbp)$/i,core:'pcsx',ic:'💿',pl:2,rum:1,   /* (1.6.5) rum: its games ask for rumble (rumble165.js) */
   lr:{fmt:7,disc:true,dev:0x205,opts:['pcsx_rearmed_memcard2=none','pcsx_rearmed_show_bios_bootlogo=disabled']}},
  /* 1.6.4 (Part 26): the NES, from memory; the core is told the game's file name first (lr_name: it plays a game with "(E)"
     in its name at PAL's speed). An iNES file has no title: the game's name is its file's */
@@ -180,7 +180,7 @@ async function emuPlay(g){   /* g: {sys, name, bytes, real?, drive?} (1.6.1: a d
   <button class='ectl' title='Controls'>🎮 Controls</button><button class='ebl' title='Borderless (Alt+Enter)'>⛶</button><button class='emt' title='Mute'>🔊</button><span class='emsg'></span></div>
   <div class='emust'><canvas class='emucv' tabindex='0'></canvas><div class='emupad' hidden></div><div class='emumenu' hidden></div><div class='emucorner' title='Menu'></div></div>`;
  const q=s=>W.body.querySelector(s),cv=q('.emucv'),ctx=cv.getContext('2d'),stage=q('.emust'),msg=t=>{q('.emsg').textContent=t};
- const gk=emuGameK(g),ctlOpen=()=>emuControls(g.sys,()=>{ctl=emuCtl(g.sys,gk);plCfg=emuPlCfg()},{key:gk,title});
+ const gk=emuGameK(g),ctlOpen=()=>emuControls(g.sys,()=>{ctl=emuCtl(g.sys,gk);plCfg=emuPlCfg()},{key:gk,title,oldrum:!!sy.rum&&!rumCore(x)}),rum=rumGame();   /* (1.6.5, rumble165.js) */
  let ctl=emuCtl(g.sys,gk),held=new Set(),touch=null,paused=false,muted=false,ff=false,alive=true,acc=0,last=0,raf=0,frames=0;
  let layout=g.sys=='ds'?(ld('bd95emulayout','stack')):'', swap=false;
  /* load the game (and its battery save) */
@@ -228,7 +228,7 @@ async function emuPlay(g){   /* g: {sys, name, bytes, real?, drive?} (1.6.1: a d
  /* input */
  /* 1.6.4 (Part 28 item 4a): players. pls[i]: what player i's controller holds (buttons, sticks); the keyboard's keys (held) are
     player kbI's */
- const NP=Math.min(emuPl(g.sys),lr?4:g.sys=='snes'?2:1);let pls=Array.from({length:NP},()=>({pads:new Set(),axes:[0,0,0,0]})),plCfg=emuPlCfg(),plMem={},lastPorts=[],padFf=false,padNav={},menuSel=0,lostP1=null,prevAs=null,swallow=false,comboT=0,comboDone=false,padsNow=0,hadPad=false;
+ const NP=Math.min(emuPl(g.sys),lr?4:g.sys=='snes'?2:1);let pls=Array.from({length:NP},()=>({pads:new Set(),axes:[0,0,0,0]})),plCfg=emuPlCfg(),plMem={},lastPorts=[],padFf=false,padNav={},menuSel=0,lostP1=null,prevAs=null,rumAs=[],swallow=false,comboT=0,comboDone=false,padsNow=0,hadPad=false;
  const kbI=()=>Math.min(plCfg.kb,NP)-1,down=(i,b)=>(i==kbI()&&held.has(b))||pls[i].pads.has(b);
  /* 1.6.1: a console with sticks (the PlayStation's DualShock) gets them as they are; for the others the left stick is the d-pad.
     1.6.4 (Part 28 item 4c): every libretro core is given both sticks (RETRO_DEVICE_ANALOG, lr_api.c answers it on every port), so
@@ -242,7 +242,7 @@ async function emuPlay(g){   /* g: {sys, name, bytes, real?, drive?} (1.6.1: a d
     comes back or a key is pressed; another player's lost or a newcomer's place is said in the toolbar); the on-screen pad hidden
     while any controller is connected (the system's own list counts, as a page sees a pad only after a press), shown again on a touch
     screen when the last one goes. swallow: a button that closed the menu does not reach the game until it is let go. */
- const pollPads=()=>{pls.forEach(P=>{P.pads=new Set();P.axes=[0,0,0,0]});const used=new Set(ctl.btn.map(b=>ctl.pad[b])),list=padList(),as=emuAssign(list,plCfg,NP,plMem);let home=false,l3=false,any=false,raw=false,cmb=false;const nav={};
+ const pollPads=()=>{pls.forEach(P=>{P.pads=new Set();P.axes=[0,0,0,0]});const used=new Set(ctl.btn.map(b=>ctl.pad[b])),list=padList(),as=rumAs=emuAssign(list,plCfg,NP,plMem);let home=false,l3=false,any=false,raw=false,cmb=false;const nav={};
   for(const e of list){const s=padRead(e),i=as.indexOf(e),ax=s.ax,c=s.b[8]&&s.b[9]&&!s.b.some((v,j)=>v&&j!=8&&j!=9);if(c)cmb=true;   /* (1.6.4, Part 28 item 1c: every pad in the standard layout, mapped or not) */
    if(i>=0){const P=pls[i];ctl.btn.forEach(b=>{const k=ctl.pad[b];if(s.b[k]&&!(c&&(k==8||k==9)))P.pads.add(b)});
     if(lr){const D=padDz(),l=padStick(ax[0],ax[1],D),r=padStick(ax[2],ax[3],D);P.axes=[l[0],l[1],r[0],r[1]].map(toAx)}
@@ -274,13 +274,13 @@ async function emuPlay(g){   /* g: {sys, name, bytes, real?, drive?} (1.6.1: a d
  const stickKeys=a=>{if(!LAY.stick)return;if(held.has('SLeft'))a[0]=-32767;if(held.has('SRight'))a[0]=32767;if(held.has('SUp'))a[1]=-32767;if(held.has('SDown'))a[1]=32767};
  const step=draw1=>{lastPorts=[];
   if(lr){for(let i=0;i<NP;i++){let k=0;ctl.btn.forEach(b=>{if(down(i,b))k|=1<<LAY.bit[b]});const a=pls[i].axes.slice();if(i==kbI())stickKeys(a);pls[i].sent=a;x.lr_input(i,k,a[0],a[1],a[2],a[3]);lastPorts.push(k)}
-   lastBits=lastPorts[0];x.lr_frame();if(draw1)draw();if(!ff)play(new Int16Array(x.memory.buffer,x.lr_sound(),x.lr_samples()*2),x.lr_samples())}
+   lastBits=lastPorts[0];x.lr_frame();rum.frame(x,NP);if(draw1)draw();if(!ff)play(new Int16Array(x.memory.buffer,x.lr_sound(),x.lr_samples()*2),x.lr_samples())}
   else if(g.sys=='snes'){for(let i=0;i<NP;i++){let k=0;EMU_BTN.forEach(b=>{const d=down(i,b);x.ls_button(i+1,EMU_SNESIDX[b],d?1:0);if(d)k|=1<<EMU_SNESIDX[b]});lastPorts.push(k)}x.ls_frame(800);if(draw1)draw();if(!ff)play(new Int16Array(x.memory.buffer,x.ls_sound(),1600),800)}
   else{let k=0;EMU_BTN.forEach(b=>{if(down(0,b))k|=1<<EMU_DSBIT[b]});lastPorts.push(k);x.ds_frame(draw1?1:0,k,touch?1:0,touch?touch[0]:0,touch?touch[1]:0);const n=x.ds_audio(802);if(draw1)draw();if(!ff)play(new Int16Array(x.memory.buffer,x.ds_audio_ptr(),n*2),n)}
   frames++};
  const fps=lr?x.lr_fps()||60:sy.fps;
- const loop=t=>{if(!alive)return;raf=requestAnimationFrame(loop);if(!W.el.isConnected){last=t;return}pollPads();if(paused){last=t;return}
-  if(!last)last=t;acc+=Math.min(100,t-last)*(ff?4:1);last=t;const fd=1000/fps,mx=ff?8:3;let n=0;while(acc>=fd&&n<mx){acc-=fd;n++;step(acc<fd||n==mx)}if(n==mx)acc=Math.min(acc,fd);if(n==0)return;   /* too slow: draw the last frame and drop the backlog */
+ const loop=t=>{if(!alive)return;raf=requestAnimationFrame(loop);if(!W.el.isConnected){rum.stop();last=t;return}pollPads();if(paused){rum.stop();last=t;return}
+  if(!last)last=t;acc+=Math.min(100,t-last)*(ff?4:1);last=t;const fd=1000/fps,mx=ff?8:3;let n=0;while(acc>=fd&&n<mx){acc-=fd;n++;step(acc<fd||n==mx)}if(n)rum.play(rumAs,cv);if(n==mx)acc=Math.min(acc,fd);if(n==0)return;   /* too slow: draw the last frame and drop the backlog */
   if(frames%60==0)lastInput=Date.now()};   /* no screensaver while playing */
  /* battery saves: written when they change (checked every 3 s) */
  /* (1.6.1: compared by a checksum: a memory card is 128 KB) */
@@ -353,7 +353,7 @@ async function emuPlay(g){   /* g: {sys, name, bytes, real?, drive?} (1.6.1: a d
  q('.emt').onclick=()=>{muted=!muted;q('.emt').textContent=muted?'🔇':'🔊';if(gain)gain.gain.value=muted?0:1};
  if(g.sys=='ds'){const sl=q('.elay');sl.value=layout;sl.onchange=()=>{layout=sl.value;svj('bd95emulayout',layout);img=null;size();draw();cv.focus()};q('.eswap').onclick=()=>{swap=!swap;if(layout!='large'){layout='large';sl.value='large';svj('bd95emulayout',layout)}size();draw();cv.focus()}}
  const ro=new ResizeObserver(()=>size());ro.observe(stage);
- W.onclose=()=>{alive=false;cancelAnimationFrame(raf);clearInterval(savIv);saveBattery();ro.disconnect();if(W.bl)setBl(false);if(ac)ac.close().catch(()=>{});EMU.players.delete(W)};
+ W.onclose=()=>{alive=false;rum.stop();cancelAnimationFrame(raf);clearInterval(savIv);saveBattery();ro.disconnect();if(W.bl)setBl(false);if(ac)ac.close().catch(()=>{});EMU.players.delete(W)};
  W.emuApi={x,disc,axes:()=>(pls[0].sent||pls[0].axes),bits:()=>lastBits,ports:()=>lastPorts.slice(),sticks:()=>pls.map(P=>(P.sent||P.axes).slice()),ctl:()=>ctl,controls:ctlOpen,players:()=>emuAssign(padList(),plCfg,NP,plMem).map(e=>e&&e.id),step,draw,setBl,menu,saveState,loadState,slot:v=>{q('.eslot').value=v},touch:v=>{touch=v},hold:(b,v)=>{v?held.add(b):held.delete(b)},layout:v=>{q('.elay').value=v;q('.elay').onchange()},paused:()=>paused,lost:()=>lostP1,menuOpen:()=>!q('.emumenu').hidden,menuSel:()=>{const b=menuItems();return b.length?b[(menuSel%b.length+b.length)%b.length].dataset.a:null},padShown:()=>!padEl.hidden,frames:()=>frames,store:st,lowerRect,canvas:cv};
  if(ld('bd95emubl',false))setBl(true);
  size();draw();cv.focus();raf=requestAnimationFrame(loop);
@@ -605,12 +605,13 @@ function emuControls(sys,changed,game){const W=win('Emu controls — '+EMU_SYS[s
   ${EMU_SYS[sys].lr?ttUi`<div class='r2'><label>Stick dead zone</label><input type='range' class='ecdz' min='0' max='40' step='1' value='${Math.round(padDz()*100)}'><span class='ecdzv'>${Math.round(padDz()*100)} %</span></div>
   <p class='msg'>${L.sticks?'':'Games that read an analog stick get the controller’s sticks too. '}The dead zone is how far a stick moves before a game sees it (every controller’s).</p>`:''}
   ${plHtml()}
+  ${EMU_SYS[sys].rum?rumHtml(game&&game.oldrum):''}
   <label class='chk'><input type='checkbox' class='ecpad'${ld('bd95emupad',true)?' checked':''}> Show on-screen buttons when the touchscreen is used</label>
   ${sys=='ds'?ttUi`<label class='chk'><input type='checkbox' class='ecint'${ld('bd95emuint',false)?' checked':''}> Whole-pixel scaling (sharper, with black edges)</label>`:sys!='snes'?'':ttUi`<div class='r2'><label>Picture shape</label><select class='ecar'><option value='4:3'>4:3 (as on a TV)</option><option value='8:7'>8:7 (square pixels)</option></select></div>`}
   <label class='chk'><input type='checkbox' class='ecbl'${ld('bd95emubl',false)?' checked':''}> Always start games borderless</label>
   <div class='rmrow' style='justify-content:flex-start'><button class='ecdef'>Default controls</button></div><div class='msg ecmsg'></div>`;
   W.body.querySelectorAll('[data-k],[data-p]').forEach(b=>b.onclick=()=>{wait={k:b.dataset.k,p:b.dataset.p,el:b};b.textContent='Press…';W.body.querySelector('.ecmsg').textContent='Waiting for '+(b.dataset.k?'a key':'a gamepad button')+'… (Esc cancels)';if(b.dataset.p)padWait()});
-  plWire();W.body.querySelector('.ecpad').onchange=e=>svj('bd95emupad',e.target.checked);W.body.querySelector('.ecbl').onchange=e=>svj('bd95emubl',e.target.checked);
+  plWire();rumWire(W.body);W.body.querySelector('.ecpad').onchange=e=>svj('bd95emupad',e.target.checked);W.body.querySelector('.ecbl').onchange=e=>svj('bd95emubl',e.target.checked);
   if(sys=='ds')W.body.querySelector('.ecint').onchange=e=>svj('bd95emuint',e.target.checked);else if(sys=='snes'){const a=W.body.querySelector('.ecar');a.value=ld('bd95emusnesar','4:3');a.onchange=()=>svj('bd95emusnesar',a.value)}
   W.body.querySelector('.ecdef').onclick=()=>{svj(ck(),{});c=emuCtl(sys,gk);draw();changed&&changed()};
   const eg=W.body.querySelector('.ecgame');if(eg)eg.onchange=()=>{if(eg.checked){c.game=true;store()}else{try{localStorage.removeItem(gk)}catch(e){}c=emuCtl(sys,gk);changed&&changed()}draw()};

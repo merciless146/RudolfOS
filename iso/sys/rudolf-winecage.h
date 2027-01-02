@@ -20,6 +20,8 @@
  * started by the first program and inherits them, and a program is not started beside a server with other walls (one started
  * from the Terminal, or before the list changed): it says so in a line, and the person closes the other program first.
  *
+ * Wine's own link to the account's Desktop is made a folder of the Wine folder (wc_desktop, 1.6.5): a setup puts its shortcut there.
+ *
  * The list: ~/.config/rudolf/wine-folders, the account's own file (inside Debian, as its user), one folder a line:
  *     MODE <tab> PREFIX <tab> PROGRAM-ID <tab> PATH        MODE r (read) or w (read and write)
  *     off                                                  (the whole confinement switched off for this account)
@@ -273,6 +275,80 @@ WC_FN void wc_make_dirs(const char *home, const char *prefix)
 	char p[WC_PATH + 64];
 	for (int i = 0; D[i]; i++) { snprintf(p, sizeof p, "%s/%s", home, D[i]); mkdir(p, 0755); }
 	mkdir(prefix, 0755);
+}
+
+/* ---------- the Desktop of Windows programs (1.6.5, docs/plan-1.6.5.md Part 29, item 6) ----------
+   Wine makes drive_c/users/NAME/Desktop a link to the account's Desktop, which is outside the walls: an installer's shortcut
+   there was refused (0x80070005) and its setup showed an error. It is a folder of Wine's own instead, in the Wine folder, so the
+   account's Desktop stays closed (a launcher written there would start outside the walls). Run INSIDE the walls, after
+   cf_landlock: what a program made of its Wine folder (a link where a folder should be) can lead it nowhere else, and no
+   link in it is followed but the C: drive's own.
+   Only the link goes: a file saved through it earlier is in the account's Desktop, where it was. A link that leads somewhere
+   the walls let programs write (inside the Wine folder, or a folder picked to write) is somebody's choice, and stays.
+   Wine makes its link only where there is no Desktop at all (shell32's SHGetFolderPath), so a folder made before Wine first runs
+   stays one; should a program delete it and Wine link it again, the next start puts it right.
+   Returns how many links became folders (0: nothing to do), or -1 when one could not (the link is put back, errno says why). */
+WC_FN int wc_desk_stays(int dir, const char *udir, const char *prefix, const struct wc_ent *e, int n)
+{
+	char t[WC_PATH], full[PATH_MAX], real[PATH_MAX];
+	ssize_t r = readlinkat(dir, "Desktop", t, sizeof t - 1); if (r <= 0) return 0;
+	t[r] = 0;
+	snprintf(full, sizeof full, "%s/Desktop", udir);
+	if (!realpath(full, real)) {   /* (a drive not plugged in: by its name) */
+		if (!wc_clean(t)) return 0;
+		snprintf(real, sizeof real, "%s", t);
+	}
+	if (wc_under(real, prefix)) return 1;
+	for (int i = 0; i < n; i++) if (e[i].mode == 'w' && !strcmp(e[i].prefix, prefix) && wc_under(real, e[i].path)) return 1;
+	return 0;
+}
+/* one user's Desktop (dir: users/NAME, open; udir: its path). make: made when there is none */
+WC_FN int wc_desk_one(int dir, const char *udir, const char *prefix, const struct wc_ent *e, int n, int make)
+{
+	struct stat st; int was = 0; char t[WC_PATH] = "";
+	if (fstatat(dir, "Desktop", &st, AT_SYMLINK_NOFOLLOW)) {
+		if (errno != ENOENT || !make) return 0;
+	} else if (S_ISLNK(st.st_mode)) {
+		if (wc_desk_stays(dir, udir, prefix, e, n)) return 0;
+		ssize_t r = readlinkat(dir, "Desktop", t, sizeof t - 1); if (r <= 0 || r >= (ssize_t)sizeof t - 1) return -1;
+		t[r] = 0;
+		if (unlinkat(dir, "Desktop", 0)) return -1;
+		was = 1;
+	} else if (!S_ISDIR(st.st_mode)) return 0;
+	if ((was || make) && mkdirat(dir, "Desktop", 0755) && errno != EEXIST) {
+		int k = errno; if (was && symlinkat(t, dir, "Desktop")) k = errno;
+		errno = k; return -1;
+	}
+	return was;
+}
+/* user: Wine's name for the account (its Linux name); its Desktop is made in a Wine folder not set up yet too */
+WC_FN int wc_desktop(const char *prefix, const char *user, const struct wc_ent *e, int n)
+{
+	static const char *const UP[] = { "drive_c", "users", NULL };
+	char path[PATH_MAX]; int got = 0, bad = 0, k = 0;
+	int at = open(prefix, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC); if (at < 0) return -1;
+	snprintf(path, sizeof path, "%s", prefix);
+	for (int i = 0; UP[i]; i++) {
+		if (mkdirat(at, UP[i], 0755) && errno != EEXIST) { k = errno; close(at); errno = k; return -1; }
+		/* (a C: drive moved elsewhere by a link of the person's is followed: to a folder the walls give, or refused by them) */
+		int nx = openat(at, UP[i], O_RDONLY | O_DIRECTORY | O_CLOEXEC | (i ? O_NOFOLLOW : 0)); k = errno; close(at);
+		if (nx < 0) { errno = k; return -1; }
+		at = nx; size_t l = strlen(path); snprintf(path + l, sizeof path - l, "/%s", UP[i]);
+	}
+	if (mkdirat(at, user, 0755) && errno != EEXIST) { bad = 1; k = errno; }
+	DIR *d = fdopendir(at); if (!d) { k = errno; close(at); errno = k; return -1; }
+	struct dirent *de;
+	while ((de = readdir(d))) {
+		if (de->d_name[0] == '.' || !strcasecmp(de->d_name, "Public")) continue;   /* (Public's Desktop is Wine's own already) */
+		int u = openat(dirfd(d), de->d_name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC); if (u < 0) continue;
+		char up[PATH_MAX]; int m = snprintf(up, sizeof up, "%s/%s", path, de->d_name);
+		int r = m > 0 && m < (int)sizeof up - 16 ? wc_desk_one(u, up, prefix, e, n, !strcmp(de->d_name, user)) : 0;
+		if (r < 0) { bad = 1; k = errno; } else got += r;
+		close(u);
+	}
+	closedir(d);
+	if (bad) { errno = k; return -1; }
+	return got;
 }
 
 /* ---------- a server already running for the folder ---------- */

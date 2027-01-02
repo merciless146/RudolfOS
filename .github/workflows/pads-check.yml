@@ -10,6 +10,7 @@
 # and going (iso/qt/host/uhidpad164.py): Chromium mode's engine and Lite (iso/qt/host/pads164_engines.py; first Chromium with joydev
 # unloaded, a measurement only) and Native (iso/qt/native/pads164_t.js, by same_t.sh). The test pads are made readable by this
 # runner's own udev rule (their names end in "(test)"; their hidraw is on the virtual bus).
+# 1.6.5 (docs/plan-1.6.5.md Part 16, item 5): and a controller with motors (iso/qt/host/uinputrum165.py) on each of the three: which can rumble.
 name: Controllers
 on:
   workflow_dispatch:
@@ -17,7 +18,7 @@ on:
     branches: ['pad164*']
   pull_request:
     types: [opened, synchronize, reopened, closed]
-    paths: ['desktop/pad164.js', 'desktop/emu26.js', 'desktop/build19.py', 'iso/qt/shell2/pad164_t.js', 'iso/qt/host/pads164_engines.py', 'iso/qt/host/pads164_chr.js',
+    paths: ['desktop/pad164.js', 'desktop/rumble165.js', 'iso/qt/host/uinputrum165.py', 'desktop/emu26.js', 'desktop/build19.py', 'iso/qt/shell2/pad164_t.js', 'iso/qt/host/pads164_engines.py', 'iso/qt/host/pads164_chr.js',
       'iso/qt/host/uhidpad164.py', 'iso/qt/native/pads164_t.js', 'iso/kconfig.sh', 'iso/sys/root/usr/lib/rudolf/joyperm', 'iso/sys/root/usr/lib/udev/rules.d/90-rudolf.rules', 'iso/sys/root/etc/mdev.conf',
       'iso/qt/host/joyperm_t.sh', 'iso/qt/host/mdevcam_t.sh', 'iso/sys/root/usr/lib/rudolf/pads', 'iso/qt/host/padsplug164_t.sh',
       'iso/sys/rudolf-devices.c', 'iso/sys/rudolfd-pads.inc', 'desktop/devices26.js', 'iso/qt/host/pads164_t.sh', 'iso/qt/host/pads164.py', '.github/workflows/pads-check.yml']
