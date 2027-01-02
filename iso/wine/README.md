@@ -14,6 +14,7 @@ each patch is also sent upstream to WineHQ.
 | Patch | Fixes | Test |
 |---|---|---|
 | 0001 | win32u: a font whose OS/2 average width is zero or negative (Starport GE's Venacti Bold: -363) drew text mirror-image at a set width; its average is now measured from its glyphs | `tests/negavg_t.sh` |
+| 0002 | ws2_32: the answer of `gethostbyname` was freed with the thread that asked; Starport GE reads it from another thread later and crashed. The last 64 are kept | `tests/hostthread_t.sh` |
 
 Running a test against a Wine: `WINE=/path/to/wine sh tests/negavg_t.sh` (`EXPECT=mirrored` against an unpatched Wine,
 to see the fault). `.github/workflows/wine-patch-check.yml` applies the patches to Debian 13's Wine source, builds it, runs

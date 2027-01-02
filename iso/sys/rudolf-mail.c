@@ -4,7 +4,7 @@
  * The one program that talks to a mail server. What a server answers is a stranger's: its grammar is read only here, never in rudolfd, the
  * page or the account's programs. It does not look into a message: a message's own text is read by another program without network or
  * password (Part 12, item 4; "Dasher: the design").
- *   - started by its keeper (root's) as a user of its own (rmail, 962: no groups, no capabilities, no_new_privs), never as root and never as
+ *   - started by its keeper (root's) as a user of its own (rmail, 963: no groups, no capabilities, no_new_privs), never as root and never as
  *     the account; one run serves ONE mail account, so a hostile server is never in a program that knows another account's password;
  *   - descriptor 3 is the listener the requests come to (a SOCK_SEQPACKET socket in a folder only root may enter; root alone is answered);
  *   - descriptor 4 is the keeper (a socket pair). The password comes there: never an argument, the environment or a file;
@@ -160,6 +160,11 @@ static SSL_CTX *TLS;
 static void said(const char *s, size_t n)
 {
 	size_t l = strlen(PASS); SAIDN = 0; if (l && n >= l && memmem(s, n, PASS, l)) return;
+	if (l && USER_) {   /* (and as it went over the line: PLAIN's and LOGIN's BASE64) */
+		buf p = { 0 }, q = { 0 }; int in = 0; add_n(&p, "", 1); add(&p, USER_); add_n(&p, "", 1); size_t k = p.n; add_n(&p, PASS, l);
+		add_b64(&q, p.b, p.n); in = memmem(s, n, q.b, q.n) != NULL; q.n = 0; add_b64(&q, p.b + k, l); in |= memmem(s, n, q.b, q.n) != NULL;
+		wipe(&p); wipe(&q); if (in) return;
+	}
 	if (n > sizeof SAID) n = sizeof SAID;
 	memcpy(SAID, s, n); SAIDN = n;
 }

@@ -175,6 +175,8 @@ class MailServer:
                     ok = True; l.say(f'{tag} OK [CAPABILITY {self.caps}] in\r\n')
                 elif m == 'echo':
                     l.say(b'%s NO %s: wrong\r\n' % (w[0], p))
+                elif m in ('echo64', 'echo64p'):
+                    l.say(b'%s NO %s: wrong\r\n' % (w[0], base64.b64encode(p if m == 'echo64p' else b'\0' + u + b'\0' + p)))
                 else:
                     l.say(f'{tag} NO [AUTHENTICATIONFAILED] \x1b[31mwrong\x07 name or password\r\n')
                 continue
