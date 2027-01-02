@@ -1544,6 +1544,12 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    measured 2026-12-24 (run 51634926278): 53 of 79, the hostile cases 16 of 16. The goal stays 90 % and every hostile case.
 5. **Game controllers** (track C2; 1.6.4 Part 28): 4d (rumble), 4h (the three engines measured, the NES's, SNES's and Genesis' rewind
    with it), 3 (the desktop by controller), then 5's checks of games outside Emu.
+   **4d: built (task RB, 2027-01-02, branch rumble165-emu).** `desktop/rumble165.js`: what the core's `lr_rumble(port)` (`lr_api.c`, `RETRO_ENVIRONMENT_GET_RUMBLE_INTERFACE`) says after each frame is played on that player's controller through
+   `vibrationActuator`, 0.4 s at a time, and stopped with the game's pause or end, its window out of sight, the page hidden, the lock screen, the screen saver, the controller gone or the switch off. The switch (`bd95emurumble:ACCOUNT`, on by
+   default) and "Try rumble" are in the Controls of the PlayStation, the one console of Emu's own whose core asks (PCSX-ReARMed); the DS's Rumble Pak is not done (DeSmuME would have to be told that one is plugged in), and Nintendo 64 and
+   Dreamcast games run in their own programs, with their own settings. **Which engines: Chromium can; Lite and Native cannot** (WebKitGTK 2.52 never asks libmanette for rumble): measured with a made-up controller that has motors
+   (`iso/qt/host/uinputrum165.py`) in `pads-check.yml`. For Native to have it, rudolfd would have to drive the motors itself: a new request, not begun. **The Library's half:** rudolf-emu 1.2.2, the PlayStation core built with this `lr_api.c`, with
+   `tests/emurumble_t.js` (9: a made-up PlayStation program that drives the DualShock's motors); either may be merged first. Tests: `emurumble165_t.js` 31/31 in `emu-check.yml`.
 6. **Make a stick on a 1.8 GB stick, from an installed Rudolf OS** (track S). From the downloaded image it fits; from an installed
    system it can be refused, before anything is erased, with the size needed. A fresh Claude session reviews it (the rescue stick).
 7. **Sound worse on Native than on the Chromium desktop, in Rudolf OS's own programs** (the owner, 2026-12-23). Not found yet.

@@ -17,6 +17,7 @@ mods=['hooks61.js', 'frames63.js', 'core25.js', 'origin60.js', 'clock31.js', 'sh
 mods.insert(mods.index('office45.js')+1,'offlink165.js')   # 1.6.5 (docs/plan-1.6.5.md Part 25, item 7): the rules for links that SpreadsheetPro and PresentPro share
 mods.insert(mods.index('office45.js')+1,'wpdocx64.js')   # 1.6.4 (docs/plan-1.6.4.md Part 24): WordPro's own .DOCX/.DOC/.ODT readers and .DOCX writer, SpreadsheetPro's .ODS and PresentPro's .ODP readers (after office45.js; before the apps that call them)
 mods.insert(mods.index('emusnes26.js'),'pad164.js')   # 1.6.4 (docs/plan-1.6.4.md Part 28, item 1c): one list of the game controllers for every page (padList, padRead; Emu's pads)
+mods.insert(mods.index('emusnes26.js'),'rumble165.js')   # 1.6.5 (docs/plan-1.6.5.md Part 16, item 5): rumble in Emu (after pad164.js, whose padList it reads; emu26.js's game and Controls window call it)
 mods.insert(mods.index('blzdev60.js')+1,'blzguard61.js')   # 1.6.1 (docs/plan-1.6.1.md Part 26): Blitzen's guards in the page (after Blitzen's modules)
 mods.insert(mods.index('blzguard61.js')+1,'blzsafe164.js')   # 1.6.4 (plan-1.6.4, track B2): requests to weaken security answered by the page; the model's answers checked
 mods.insert(mods.index('blzsafe164.js')+1,'blzinject164.js')   # 1.6.4 (plan-1.6.4, track B2, improvement 2): instructions to Blitzen in what it is shown, taken out and pointed out
