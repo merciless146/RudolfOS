@@ -541,9 +541,13 @@ static void tsize(RuiTable *t)
 	memcpy(t->colx, keep, sizeof keep); if (lw > 0) t->lastW = lw;
 	gtk_widget_set_size_request(t->w, -1, (int)ceil(rui_px(t->H)));
 }
+/* (1.6.5: a height asked for while GTK gives out the places is not looked at: a table added to a window that is there already kept the height of
+   its first, narrower measure, with empty space below it. Asked for again once GTK is done) */
+static gboolean table_again(gpointer w) { gtk_widget_queue_resize(w); return G_SOURCE_REMOVE; }
 static void table_alloc(GtkWidget *w, GdkRectangle *a, gpointer d)
 {
-	RuiTable *t = d; (void)w; double W = a->width / RUI.z; if (!t->wrap || fabs(W - t->lastW) < .5) return; t->lastW = W; tsize(t);
+	RuiTable *t = d; (void)w; double W = a->width / RUI.z; if (!t->wrap || fabs(W - t->lastW) < .5) return; t->lastW = W; double h = t->H; tsize(t);
+	if (t->H != h) g_idle_add_full(G_PRIORITY_DEFAULT_IDLE, table_again, g_object_ref(w), g_object_unref);
 }
 static void cell_text(cairo_t *cr, const char *s, double x, double y, double w, double h, double fs, int wt, int align, int wrap)
 {

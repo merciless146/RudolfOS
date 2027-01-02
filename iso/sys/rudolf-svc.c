@@ -8,6 +8,7 @@
  *   systemctl start|stop|restart|reload|enable|disable|status|...   as Debian's (--user: a service of the person's own)
  *   svc --boot [--user]          what the account enabled, started (rudolf-debian, when Debian starts)
  *   svc --shutdown               all told to end (rudolf-debian, before Debian stops)
+ *   svc --list [--user]          what has run since Debian started and what is enabled, for Task Manager (rudolf-debian services)
  *   svc --supervise UNIT [--user]   one service or timer kept: started by "systemctl start", never by hand
  *
  * How: one process for each running service, its supervisor: it starts the service's program, keeps its log, starts it again as Restart=
@@ -642,6 +643,9 @@ static int supervise(const char *name)
 }
 
 /* ---- timers */
+/* the second it is by the clock that a timer waits for: time() may still say the one before for some milliseconds after it (it reads the
+   kernel's last tick), and a timer that looked there was started again and again until the tick came */
+static time_t clock_s(void) { struct timespec t; clock_gettime(CLOCK_REALTIME, &t); return t.tv_sec; }
 static time_t debian_started(void)
 {
 	char b[1024]; int f = open("/proc/1/stat", O_RDONLY | O_CLOEXEC); ssize_t n = f >= 0 ? read(f, b, sizeof b - 1) : 0; if (f >= 0) close(f); if (n <= 0) return time(NULL); b[n] = 0;
@@ -656,12 +660,12 @@ static int timer_loop(void)
 	static const char *const K[] = {"OnActiveSec", "OnBootSec", "OnStartupSec", "OnUnitActiveSec", "OnUnitInactiveSec"}; long long rel[5]; int any = nc;
 	for (int i = 0; i < 5; i++) { const char *x = su_get(&S.u, "Timer", K[i]); rel[i] = x && *x ? su_time(x) : -1; if (rel[i] == SU_INF) rel[i] = -1; if (rel[i] >= 0) any++; }
 	if (!any) { tell("it has no time to start at"); return 1; }
-	time_t began = time(NULL), boot = debian_started(), last = 0; int first = 1; long long rnd = su_time(su_val(&S.u, "Timer", "RandomizedDelaySec", "0")); if (rnd < 0 || rnd > 86400000000LL * 7) rnd = 0;
+	time_t began = clock_s(), boot = debian_started(), last = 0; int first = 1; long long rnd = su_time(su_val(&S.u, "Timer", "RandomizedDelaySec", "0")); if (rnd < 0 || rnd > 86400000000LL * 7) rnd = 0;
 	snprintf(stamp, sizeof stamp, "%s/%s.stamp", g_stamp, S.u.name); int pers = su_bool(&S.u, "Timer", "Persistent", 0); time_t base = began;
 	if (pers) { struct stat st; if (!stat(stamp, &st)) base = st.st_mtime < began ? st.st_mtime : began; else { mkdirs(g_stamp, 0755); put_file(stamp, "", 0644); } }
 	int tf = timerfd_create(CLOCK_REALTIME, TFD_CLOEXEC | TFD_NONBLOCK); note("waiting to start %s", target); tell("ok");
 	while (!S.stop) {
-		time_t now = time(NULL), nx = 0; st_file t; read_state(target, &t); int busy = !strcmp(t.active, "active") || !strcmp(t.active, "activating") || !strcmp(t.active, "deactivating");
+		time_t now = clock_s(), nx = 0; st_file t; read_state(target, &t); int busy = !strcmp(t.active, "active") || !strcmp(t.active, "activating") || !strcmp(t.active, "deactivating");
 #define AT(x) do { time_t y_ = (x); if (!nx || y_ < nx) nx = y_; } while (0)
 		for (int i = 0; i < nc; i++) { time_t c = su_cal_next(&cal[i], last ? last : base); if (c) AT(c); }
 		if (first) { if (rel[0] >= 0) AT(began + rel[0] / 1000000); if (rel[1] >= 0) AT(boot + rel[1] / 1000000); if (rel[2] >= 0) AT(boot + rel[2] / 1000000); }
@@ -678,7 +682,7 @@ static int timer_loop(void)
 			if (p[1].revents) { unsigned long long x; if (read(tf, &x, sizeof x) < 0) { due = errno == ECANCELED ? 2 : 0; if (!due && errno != EAGAIN) break; } else due = 1; }   /* (the clock was set: worked out again) */
 			if (!k && again) due = 2; }
 		if (S.stop || due != 1) continue;
-		last = time(NULL); first = 0; char why[600] = ""; note("starting %s", target); if (pers) { mkdirs(g_stamp, 0755); put_file(stamp, "", 0644); }
+		last = clock_s(); if (last < nx) last = nx; first = 0; char why[600] = ""; note("starting %s", target); if (pers) { mkdirs(g_stamp, 0755); put_file(stamp, "", 0644); }
 		if (start_unit(target, 0, 0, why, sizeof why)) note("%s was not started: %s", target, why);
 	}
 	S.st.next = 0; note("stopped"); save("inactive", "dead"); return 0;
@@ -823,6 +827,20 @@ static int list_files(void)
 		su_unit u; if (!load(&u, F[i])) continue; const char *s = strcmp(u.name, F[i]) ? "alias" : unit_state(&u); if (!o_state || in_list(o_state, s)) { printf("%-52s %s\n", F[i], s); k++; } su_free(&u); }
 	if (!nolegend) printf("\n%d unit files listed.\n", k); return 0;
 }
+/* for Task Manager (rudolf-svchook.h reads it, and trusts none of it): UNIT, ACTIVE, SUB, since when, 1 when enabled and its description,
+   with tabs between, a line each: what was started since Debian started, whether it runs or not, and what is enabled */
+static void list_line(const char *unit)
+{
+	st_file s; char d[200]; if (read_state(unit, &s)) { su_unit u; if (load(&u, unit) && !u.masked) snprintf(s.desc, sizeof s.desc, "%.190s", desc_of(&u)); su_free(&u); }
+	printf("%s\t%s\t%s\t%ld\t%d\t%s\n", unit, s.active, s.sub, s.since, enabled(unit), printable(s.desc, d, sizeof d));
+}
+static int list_for_tm(void)
+{
+	static char E[512][SU_NAME + 2]; int n = names_in(g_run, ".state", L, 512), m = names_in(g_en, "", E, 512);
+	for (int i = 0; i < n; i++) list_line(L[i]);
+	for (int i = 0; i < m; i++) { int had = 0; for (int k = 0; k < n; k++) had |= !strcmp(L[k], E[i]); if (!had) list_line(E[i]); }
+	return 0;
+}
 static int list_timers(void)
 {
 	int n = names_in(g_run, ".state", L, 512), k = 0; if (!nolegend) printf("%-30s %-14s %s\n", "NEXT", "LEFT", "UNIT");
@@ -873,7 +891,7 @@ int main(int argc, char **argv)
 {
 	S.client = S.logf = S.notify = -1; signal(SIGPIPE, SIG_IGN);
 	if (argc > 1 && !strncmp(argv[1], "--", 2)) { for (int i = 2; i < argc; i++) if (!strcmp(argv[i], "--user")) g_user = 1;
-		if (!strcmp(argv[1], "--supervise") && argc > 2) return supervise(argv[2]); g_user = argc > 2 && !strcmp(argv[2], "--user"); if (!strcmp(argv[1], "--boot")) return boot(); if (!strcmp(argv[1], "--shutdown")) return shutdown_all(); g_user = 0; }
+		if (!strcmp(argv[1], "--supervise") && argc > 2) return supervise(argv[2]); g_user = argc > 2 && !strcmp(argv[2], "--user"); if (!strcmp(argv[1], "--boot")) return boot(); if (!strcmp(argv[1], "--shutdown")) return shutdown_all(); if (!strcmp(argv[1], "--list")) return places() ? 1 : list_for_tm(); g_user = 0; }
 	const char *verb = NULL, *un[128]; int n = 0, other = 0;
 	for (int i = 1; i < argc; i++) {
 		const char *a = argv[i], *e = strchr(a, '='); char o[40] = ""; int two = 0; if (a[0] != '-' || !a[1]) { if (!verb) verb = a; else if (n < 128) un[n++] = a; continue; }
