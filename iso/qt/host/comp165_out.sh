@@ -55,7 +55,7 @@ elif n == '13':
 elif n == '14':
     out('unsigned a = p->deep && !(p->sh & 16);', 'unsigned a = p->deep;')                                        # a frame of 32 bits is as see-through as a menu
 elif n == '15':
-    out('nc_dirt(p); nc_keep(p); p->map = 0;', 'nc_dirt(p); p->map = 0;')                                         # the last picture of what closes is not kept
+    out('nc_hold_reg(p); nc_keep(p); p->map = 0;', 'nc_hold_reg(p); p->map = 0;')                                         # the last picture of what closes is not kept
     out('else if (end) gone = nc_closes(r) || (r->kind == LP_MIN && !r->back);', 'else if (end) gone = 0;')          # minimized, and seen once more
     out('LPR[i].by) lp_finish(&LPR[i]);', '0) lp_finish(&LPR[i]);')                                     # the compositor's end does not end them
 elif n == '16':
