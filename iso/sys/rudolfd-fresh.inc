@@ -145,6 +145,8 @@ static const fresh_ent FRESH_LIST[] = {
 	/* a network adapter plugged in by USB, and one used without internet (1.6.5 Part 22: rudolfd-netadapt.inc) */
 	{ "net/adapter/allow", FQ_ALL, FR_ALWAYS, "Let a USB network adapter use the network" },
 	{ "net/adapter/local", FQ_ALL, FR_ALWAYS, "Use a wired connection without internet for its own devices" },
+	/* a service inside Debian that is Debian's root's (1.6.5 Part 10, item 1: rudolfd-debsvc.inc; the person's own need nobody) */
+	{ "debian/service", FQ_ALL, FR_ADMIN, "Stop or restart a service in Debian" },
 	/* this part's own switch */
 	{ "fresh/switch", FQ_NOT_ON1, FR_ADMIN, "Stop asking again before system changes" },
 	/* the accounts' record (lsync: fresh_acct) */

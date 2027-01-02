@@ -140,7 +140,7 @@ def files_beyond(paths, lib):
 
 def apps_paths(which='shared'):
     """which: 'shared' every native app but rudolf-files, 'files' rudolf-files, 'lib' librudolf-ui alone"""
-    found = {}; files = sorted(glob.glob(os.path.join(TOP, 'iso', 'sys', 'ui', '*.c')) + glob.glob(os.path.join(TOP, 'iso', 'sys', 'apps', '*.c')))
+    found = {}; files = sorted(glob.glob(os.path.join(TOP, 'iso', 'sys', 'ui', '*.c')) + glob.glob(os.path.join(TOP, 'iso', 'sys', 'apps', '*.c')) + glob.glob(os.path.join(TOP, 'iso', 'sys', 'apps', '*.inc')))   # (1.6.5: and the parts they include)
     exact, pre = api_names()
     for f in files:
         if f.endswith('ui-sample.c'): continue   # (the test's sample window: not shipped)
