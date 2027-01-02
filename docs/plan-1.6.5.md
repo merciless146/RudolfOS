@@ -1259,72 +1259,12 @@ Read for step 4: Google: [linked apps](https://support.google.com/accounts/answe
 The standards (known, not read again for this): [RFC 8252](https://www.rfc-editor.org/rfc/rfc8252), [RFC 7636](https://www.rfc-editor.org/rfc/rfc7636), [RFC 9207](https://www.rfc-editor.org/rfc/rfc9207). Not read whole: Google's page on giving back (a summary of that part only), and Dropbox's own page for
 `auth/token/revoke`. `files.metadata.write` and the manifest's `InstalledClient` were from Claude's own knowledge: step 3 checked all four again (above).
 
-### Part 15. Games with anti-cheat (the owner, 2026-12-23: "Yes. Write it up as part of 1.6.5")
-From the owner's handwritten plan "for kernel-based anti-cheat compatibility". Its goal: the anti-cheat works on Rudolf OS's 6.18
-longterm kernel; the other acceptable result, on WendigOS's 7.3. Its steps were: watch BattlEye or Easy Anti-Cheat on Windows 11
-with read-only checks, find what it asks the kernel and what it is answered, see what is proprietary, and write new software
-where nothing open exists.
-
-**What was found (2026-12-23), and how it changes the way there:**
-- **Proton already has a version of both**, without a kernel driver. Each game's developer turns it on; no system can do it for them.
-- **Epic's Easy Anti-Cheat Linux v2** (Fortnite's beta, 2026-12-02; other games later) has no kernel module either. It asks the
-  system to **prove which kernel it started**. So nothing has to answer in Windows' kernel's place: Rudolf OS has to meet a published list.
-- **Windows' side is proprietary** (Microsoft's kernel, Epic's and BattlEye's drivers). PowerShell and Task Manager show the
-  services, drivers, signatures and settings, not the requests to the kernel or their answers. Seeing those takes a debugger or
-  reverse engineering, which the anti-cheat is made to notice and which can close the player's account.
-- **Out of reach**, whatever is built here: Riot's Vanguard, EA's Javelin, Activision's Ricochet, and any game whose developer has
-  not turned Linux on.
-
-**The rule for this part:** Rudolf OS never pretends. No false answers to an anti-cheat, no hidden or altered state, no patched
-anti-cheat file, no reverse engineering of one. A requirement is met or said to be missing.
-
-**Epic's list against Rudolf OS** (read in articles that quote it; Epic's own page could not be opened from the session, so item 1
-reads it again):
-
-| Epic asks for | Rudolf OS on 2026-12-23 |
-|---|---|
-| Secure Boot, every key in use one Epic knows, enrolled machine-owner keys (MOK) included | Ubuntu's shim, then Rudolf OS's own key enrolled as a MOK (`docs/secure-boot.md`): not on Epic's list |
-| The kernel and every module signed with such a key | Signed. The modules' key is made for each build and thrown away, its public half inside the signed kernel: to be asked |
-| TPM 2.0, and the start measured | The TPM driver is built in; systemd-boot and systemd's stub measure. To be checked on a computer |
-| `lockdown=integrity` set at the start | On with Secure Boot, but written by the start-up; on the command line only after a handover |
-| kexec off (`kernel.kexec_load_disabled=1`) | On: an updated kernel in a slot is started by kexec, and then the measurements are the first kernel's |
-| The IOMMU on, passthrough off | Intel's and AMD's drivers are built in; whether they are on without `intel_iommu=on` is to be checked |
-| The BPF security module active | No: the kernel's list is `lockdown,landlock,yama` |
-| A systemd service, installed at the first start of a game | No systemd in Rudolf OS |
-
-1. **What works today (with the owner).** One BattlEye game and one Easy Anti-Cheat game whose developers turned Linux on, chosen from the
-   public lists on the day, in Steam on the Thinkpad or the Vivobook: does it start, stay connected for 30 minutes, and what does it say if
-   not. The owner's account and games. Whatever stops them that is Rudolf OS's own fault is fixed first. Epic's own pages and player
-   guide read again, and the table above corrected.
-2. **Epic asked (the owner sends it; Claude drafted it on 2026-12-23).** To linux-gaming@epicgames.com, the address Epic gives to
-   distributions: can Rudolf OS's Secure Boot key join their list, and what for; is a MOK accepted once its key is known; the
-   modules' per-build key; is systemd essential; a start with no kexec. The answer is written here. **Items 4 to 6 wait for it.**
-3. **"Games with anti-cheat" in Settings (read only).** A page that says, for this computer, each requirement: met, not met and what
-   to do (a firmware setting, for example), or not possible yet on Rudolf OS. A request of rudolfd's that only reads (the Secure Boot state,
-   the enrolled keys, `/sys/kernel/security/lockdown` and `lsm`, `kexec_load_disabled`, `/sys/class/iommu` and its groups' type, the
-   TPM and its event log's presence, whether this start was handed over); nothing sent anywhere. It says plainly that meeting the
-   list does not make a game work whose developer has not allowed Linux. On all three engines.
-4. **The kernel (Claude; security-critical; only after Epic's yes).** `BPF_LSM` and `bpf` last in the list of security modules, and
-   the type information (BTF) their programs are likely to need: its size measured before it is accepted. Programs without
-   administrator rights still load no BPF; rudolfd's filters and lockdown are unchanged and their tests pass. On 6.18 first: no minimum
-   kernel was found in Epic's list, so WendigOS's 7.3 has no advantage here and gets the same options.
-5. **"Start for protected games" (Claude; security-critical; only after Epic's yes).** A choice in the boot menu, and "Restart for
-   protected games" in Settings: the kernel that runs is the one the firmware started and measured, with no handover;
-   `lockdown=integrity`, the IOMMU strict, kexec closed as soon as the start-up has passed. Where the start-up files are older than the
-   installed system, they are brought up to date first (the install's own way), never handed over. The ordinary start and updates
-   do not change. Shares its measuring with Part 1.
-6. **The anti-cheat's service (the largest; only after Epic's yes).** How to run a service made for systemd: Epic's word on what it needs,
-   then a measured choice (a small systemd of its own for it, or its unit's few settings honoured by Rudolf OS's own start-up). It runs as
-   root and reads the system, so: installed only when the player says so, with an administrator's password; what it is and who made it
-   said before; running only while the game runs; removable. A fresh Claude session reviews it, and the owner decides whether
-   Rudolf OS allows it at all.
-7. **Tests:** items 3 to 5 in QEMU with `swtpm` and Secure Boot on (each requirement met, then broken, and the page says so); updates and
-   Recovery unchanged. The anti-cheat itself is never run on a runner.
-- **If Epic says no, or nothing for 60 days:** items 1 and 3 stay, 4 to 6 are not built, and this part says why.
-- **BattlEye** has published no such list that was found; its Proton version is what item 1 tries. If a list comes, it is read against this table.
-- **Who:** Claude (3's request, 4, 5, 6); item 3's page can be a free agent's.
-- **Owner's checklist:** item 1's two games; item 2's e-mail; later, item 3's page on each computer beside its firmware settings,
-  and Fortnite after item 6. A Windows 11 computer is useful only to compare a game that fails here; nothing is measured there.
+### Part 15. Removed: games with anti-cheat (the owner, 2027-01-02)
+The owner: "The anti-cheat is not necessary since Proton now provides an Anti-Cheat that is compatible with Linux and Rudolf. It can be
+removed from the plan." Nothing of it was built, and nothing is taken out of Rudolf OS: Steam's Proton brings its own Easy Anti-Cheat and
+BattlEye runtimes, which work in games whose developers turned them on for Proton. What is no longer planned: the e-mail to Epic, the page
+"Games with anti-cheat", and the kernel, start-up and service work for anti-cheats that ask the system to prove which kernel it started. The
+whole part as it was is in this file's history (before 2027-01-02). The number stays empty, so that the other parts keep theirs.
 
 ### Part 16. What 1.6.4 left open (the owner, 2026-12-24: "any remaining incompleted 1.6.4 work, it will be folded into 1.6.5")
 The owner, 2026-12-24 (12:34 and 12:35 CST): "Wrap up all remaining scheduled tasks for 1.6.4 safely and prepare the next beta. The
@@ -2722,7 +2662,6 @@ beside Stage A**. A hardware check never holds up the next item. 1.6.5 starts wh
 2. The app registered with **Google** (one project, both permissions, not yet sent for review), **Microsoft** (mail and OneDrive;
    a work or school account if the verified mark is wanted) and **Dropbox**. The owner does these: no session handles the
    sign-ins or keys.
-3. The e-mail to **Epic** about anti-cheat (Part 15, item 2), sent by the owner: its answer decides whether that part's items 4 to 6 are built.
 
 ### Stage A: agents alone, by priority
 0. **Part 16, what 1.6.4 left open** (placed first on 2026-12-24: it was promised for the release before; the owner may move it): its
@@ -2751,12 +2690,11 @@ beside Stage A**. A hardware check never holds up the next item. 1.6.5 starts wh
 14c. **Part 24**: workspace previews held open, the taskbar's tabs, tiles: (a) to (d) in its own order, beside the rest; (c) on Native after Part 6's #1674.
 14d. **Part 25**: the office apps' keys: 1 to 7 done, 8 built; 9 to 15 in its own order, beside the rest. SpreadsheetPro's (9 to 13) after Part 17.
 14e. **Part 26**: Runik: built; 5 only at the owner's word.
-15. **Part 15, item 3**: the page that says what a protected game would ask for. Its items 4 to 6 only after Epic's yes, after Part 1 (they
-    share the measured start), 4 and 5 in a PR each, 6 last.
+15. (Part 15 was removed.)
 16. **Last, and each only at the owner's word: Part 5, Part 3** (still to be written in full) **and Part 4** (it gives a reason to
     turn Secure Boot off).
 
-If 1.6.5 grows too large for one release, Stage A's 12 to 15 are what moves to the next one, in that order from the end.
+If 1.6.5 grows too large for one release, Stage A's 12 to 14 are what moves to the next one, in that order from the end.
 
 ### Stage B: with the owner, by priority
 1. **Google's review**, as soon as Stage A's 6 and 7 are in a beta and work with the owner's own accounts: Claude writes the
@@ -2764,8 +2702,8 @@ If 1.6.5 grows too large for one release, Stage A's 12 to 15 are what moves to t
 2. **The decisions:** Part 13 (go or no-go, from its numbers); Part 5 (worth it or not); Part 4 (whether at all, and AMD's way);
    Part 2 (who tests, the cost, the scope: asked early, since a tester has to be booked).
 3. **The hardware checks**, each part's own checklist: Part 16's item 9 first, then Part 1 (an update and Recovery on an encrypted Vivobook) and Part 9 (a fresh
-   install) first, then Parts 8, 6 and 11 together (input, monitors, games), then 14, 12, 10, 7 and 15.
-4. **Part 15, item 1**: two games with anti-cheat tried in Steam. It needs nothing built, so any evening will do.
+   install) first, then Parts 8, 6 and 11 together (input, monitors, games), then 14, 12, 10 and 7.
+4. (Part 15 was removed.)
 5. **Part 2, the outside penetration test**, on a beta with everything above in it, so that the mail reader, the cloud sign-ins
    and Debian's new devices are tested too; then its findings fixed.
 6. **1.6.5 stable**, at the owner's word. It does not wait for Google's review: without it, Google's sign-in stays off as above.
