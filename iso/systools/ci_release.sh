@@ -210,6 +210,7 @@ BSRC=$( (echo "$BSRC"; cat sys/rudolf-unarc.c systools/addunarc.sh) | sha256sum 
 BSRC=$( (echo "$BSRC"; cat sys/rudolfd-phone.inc sys/rudolf-phone.h sys/rudolf-drives-phone.inc sys/rudolf-phonefs.c systools/addphone.sh) | sha256sum | cut -c1-16)   # (1.6.4 Part 20, item 6: phones and cameras by USB)
 BSRC=$( (echo "$BSRC"; cat sys/rudolfd-btfiles.inc sys/rudolf-drives-obex.inc sys/rudolf-obex.c systools/addobex.sh) | sha256sum | cut -c1-16)   # (1.6.4 Part 20, item 7: files by Bluetooth)
 BSRC=$( (echo "$BSRC"; cat sys/rudolfd-cloud.inc sys/rudolf-drives-cloud.inc sys/rudolf-davfs.c systools/addcloud.sh) | sha256sum | cut -c1-16)   # (1.6.4 Part 20, item 8: cloud storage)
+BSRC=$( (echo "$BSRC"; cat sys/rudolf-fp.h sys/rudolf-winewhich.h) | sha256sum | cut -c1-16)   # (1.6.5: two the list had missed)
 BSRC=$( (echo "$BSRC"; cat sys/rpk-rclone.inc sys/rudolf-rclone.h) | sha256sum | cut -c1-16)   # (1.6.5 Part 14, item 3: rpk's kind rclone)
 BSRC=$( (echo "$BSRC"; cat sys/rudolfd-oauth.inc sys/rudolfd-oauth-keep.inc sys/rudolf-oauth.c sys/rudolf-netprog.h systools/addoauth.sh; [ ! -s "$OAUTH_CLIENTS_FILE" ] || cat "$OAUTH_CLIENTS_FILE") | sha256sum | cut -c1-16)   # (1.6.5 Part 14, item 1b: the shared sign-in, and Rudolf OS's own IDs with the services: systools/oauthids.py)
 BSRC=$( (echo "$BSRC"; cat sys/rudolfd-fsuser.inc sys/rudolfd-trash.inc sys/rudolfd-fswatch.inc sys/rudolfd-fsperm.inc sys/rudolfd-games.inc) | sha256sum | cut -c1-16)   # (1.6.4 Part 20: File Explorer's requests as the account's user, the drives' Trash, its folders watched, permissions, its game library)
@@ -287,6 +288,9 @@ if [ "$BSRC" != "$PBSRC" ]; then
 	gcc -O2 $HARD -s -o "$B/rudolf-davfs" sys/rudolf-davfs.c $(pkg-config --cflags --libs fuse3) -ldl -lpthread || { echo "cloud storage needs libfuse3's headers (apt-get install libfuse3-dev)"; exit 1; }
 	# 1.6.5 (docs/plan-1.6.5.md Part 14, item 1b): the shared sign-in to Google, Microsoft and Dropbox, confined (put in the base layer by addoauth.sh below)
 	gcc -O2 $HARD -s -o "$B/rudolf-oauth" sys/rudolf-oauth.c -ldl -lpthread
+	# 1.6.5 (docs/plan-1.6.5.md Part 12, item 1): Dasher's mail helper. Built, so that it is known to build as the others do, and NOT put in the base layer:
+	# its keeper, its user (rmail) and rudolfd's mail/* requests come in step 2, which installs it and adds it to BSRC above
+	gcc -O2 $HARD -s -o "$B/rudolf-mail" sys/rudolf-mail.c -lssl -lcrypto -ldl -lpthread || { echo "rudolf-mail did not build"; exit 1; }
 	# 1.6.4 (Part 18, item 6): "DVD playback (libdvdcss)"'s builder (no libdvdcss in the image: it builds it on the computer, when asked)
 	gcc -O2 $HARD -o "$B/rudolf-dvdcss" sys/rudolf-dvdcss.c -lcrypto || exit 1
 	gcc -O2 $HARD -o "$B/rudolf-sbguard" sys/rudolf-sbguard.c -lcrypto   # (1.6.4 Part 13, item 3: would a revocation stop the start? read-only; parses as nobody)
