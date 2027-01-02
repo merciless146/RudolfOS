@@ -202,6 +202,7 @@ BSRC=$( (echo "$BSRC"; cat sys/rudolf-unlock.c) | sha256sum | cut -c1-16)   # (1
 BSRC=$( (echo "$BSRC"; cat sys/rudolfd-confine.inc sys/rudolf-confine.h sys/rudolfd-confine-tables.h sys/rudolfd-confine-narrow.h sys/rudolfd-confine-pure.h sys/rudolfd-winapi.h sys/rudolf-rootd-confine.h) | sha256sum | cut -c1-16)   # (1.6.1 Part 20: the confinement)
 BSRC=$( (echo "$BSRC"; cat sys/rudolf-secrets.h sys/rudolfd-guard.inc) | sha256sum | cut -c1-16)   # (1.6.1 Part 26: Blitzen's guards, the secret detector)
 BSRC=$( (echo "$BSRC"; cat sys/rudolf-svc.c sys/rudolf-svcunit.h sys/rudolf-svchook.h) | sha256sum | cut -c1-16)   # (1.6.5 Part 10, item 1: services inside Debian)
+BSRC=$( (echo "$BSRC"; cat sys/rudolf-sysbus.c sys/rudolf-sysbuswire.h sys/rudolf-sysbusfacts.h sys/rudolf-sysbushook.h systools/addsysbus.sh) | sha256sum | cut -c1-16)   # (1.6.5 Part 10, item 2: Debian's system D-Bus, to read)
 BSRC=$( (echo "$BSRC"; cat sys/rudolf-pwlen.h) | sha256sum | cut -c1-16)   # (1.6.5 Part 9, item 1: how long a new password is: rudolfd, rudolf-debian)
 BSRC=$( (echo "$BSRC"; cat sys/rudolf-fmtcheck.h sys/rudolfd-format.inc) | sha256sum | cut -c1-16)   # (1.6.3 Part 16: Format a USB stick's rule)
 BSRC=$( (echo "$BSRC"; cat sys/rudolfd-netportal.inc) | sha256sum | cut -c1-16)   # (1.6.3 Part 24: networks that ask you to sign in first)
@@ -302,6 +303,7 @@ if [ "$BSRC" != "$PBSRC" ]; then
 	# 1.6.0: xdg-open and the browser commands inside Debian (static: Debian's C library is its own), in usr/lib/rudolf
 	gcc -O2 $HARD_STATIC -o "$B/rudolf-open" sys/rudolf-open.c
 	gcc -O2 $HARD_STATIC -o "$B/rudolf-svc" sys/rudolf-svc.c   # (1.6.5 Part 10, item 1: Debian's services and systemctl; static, as rudolf-open)
+	gcc -O2 $HARD -s -o "$B/rudolf-sysbus" sys/rudolf-sysbus.c   # (1.6.5 Part 10, item 2: Debian's system D-Bus; put in the base layer by addsysbus.sh below)
 	# 1.3.0: the package tool, the assistant and printing too (the same commands as mkrootfs.sh)
 	gcc -O2 $HARD -o "$B/rpk" sys/rpk.c -lcrypto
 	gcc -O2 $HARD -o "$B/rudolf-ai" sys/rudolf-ai.c -lcrypto -ldl
@@ -321,7 +323,7 @@ if [ "$BSRC" != "$PBSRC" ]; then
 	# base_v24.html as mkrootfs.sh checks it)
 	python3 systools/mkcursor.py --check sys/cursor24.h || exit 1
 	gcc -O2 $HARD -o "$B/rudolf-cursor" sys/rudolf-cursor.c $(pkg-config --cflags --libs cairo) -lm
-	python3 systools/hardcheck.py "$B/rudolf-launchd" "$B/rudolf-unarc" "$B/rudolf-display" "$B/rudolfd" "$B/rudolf-update" "$B/rudolf-launch" "$B/rudolf-memguard" "$B/rudolf-shellfix" "$B/rudolf-remote" "$B/cdp-eval" "$B/rudolf-debian" "$B/rudolf-fscheck" "$B/rudolf-gpt" "$B/rudolf-gptadd" "$B/rudolf-sbguard" "$B/rudolf-discread" "$B/rudolf-dvdcss" "$B/rudolf-phonefs" "$B/rudolf-obex" "$B/rudolf-davfs" "$B/rudolf-oauth" "$B/rudolf-mail" "$B/rudolf-portal" "$B/rudolf-webkey" "$B/rudolf-open" "$B/rudolf-svc" "$B/rudolf-apps" "$B/rpk" "$B/rudolf-ai" "$B/rudolf-know" "$B/rudolf-dev" "$B/rudolf-print" "$B/rudolf-shares" "$B/rudolf-scan" "$B/rudolf-duel" "$B/rudolf-printq" "$B/rudolf-devlink" "$B/rudolf-cursor" "$B/rudolf-smbad" "$B/rudolf-rootd" $(for h in $RHELP $RINNER; do echo "$B/root-$h"; done) || { echo "a system program was built without the hardening flags (plan 15.5)"; exit 1; }
+	python3 systools/hardcheck.py "$B/rudolf-launchd" "$B/rudolf-unarc" "$B/rudolf-display" "$B/rudolfd" "$B/rudolf-update" "$B/rudolf-launch" "$B/rudolf-memguard" "$B/rudolf-shellfix" "$B/rudolf-remote" "$B/cdp-eval" "$B/rudolf-debian" "$B/rudolf-fscheck" "$B/rudolf-gpt" "$B/rudolf-gptadd" "$B/rudolf-sbguard" "$B/rudolf-discread" "$B/rudolf-dvdcss" "$B/rudolf-phonefs" "$B/rudolf-obex" "$B/rudolf-davfs" "$B/rudolf-oauth" "$B/rudolf-mail" "$B/rudolf-portal" "$B/rudolf-webkey" "$B/rudolf-open" "$B/rudolf-svc" "$B/rudolf-sysbus" "$B/rudolf-apps" "$B/rpk" "$B/rudolf-ai" "$B/rudolf-know" "$B/rudolf-dev" "$B/rudolf-print" "$B/rudolf-shares" "$B/rudolf-scan" "$B/rudolf-duel" "$B/rudolf-printq" "$B/rudolf-devlink" "$B/rudolf-cursor" "$B/rudolf-smbad" "$B/rudolf-rootd" $(for h in $RHELP $RINNER; do echo "$B/root-$h"; done) || { echo "a system program was built without the hardening flags (plan 15.5)"; exit 1; }
 	for b in rudolf-display rudolfd rudolf-update rudolf-launch rudolf-memguard rudolf-shellfix rudolf-remote cdp-eval rudolf-debian rudolf-fscheck rudolf-gpt rudolf-gptadd rudolf-portal rudolf-webkey rudolf-apps rpk rudolf-ai rudolf-know rudolf-dev rudolf-print rudolf-shares rudolf-scan rudolf-duel rudolf-printq rudolf-devlink rudolf-cursor rudolf-rootd; do
 		for l in $(ldd "$B/$b" | awk '/=>/{print $3}'); do [ -e "$W/broot$l" ] || [ -e "$W/broot/usr$l" ] || { echo "$b needs $l, which the base layer does not have"; exit 1; }; done
 		sudo install -m 0755 "$B/$b" "$W/broot/usr/bin/$b"
@@ -478,6 +480,9 @@ if [ "$BSRC" != "$PBSRC" ]; then
 	# 1.6.5 (docs/plan-1.6.5.md Part 14, item 1b): the shared sign-in (rudolf-oauth), and its program's user (oauth, 961)
 	OAV=$(sudo sh systools/addoauth.sh "$W/broot" "$B/rudolf-oauth") || { echo "$OAV"; exit 1; }
 	echo "  Sign-in to online services: $OAV"; echo "::notice title=Sign-in to online services::$OAV added to the base layer"
+	# 1.6.5 (docs/plan-1.6.5.md Part 10, item 2): Debian's system D-Bus (rudolf-sysbus), and its program's user (debbus, 964)
+	SBV=$(sudo sh systools/addsysbus.sh "$W/broot" "$B/rudolf-sysbus") || { echo "$SBV"; exit 1; }
+	echo "  Debian's system bus: $SBV"; echo "::notice title=Debian's system bus::$SBV added to the base layer"
 	# 1.6.5 (docs/plan-1.6.5.md Part 12): Dasher's mail helper (rudolf-mail), and its user (rmail, 963)
 	RMV=$(sudo sh systools/addmail.sh "$W/broot" "$B/rudolf-mail") || { echo "$RMV"; exit 1; }
 	echo "  Dasher's mail helper: $RMV"; echo "::notice title=Dasher's mail helper::$RMV added to the base layer"

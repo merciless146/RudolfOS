@@ -395,6 +395,10 @@ if ls usr/lib/$MA/libcurl.so.4* >/dev/null 2>&1; then
 	OAV=$(sh "$HERE/systools/addoauth.sh" "$OUT" /tmp/rudolf-oauth.$$) || { echo "mkrootfs: $OAV"; rm -f /tmp/rudolf-oauth.$$; exit 1; }; rm -f /tmp/rudolf-oauth.$$
 	echo "sign-in to online services: $OAV"
 else echo "mkrootfs: no sign-in to online services in this build (libcurl comes with the base layer)"; fi
+# 1.6.5 (docs/plan-1.6.5.md Part 10, item 2): the system D-Bus that Debian sees, to read (rudolf-sysbus), and its user (debbus, 964)
+gcc -O2 $HARD -s -o /tmp/rudolf-sysbus.$$ "$SYS/rudolf-sysbus.c" || { echo "mkrootfs: rudolf-sysbus did not build"; exit 1; }
+SBV=$(sh "$HERE/systools/addsysbus.sh" "$OUT" /tmp/rudolf-sysbus.$$) || { echo "mkrootfs: $SBV"; rm -f /tmp/rudolf-sysbus.$$; exit 1; }; rm -f /tmp/rudolf-sysbus.$$
+echo "Debian's system bus: $SBV"
 # 1.6.5 (docs/plan-1.6.5.md Part 12): Dasher's mail helper (rudolf-mail, with the base layer's OpenSSL), and its user (rmail, 963); nothing starts it until Dasher is offered
 if ls usr/lib/$MA/libssl.so.3* >/dev/null 2>&1 && [ -e /usr/include/openssl/ssl.h ]; then
 	gcc -O2 $HARD -s -o /tmp/rudolf-mail.$$ "$SYS/rudolf-mail.c" -lssl -lcrypto || { echo "mkrootfs: rudolf-mail did not build"; exit 1; }

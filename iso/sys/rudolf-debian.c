@@ -22,6 +22,7 @@
  *   rudolf-debian runfile appimage|bin FILE (1.5.7) run a Linux program that needs no installing, as the user
  *   rudolf-debian keepfile FILE NAME        (1.5.7) ...and put it in the Start menu (a launcher of the person's)
  *   (1.6.5: packages' services inside Debian, and its systemctl: rudolf-svc.c, given to Debian by rudolf-svchook.h)
+ *   (1.6.5: Debian's system D-Bus, to read: rudolf-sysbus.c, a process outside Debian, placed by rudolf-sysbushook.h)
  *   rudolf-debian services                  (1.6.5) those services for Task Manager (JSON); Debian is not started for it
  *   rudolf-debian service stop|restart UNIT [--user]    one of them (--user: the person's own)
  *   rudolf-debian devices                   (1.5.7) cameras and controllers plugged in since Debian started
@@ -251,6 +252,7 @@ static void scanners_share(void)
 	if (!bindmnt(SCAN_SHARE, ROOT "/etc/sane.d/airscan.conf", 0)) mount(NULL, ROOT "/etc/sane.d/airscan.conf", NULL, MS_REMOUNT | MS_BIND | MS_RDONLY, NULL);
 }
 #include "rudolf-svchook.h"   /* 1.6.5 (plan-1.6.5 Part 10, item 1): services inside Debian, and systemctl (rudolf-svc.c) */
+#include "rudolf-sysbushook.h"   /* 1.6.5 (plan-1.6.5 Part 10, item 2): the system D-Bus in Debian, to read (rudolf-sysbus.c) */
 static pid_t keeper_pid(void)
 {
 	char *t = slurp(INITPID, NULL); if (!t) return 0; pid_t p = atoi(t); free(t);
@@ -452,6 +454,7 @@ static pid_t start(void)
 	k = keeper_pid(); if (!k) die("the Debian sandbox did not start");
 	if (acct_mode()) { if (acct_binds(k)) { stop(); die("the account's folder could not be given to Debian"); } }
 	else cmd_rebind();   /* 1.5.6: the signed-in account's folders */
+	sysbus_start(k);   /* 1.6.5: the system D-Bus, to read */
 	svc_boot(k);   /* 1.6.5: the services this account enabled */
 	return k;
 }
@@ -463,6 +466,7 @@ static void stop(void)
 	for (int i = 0; i < 50 && keeper_pid(); i++) usleep(100000);
 	unlink(INITPID); unlink(INITUID);
 	bus_stop();   /* (1.6.4: the account's bus's go-between, with Debian) */
+	sysbus_stop();   /* 1.6.5 */
 }
 /* 1.6.5 (the owner's Asus, GeForce RTX 3080, 2027-01-01: Starport's and Claude's windows were coloured stripes): with the open driver
    (nouveau) on a card of 2018 or later (Turing, PCI number 0x1e00, and on), Rudolf OS's screen is drawn by Mesa's newer driver (NVK, with
@@ -522,14 +526,14 @@ static const char *only_dir;   /* run --only: the one folder of the person's tha
 static int cage_ns;   /* 1.6.4 Part 9, item 6: a Windows program kept to its Wine folder (cage_bus below, then winecage) */
 /* 1.6.4 Part 9, item 6: the session's bus is not a file Landlock can refuse (connecting to a socket is not opening a file), and
    through it a program could ask the keyring for the account's passwords: a Windows program runs in a mount namespace of its
-   own (made inside Debian's, as Debian's root) where the bus's socket is covered by an empty file. The sound, the display and
-   the system's bus stay. Mounts rudolfd adds to Debian later reach it (a slave of Debian's). */
+   own (made inside Debian's, as Debian's root) where the bus's socket is covered by an empty file. The sound and the
+   display stay. Mounts rudolfd adds to Debian later reach it (a slave of Debian's). */
 static int cage_bus(void)
 {
 	if (unshare(CLONE_NEWNS) || mount(NULL, "/", NULL, MS_REC | MS_SLAVE, NULL)) return -1;
 	struct stat st;
 	if (!lstat("/run/user/1000/bus", &st) && mount("/dev/null", "/run/user/1000/bus", NULL, MS_BIND, NULL)) return -1;
-	return 0;
+	return sysbus_cover();   /* 1.6.5: nor Debian's system bus (rudolf-sysbushook.h); a dbus-daemon that Debian's root started stays */
 }
 /* 1.6.1 (docs/plan-1.6.1.md Part 26): a program Blitzen runs (rudolfd's ai/run) sees nothing of the person's but its own
  * folder: in a mount namespace of its own (made inside Debian's, as Debian's root), the home folders, /root, /tmp (the
@@ -583,6 +587,7 @@ static pid_t enter(int root, const char *cwd)
 	const char *ns[] = {"user", "mnt", "uts", "ipc", "pid"};
 	int fds[5]; char p[64];
 	for (int i = 0; i < 5; i++) { snprintf(p, sizeof p, "/proc/%d/ns/%s", k, ns[i]); if ((fds[i] = open(p, O_RDONLY | O_CLOEXEC)) < 0) die("cannot reach the sandbox"); }
+	if (cage_ns) sysbus_mine();
 	pid_t c = fork(); if (c < 0) die("fork");
 	if (c) { for (int i = 0; i < 5; i++) close(fds[i]); return c; }
 	for (int i = 0; i < 5; i++) if (setns(fds[i], 0)) { fprintf(stderr, "rudolf-debian: cannot join the sandbox (%s: %s)\n", ns[i], strerror(errno)); _exit(1); }

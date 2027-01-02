@@ -54,6 +54,7 @@ jobs:
           gcc -O2 $HARD -o $B/rudolf-apps sys/rudolf-apps.c -lz
           gcc -O2 $HARD_STATIC -o $B/rudolf-open sys/rudolf-open.c
           gcc -O2 $HARD_STATIC -o $B/rudolf-svc sys/rudolf-svc.c
+          gcc -O2 $HARD -o $B/rudolf-sysbus sys/rudolf-sysbus.c
           gcc -O2 $HARD -o $B/rpk sys/rpk.c -lcrypto
           gcc -O2 $HARD -o $B/rudolf-ai sys/rudolf-ai.c -lcrypto -ldl
           gcc -O2 $HARD -o $B/rudolf-know sys/rudolf-know.c -lcrypto -ldl -lm
