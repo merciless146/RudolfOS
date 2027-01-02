@@ -20,6 +20,7 @@
 #include <time.h>
 #include <unistd.h>
 #include "rudolf-ui.h"
+#include "taskmgr-gen.h"   /* (mktaskmgr.py: its words that the page's later modules bring) */
 
 enum { T_APPS, T_PROCS, T_PERF, T_SYS, T_HW, T_START, NT };
 static const char *const TABN[NT] = { "Apps", "Processes", "Performance", "System", "Hardware", "Startup" };
@@ -100,7 +101,7 @@ static void rect_line(GString *s, const char *n, GtkWidget *w)
 	if (!w || !gtk_widget_get_mapped(w)) return; int x, y; GdkWindow *g = gtk_widget_get_window(W->win); int ox, oy; gdk_window_get_origin(g, &ox, &oy);
 	gtk_widget_translate_coordinates(w, W->win, 0, 0, &x, &y); g_string_append_printf(s, "rect %s %d %d %d %d\n", n, ox + x, oy + y, gtk_widget_get_allocated_width(w), gtk_widget_get_allocated_height(w));
 }
-static RuiJ *wins_list(void);
+static RuiJ *wins_list(void); static void dsv_state_lines(GString *s), dsv_gone(void);   /* (taskmgr-debsvc.inc) */
 static GHashTable *NAMED, *FIXED;   /* (the tab's parts, the window's own: the footer's buttons) */
 static void named(const char *n, GtkWidget *w) { if (!NAMED) NAMED = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL); g_hash_table_replace(NAMED, g_strdup(n), w); }
 static gboolean state_write(gpointer d)
@@ -115,6 +116,7 @@ static gboolean state_write(gpointer d)
 	if (PT && TAB == T_PROCS) { RuiJ *it = rui_jprop(PROCS, "items"); for (int i = 0; i < rui_jlen(it); i++) { long pid = (long)rui_jnum(rui_jat(it, i), "pid", 0); GdkRectangle r; rui_table_rect(PT, pid, &r);
 			if (r.height) { int ox, oy; gdk_window_get_origin(gtk_widget_get_window(W->win), &ox, &oy); g_string_append_printf(s, "row %ld %d %d %d %d\n", pid, ox + r.x, oy + r.y, r.width, r.height); } } }
 	if (SVT && TAB == T_SYS) { GdkRectangle r; int ox, oy; gdk_window_get_origin(gtk_widget_get_window(W->win), &ox, &oy); if (rui_table_button_rect(SVT, 1, 2, 0, &r)) g_string_append_printf(s, "rect restart-display %d %d %d %d\n", ox + r.x, oy + r.y, r.width, r.height); }
+	if (TAB == T_SYS) dsv_state_lines(s);
 	if (STT && TAB == T_START) { GdkRectangle r; int ox, oy; gdk_window_get_origin(gtk_widget_get_window(W->win), &ox, &oy); if (rui_table_button_rect(STT, 0, 1, 0, &r)) g_string_append_printf(s, "rect remove0 %d %d %d %d\n", ox + r.x, oy + r.y, r.width, r.height); }
 	/* (1.6.4: the apps that run (apps57's list, below the windows), in the page's order, and where each one's End and Force quit
 	   buttons are: the QEMU checks end an app that has no window as the page's Force quit did, on the native Task Manager) */
@@ -545,6 +547,7 @@ static void svc_btn(long id, int which, void *d)
 	rui_elevate(W, r, svc_elev, g_strdup(RS[id]));
 }
 static void draw_system(void);
+#include "taskmgr-debsvc.inc"   /* 1.6.5 (docs/plan-1.6.5.md Part 10, item 1): Debian's services, below Rudolf OS's own */
 static void refresh_sys(GtkButton *b, gpointer d) { (void)b; (void)d; rui_jfree(SYSJ); SYSJ = NULL; draw(1); }
 static void sys_get(void) { if (!SYSJ) SYSJ = rui_get("/api/system"); if (!SBS) SBS = rui_get("/api/secureboot/status"); rui_jfree(UPS); UPS = rui_get("/api/sys/status"); }
 static void draw_system(void)
@@ -570,7 +573,7 @@ static void draw_system(void)
 			long id = !SV[i][2] ? 0 : !strcmp(SV[i][2], "display") ? 1 : !strcmp(SV[i][2], "sound") ? 2 : 3; int r = rui_table_add(t, c, id);
 			if (SV[i][2]) { rui_table_set_button(t, r, 2, rui_tr("Restart"), svc_btn, NULL); g_object_set_data_full(G_OBJECT(W->win), SV[i][2], g_strdup(rui_tr(SV[i][0])), g_free); } }
 		const char *c[3] = { rui_tr("Desktop (Chromium)"), rui_tr("Running"), "" }; int r = rui_table_add(t, c, 100); rui_table_set_button(t, r, 2, rui_tr("Restart the desktop"), svc_btn, NULL);
-		rui_table_done(t); add(rui_table_widget(t)); named("services", rui_table_widget(t)); SVT = t; }
+		rui_table_done(t); add(rui_table_widget(t)); named("services", rui_table_widget(t)); SVT = t; dsv_box(); }
 	h4("Protection and storage");
 	{ RuiJ *fw = rui_get("/api/firewall"), *sec = ls_get("bd95sec"), *se = rui_get("/api/desktop/session"); RuiJ *sf = rui_jprop(sec, "fw"), *sa = rui_jprop(sec, "av");
 	  int fwon = sf && rui_jprop(sf, "on") ? rui_jbool(sf, "on") : 1, avon = sa && rui_jprop(sa, "on") ? rui_jbool(sa, "on") : 1; const char *mode = sf && rui_jstr(sf, "mode") ? rui_jstr(sf, "mode") : "open";
@@ -767,7 +770,7 @@ static void draw(int full)
 	if (TAB == T_PROCS && !full && PT) { procs_table(); status(); state_soon(); return; }   /* (the list keeps its scroll and the search box its focus) */
 	if ((TAB == T_SYS || TAB == T_HW) && !full) { status(); return; }
 	GtkAdjustment *a = gtk_scrolled_window_get_vadjustment(GTK_SCROLLED_WINDOW(g_object_get_data(G_OBJECT(SCR), "rui-sw"))); double y = full ? 0 : gtk_adjustment_get_value(a);
-	clear(BOX); PT = NULL; PBAR = NULL; SVT = NULL; STT = NULL; AT = NULL; if (NAMED) g_hash_table_remove_all(NAMED);
+	clear(BOX); PT = NULL; PBAR = NULL; SVT = NULL; STT = NULL; AT = NULL; dsv_gone(); if (NAMED) g_hash_table_remove_all(NAMED);
 	switch (TAB) { case T_APPS: draw_apps(); break; case T_PROCS: draw_procs(1); break; case T_PERF: draw_perf(); break; case T_SYS: draw_system(); break; case T_HW: draw_hw(); break; default: draw_start(); }
 	gtk_widget_show_all(BOX); status(); if (!full) gtk_adjustment_set_value(a, y); state_soon();
 }
@@ -784,7 +787,7 @@ static gboolean key(GtkWidget *w, GdkEventKey *e, gpointer d) { (void)w; (void)d
 int main(int argc, char **argv)
 {
 	for (int i = 1; i < argc; i++) if (!strcmp(argv[i], "--urgent")) URGENT = 1;
-	rui_init(&argc, &argv, "taskmgr");
+	rui_tr_more(DSV_TR, G_N_ELEMENTS(DSV_TR)); rui_init(&argc, &argv, "taskmgr");
 	{ RuiJ *s = rui_get("/api/desktop/settings"); snprintf(ACCT, sizeof ACCT, "%s", js(s, "acct")); rui_jfree(s); }
 	CAT = rui_get("/api/desktop/apps");
 	const char *tab = getenv("RUDOLF_TM_TAB"); if (tab) TAB = atoi(tab) % NT;
