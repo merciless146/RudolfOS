@@ -66,6 +66,9 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **On the Native desktop, icons no longer disappear from the desktop and come back.** Each time Oracle opened, the shortcuts you had added and those of Linux and Windows programs could go until another window put them back.
 
 ### 1.6.5 in detail
+- **A program that Blitzen runs is kept apart from your other open programs too** (`run_only` and `run_alone` in `rudolf-debian.c`; 1.6.5 Part 30, task BD). A Python or C++ program started with Run has had no network and only a folder of its own since 1.6.1. Now it also has a list of
+  processes, terminals and shared memory of its own, so a Linux program that is open beside it is no way to your files, and nothing of the services' sockets is there, nor the encrypted Downloads' own place. What a program left running ends with it. Python and C++ programs run as before.
+  `blzrun161_t.sh` 9 to 13 (17 of 17; 12 of 17 without this).
 - **Rumble in Emu** (1.6.5 Part 16, item 5; `desktop/rumble165.js`). A game that asks for it makes the controller of the player it asks for rumble, both motors, each at the strength the game wants. It is asked of the controller 0.4 s at a time, so it
   ends by itself whatever happens, and it stops at once when the game is paused or closed, its window is out of sight, the screen locks or the controller goes. Emu's Controls has Rumble for the PlayStation, the one console here whose games ask
   for it: on unless turned off, each account's own, with "Try rumble" beside each controller that can. **Chromium mode can; Lite and the Native desktop cannot**, as WebKitGTK gives a page no way to a controller's motors: there, and with a

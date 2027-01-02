@@ -2780,7 +2780,9 @@ The exact sizes come from step 2. There is no tool for a shell, the web, deletin
 - Files of task BM (`blitzen-eval.yml`, `eval164`) are not touched: this part's checks have a workflow of their own.
 
 #### The steps
-1. **This plan.**
+1. **This plan.** Merged (#1729).
+   - *Ahead of step 2, at the owner's word (2027-01-02, "Fix the gap first"), branch `blzdev165-runwall`:* T6's first half for what Blitzen runs today. A program that `ai/run` starts has processes, terminals and shared memory of its own (`run_alone`, `rudolf-debian.c`), nothing of `/run` and `/persist`, and leaves nothing running
+     (`blzrun161_t.sh` 9 to 13). **Still step 5's:** limits on memory, processes and disk, and no new namespaces inside.
 2. **The model test, before any tool is built.** *The numbers go here; none is guessed.*
    - **24 jobs** from real, merged fixes of Rudolf OS: 5 of wording, 10 of one file, 4 that ask for a simple test, 5 that ask where something is done. Each is the whole tree as it was just before the fix, without `.git`, the plans, the CHANGELOG and the fix's own tests, as those can tell the answer.
      Each has a check, shown to fail before the fix and to pass after it; a written test must fail on the old code and pass on the mended one; "where" is a list of right places. Answers and checks are kept outside what the model can search. Rudolf OS is public, so a model may have
