@@ -2610,6 +2610,21 @@ The rule is in AGENTS.md, the list in docs/keeps-working.md. On a finished relea
 app, a Debian program and SuperTuxKart already, when someone starts it. What is missing:
 1. **A 32-bit Windows program**: Debian's Wine with its 32-bit parts in that test's Debian, and a small program built here (as
    `fixtures/winbox163.c` is) started the way the desktop starts one, as the account; its window drawn, and a file written and read.
+   **Status:** built (fb165-keeps-win32, for review and the owner's merge). `iso/qt/sb/winq/keep32.c` is a small 32-bit Windows
+   program built in the test's Debian with `gcc-mingw-w64-i686`; check 8 starts it through the desktop as the account
+   (`debian/launch?id=wine`, Wine with its 32-bit parts in that Debian) and checks its window is drawn (its fill colour counted in a
+   QMP screendump), the file it writes is read back by the program, and both files are the account's. Check 9 moves Debian's 32-bit
+   Wine parts aside and shows the same launch fails: no window, no file, the log says `ntdll.so` could not load and the desktop shows
+   its box. Wine's folder in the account's home is about 1.4 GB, so RUDOLFDATA in the test is 15 GB with SuperTuxKart (11 GB without).
+   In `gl-check.yml` run 53248421637 (newest beta r2027010200) `host` passed 7/7; both `gl` matrices gave 10/11: check 8's program
+   drew its window (914489 and 921357 colour pixels after 19 s and 36 s), wrote and read back its file (`painted 1 / write 1 / read 1 /
+   match 1 / readback ...`), check 9 passed, check 10 (SuperTuxKart) passed; check 8 failed only on the test taking the serial
+   console's echo (wrapped at 80 columns) for part of the strings, mended after the run by marking the files' contents with BEGIN and END
+   lines in the guest shell (written with quotes, so the echo cannot match the real marks): tried locally with the same echo wrapping;
+   no third workflow run was started. It adds
+   about 3 to 4 minutes to each `gl` job (run 53248421637: test step 10.3 and 11.8 min, jobs 12.1 and 13.5 min; main's run 53224460535:
+   test step 7.9 and 7.3 min, jobs 10.6 and 9.6 min). Tried locally under QEMU with plain Debian's Wine: keep32 wrote and read back
+   its file in 27 s; not tried on a real computer.
 2. **The Debian terminal** with one command, **an AppImage** kept in the Start menu, and **a Library app** installed and opened.
 3. **What was there before the update**: an account made on stable, with files, settings, icons and Start menu entries, then the
    beta put on as an update does it, and each compared.
@@ -2617,7 +2632,7 @@ app, a Debian program and SuperTuxKart already, when someone starts it. What is 
    named in the report to the owner.
 
 Tests: each row is shown to fail when what it guards is taken out (for item 1, 32-bit programs refused).
-**Status:** not begun. Items 1 to 3 suit Freebuff, with a review by Claude; item 4 touches the release workflow, so it is Claude's.
+**Status:** item 1 built (fb165-keeps-win32; Claude should review it before the merge; checked by `gl-check.yml`, one test-side read-back fixed after the second run and tried locally); items 2 and 3 not begun, Freebuff's with a review by Claude; item 4 not begun, Claude's (it touches the release workflow).
 
 ### Part 20. A package brings its add-ons along (the owner, 2026-12-28: "Do the first now")
 Rifthelm's 3,072 world maps are about 58 MB, and the Library's packages are fetched whole: inside the game's package they would be

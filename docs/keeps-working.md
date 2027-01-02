@@ -26,7 +26,7 @@ test ([hardware-session.md](hardware-session.md)). A program is only added here,
 | 1 | A Flatpak app starts from the Start menu and draws | `gl-check.yml` (a small app in Flathub's runtime) | one that is installed |
 | 2 | A Debian program starts as the account and draws | `gl-check.yml` (glxinfo and glxdraw) | Claude's or Freebuff's app |
 | 3 | A game that draws with OpenGL | `gl-check.yml` with `stk` 1 (SuperTuxKart) | SuperTuxKart, a few minutes, with sound |
-| 4 | A 32-bit Windows program in Wine | **missing** (plan-1.6.5 Part 19, item 1) | a 32-bit one that is installed; Starport GE |
+| 4 | A 32-bit Windows program in Wine | `gl-check.yml` (a small 32-bit program in Debian's Wine) | a 32-bit one that is installed; Starport GE |
 | 5 | A Library game or app | **missing** (Part 19, item 2) | Rifthelm |
 | 6 | An AppImage kept in the Start menu | **missing** (Part 19, item 2) | one that is kept there |
 | 7 | The Debian terminal opens and runs a command | **missing** (Part 19, item 2) | the same |
