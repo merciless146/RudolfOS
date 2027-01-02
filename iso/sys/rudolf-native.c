@@ -2878,6 +2878,9 @@ static PangoLayout *css_layout(cairo_t *cr, const char *t, const char *fam, int 
 {
 	PangoLayout *pl = pango_cairo_create_layout(cr);
 	cairo_font_options_t *fo = cairo_font_options_create(); cairo_font_options_set_antialias(fo, CAIRO_ANTIALIAS_GRAY);
+#ifdef SHELL_RGBA   /* (1.6.5 Part 13, item 1: a trial for subpix165_t.sh, in no build: all of the shell's text as fontconfig asks. Chromium's pop-ups, menus and widgets are grey, so not the thing itself) */
+	{ static int k = -1; if (k < 0) { const char *r = fc_rgba(); k = !strcmp(r, "rgb") ? CAIRO_SUBPIXEL_ORDER_RGB : !strcmp(r, "bgr") ? CAIRO_SUBPIXEL_ORDER_BGR : 0; } if (k) { cairo_font_options_set_antialias(fo, CAIRO_ANTIALIAS_SUBPIXEL); cairo_font_options_set_subpixel_order(fo, k); } }
+#endif
 	cairo_font_options_set_hint_style(fo, CAIRO_HINT_STYLE_SLIGHT); cairo_font_options_set_hint_metrics(fo, CAIRO_HINT_METRICS_OFF);
 	pango_cairo_context_set_font_options(pango_layout_get_context(pl), fo); cairo_font_options_destroy(fo);
 	pango_context_set_round_glyph_positions(pango_layout_get_context(pl), FALSE); pango_layout_context_changed(pl);   /* (Chromium's advances: not whole pixels) */
