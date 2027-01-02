@@ -671,7 +671,7 @@ static void on_tbpc(const char *v, void *d) { (void)d; if (!strcmp(v, "custom"))
 static void sec_taskbar(void)
 {
 	{ Cell *c = p_r2("Position"); c_add(c, dsel("tb", "tb"), 0, 0, 1); p_r2_more(c); }
-	{ Cell *c = p_r2("Windows"); dck(c, "tbgroup", "Group windows of the same app"); p_r2_more(c); }
+	{ Cell *c = p_r2("Windows"); dck(c, "tbgroup", "Group windows of the same app"); c_line(c, 15); dck(c, "tiles", "Tile windows at the screen’s edges"); p_r2_more(c); }   /* (tiles: 1.6.5 Part 24, tile165.js) */
 	{ Cell *c = p_r2("Style"); c_add(c, dsel("dtbs", "tbstyle"), 0, 0, 1); p_r2_more(c); }
 	{ Cell *c = p_r2("Buttons"); c_add(c, dsel("dtbbs", "tbbstyle"), 0, 0, 1); p_r2_more(c); }
 	{ Cell *c = p_r2("Button colours"); GtkWidget *k = rui_check("Match the theme colours", !strcmp(g("tbbac"), "true"), on_ck, (gpointer)"tbbac"); p_label_named("tbbac", k); g_object_set_data_full(G_OBJECT(k), "set-label", g_strdup(rui_tr("Match the theme colours")), g_free); c_add(c, k, 0, 3, 0); TBBACM = dsel("dtbbacm", "tbbacm"); gtk_widget_set_sensitive(TBBACM, !strcmp(g("tbbac"), "true"));

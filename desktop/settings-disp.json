@@ -51,6 +51,7 @@
   "trspd",
   "tbpcol",
   "wspri",
+  "tiles",
   "wtint"
  ],
  "DEFS": {
@@ -104,6 +105,7 @@
   "trspd": "fast",
   "tbpcol": "green",
   "wspri": "#ff2020",
+  "tiles": true,
   "wtint": false
  },
  "ACMODES": [

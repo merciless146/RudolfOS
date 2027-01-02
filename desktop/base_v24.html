@@ -411,8 +411,10 @@ function win(title,icon,w,h,opts={}){
     opacity, not transform: a transform would hold what is position:fixed in an app. Only while the button is held: at rest all is drawn as ever.
     selectstart: WebKit (Lite) does not know user-select:none by that name, so a drag marked the text of every window, and the next one dragged that text instead */
  const bar=el.querySelector('.tb');let sx,sy,ox,oy,k,drag;const nosel=e=>e.preventDefault(),dend=()=>{drag=0;el.classList.remove('wdrag');document.removeEventListener('selectstart',nosel,true)};
- bar.onpointerdown=e=>{if(e.button!==0||e.target.tagName=='BUTTON'||el.classList.contains('max'))return;drag=1;sx=e.clientX;sy=e.clientY;ox=el.offsetLeft;oy=el.offsetTop;k=dragZ();bar.setPointerCapture(e.pointerId);el.classList.add('wdrag');document.addEventListener('selectstart',nosel,true)};
- bar.onpointermove=e=>{if(drag){el.style.left=ox+(e.clientX-sx)/k+'px';el.style.top=Math.max(0,oy+(e.clientY-sy)/k)+'px'}};
+ bar.onpointerdown=e=>{if(e.button!==0||e.target.tagName=='BUTTON')return;const fills=el.classList.contains('max')||W.tile;if(fills&&!tileMay(W))return;drag=fills?2:1;sx=e.clientX;sy=e.clientY;ox=el.offsetLeft;oy=el.offsetTop;k=dragZ();bar.setPointerCapture(e.pointerId);if(!fills)el.classList.add('wdrag');document.addEventListener('selectstart',nosel,true)};
+ /* (1.6.5 Part 24, item 6) one that fills its place, maximized or a tile, gets its own size back under the pointer once it has gone 8 px: tile165.js */
+ bar.onpointermove=e=>{if(drag==2){if(Math.hypot(e.clientX-sx,e.clientY-sy)<8)return;tileLoose(W,sx,sy,e);drag=1;sx=e.clientX;sy=e.clientY;ox=parseFloat(el.style.left);oy=parseFloat(el.style.top);el.classList.add('wdrag')}
+  if(drag){el.style.left=ox+(e.clientX-sx)/k+'px';el.style.top=Math.max(0,oy+(e.clientY-sy)/k)+'px'}};
  bar.onpointerup=bar.onpointercancel=bar.onlostpointercapture=dend;
  el.addEventListener('pointerdown',()=>W.focus(),true);
  wins.push(W);W.focus();return W}
@@ -2417,7 +2419,7 @@ function sdlg(W,title,msg,btns){const o=document.createElement('div');o.classNam
 /* 1.6.4 (Part 22): which page applies and resets which setting. Personalize's pages each have their own; Settings' Display Properties and
    Accessibility have the rest of DKEYS and AKEYS (the modules add theirs to those as they load) */
 const PSKEYS={bg:['dyn','dm','lat','bs','b1','b2','wpimg','wpfit','wpname','aur','aurm','stm','lnm'],text:['ff','fs','tx','ic','is','icons','icstyle','icdyn'],
- tb:['tb','tbgroup','tbstyle','tbbstyle','tbbac','tbbacm','tbpcol','wspri'],title:['twstyle','twacm'],
+ tb:['tb','tbgroup','tiles','tbstyle','tbbstyle','tbbac','tbbacm','tbpcol','wspri'],title:['twstyle','twacm'],
  colors:['trs','trm','trspd','accent','tbac','tbacm','icac','icacm','lpac','lpacm','lpbr','wtint','darkui'],night:['nl','nlsched','nlv'],
  ptr:['csize','ccol','ctip','ctipm','cpst','cwait','clocate','chide','cclick']},
  PSMOUSE=['mhand','msens','mscroll','mdbl','msingle'],   /* (the mouse's: kept at once by mousePanel, settings31.js) */
@@ -5251,7 +5253,7 @@ DESK.addEventListener('auxclick',e=>{if(e.button!==1)return;const bar=e.target.c
 /* taskbar */
 $('#tasks').addEventListener('contextmenu',e=>{e.preventDefault();e.stopPropagation();const b=e.target.closest('button');const W=b&&winOf(b);if(W)return winMenu(W,e.clientX,e.clientY);barMenu(e.clientX,e.clientY)});
 $('#tasks').addEventListener('auxclick',e=>{if(e.button!==1)return;const b=e.target.closest('button'),W=b&&winOf(b);if(W){e.preventDefault();W.close()}});
-function barMenu(x,y){cmenu(x,y,[['Show desktop',()=>wins.forEach(o=>{if(!o.min)o.el.querySelector('.mn').click()}),wins.length>0],['Restore all windows',()=>wins.forEach(o=>{if(o.min)o.focus()}),wins.some(o=>o.min)],['Cascade windows',()=>{let i=0;wins.filter(o=>!o.min).forEach(o=>{if(o.el.classList.contains('max'))maxToggle(o);o.el.style.left=20+i*28+'px';o.el.style.top=20+i*28+'px';o.focus();i++})},wins.length>0],'-',
+function barMenu(x,y){cmenu(x,y,[['Show desktop',()=>wins.forEach(o=>{if(!o.min)o.el.querySelector('.mn').click()}),wins.length>0],['Restore all windows',()=>wins.forEach(o=>{if(o.min)o.focus()}),wins.some(o=>o.min)],['Cascade windows',()=>{let i=0;wins.filter(o=>!o.min).forEach(o=>{if(o.el.classList.contains('max'))maxToggle(o);tileBack(o);o.el.style.left=20+i*28+'px';o.el.style.top=20+i*28+'px';o.focus();i++})},wins.length>0],'-',
   ['Close all windows',()=>wins.slice().forEach(o=>o.close()),wins.length>0],'-',['Taskbar settings',()=>personalize('tb')]],{title:'Taskbar'})}
 $('#bar').addEventListener('contextmenu',e=>{if(e.defaultPrevented)return;if(e.target.closest('#tasks,#start,#vol,#net,#tray'))return;e.preventDefault();barMenu(e.clientX,e.clientY)});
 /* start button and start menu */

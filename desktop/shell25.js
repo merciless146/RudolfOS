@@ -25,10 +25,12 @@ const geoK=()=>'bd95geo:'+uid();
   /* the whole window stays on screen and above the taskbar, even at a larger display scale */
   W.el.style.width=ww+'px';W.el.style.height=hh+'px';W.el.style.left=Math.max(0,Math.min(g.x,D.clientWidth-ww-4))+'px';W.el.style.top=Math.max(0,Math.min(g.y,avail-hh-4))+'px'}}
  const f=W.focus;W.focus=()=>{if(W.ws!=WS)wsGo(W.ws);f();MRU=[W,...MRU.filter(x=>x!==W)];tbRefresh()};
- const c=W.close;W.close=()=>{const el=W.el;if(W.app&&!el.classList.contains('max')&&el.offsetWidth>0){const g=ld(geoK(),{});g[W.app]={x:el.offsetLeft,y:el.offsetTop,w:el.offsetWidth,h:el.offsetHeight};svj(geoK(),g)}
+ const c=W.close;W.close=()=>{const el=W.el;if(W.app&&!el.classList.contains('max')&&el.offsetWidth>0){const g=ld(geoK(),{}),p=W.tile&&W.tile.pre.map(parseFloat);   /* (of a tile, its own size and place) */
+  g[W.app]=p?{x:p[0],y:p[1],w:p[2]+el.offsetWidth-el.clientWidth,h:p[3]+el.offsetHeight-el.clientHeight}:{x:el.offsetLeft,y:el.offsetTop,w:el.offsetWidth,h:el.offsetHeight};svj(geoK(),g)}
   const before=wins.length;c();if(wins.length<before){MRU=MRU.filter(x=>x!==W);tbRefresh()}};
  MRU=[W,...MRU.filter(x=>x!==W)];
  /* 1.6.0 (plan Part 17): its LitePoint transitions (litepoint60.js), in place of the fade of before */
+ if(typeof tileHook=='function')tileHook(W);   /* (1.6.5 Part 24: tile165.js) */
  if(typeof lpHook=='function'){lpHook(W);lpOpen(W)}
  setTimeout(tbRefresh,0);return W}})();
 function wsGo(n){n=Math.max(1,Math.min(NWS,n));if(n==WS){tbRefresh();return}WS=n;wins.forEach(o=>{o.el.style.display=o.ws==WS&&!o.min?'flex':'none'});tbRefresh();
@@ -60,8 +62,8 @@ TASKS.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!b.
 /* (dragging them: tabdrag165.js, 1.6.5 Part 24) */
 new MutationObserver(tbRefresh).observe(TASKS,{childList:true});
 /* window menu with workspaces and pinning (replaces the V24 menu) */
-function winMenu(W,x,y){const mx=W.el.classList.contains('max'),top=W.el.classList.contains('ontop');const items=[['Restore',()=>{if(W.min)W.focus();else if(mx)maxToggle(W)},W.min||mx,{icon:'❐'}],['Minimize',()=>W.el.querySelector('.mn').click(),!W.min,{icon:'_'}],['Maximize',()=>{W.focus();maxToggle(W)},!mx,{icon:'□'}],'-',
- ['Always on top',()=>{W.el.classList.toggle('ontop');W.focus()},true,{check:top}],['Center on screen',()=>{if(mx)maxToggle(W);W.focus();const d=$('#desk');W.el.style.left=Math.max(0,(d.clientWidth-W.el.offsetWidth)/2)+'px';W.el.style.top=Math.max(0,(d.clientHeight-W.el.offsetHeight)/2)+'px'},true],'-'];
+function winMenu(W,x,y){const mx=W.el.classList.contains('max'),top=W.el.classList.contains('ontop');const items=[['Restore',()=>{if(W.min)W.focus();else if(mx)maxToggle(W);else tileBack(W)},W.min||mx||!!W.tile,{icon:'❐'}],['Minimize',()=>W.el.querySelector('.mn').click(),!W.min,{icon:'_'}],['Maximize',()=>{W.focus();maxToggle(W)},!mx,{icon:'□'}],'-',
+ ['Always on top',()=>{W.el.classList.toggle('ontop');W.focus()},true,{check:top}],['Center on screen',()=>{if(mx)maxToggle(W);tileBack(W);W.focus();const d=$('#desk');W.el.style.left=Math.max(0,(d.clientWidth-W.el.offsetWidth)/2)+'px';W.el.style.top=Math.max(0,(d.clientHeight-W.el.offsetHeight)/2)+'px'},true],'-'];
  for(let i=1;i<=NWS;i++)if(i!=W.ws)items.push(['Move to workspace '+i,()=>wsMove(W,i)]);
  if(W.app&&APPS[W.app])items.push('-',[pinList().includes(W.app)?'Unpin from taskbar':'Pin to taskbar',()=>pinSet(W.app,!pinList().includes(W.app))]);
  items.push('-',['Close',()=>W.close(),true,{icon:'✕',key:'Alt+F4'}]);if(typeof fqWinItem=='function'){const f=fqWinItem(W);if(f)items.push(f)}cmenu(x,y,items,{title:W.el.querySelector('.t').textContent})}   /* (1.5.7: Force quit, below Close) */
@@ -71,6 +73,7 @@ function addResize(el){[['n','top:-3px;left:8px;right:8px;height:6px;cursor:ns-r
  const h=document.createElement('div');h.className='rsz rsz-'+k;h.style.cssText='position:absolute;z-index:5;touch-action:none;'+css;el.appendChild(h);let sx,sy,w,ht,l,t,k1=1,on=0;
  h.onpointerdown=e=>{if(e.button!==0||el.classList.contains('max'))return;e.preventDefault();h.setPointerCapture(e.pointerId);sx=e.clientX;sy=e.clientY;w=el.offsetWidth;ht=el.offsetHeight;l=el.offsetLeft;t=el.offsetTop;k1=dragZ();on=1};
  h.onpointermove=e=>{if(!on)return;const dx=(e.clientX-sx)/k1,dy=(e.clientY-sy)/k1;
+  if(el.classList.contains('tiled')){if(!dx&&!dy)return;tileFree(wins.find(o=>o.el===el))}
   if(k.includes('e'))el.style.width=Math.max(200,w+dx)+'px';if(k.includes('w')){const nw=Math.max(200,w-dx);el.style.width=nw+'px';el.style.left=l+(w-nw)+'px'}
   if(k.includes('s'))el.style.height=Math.max(120,ht+dy)+'px';if(k.includes('n')){const nh=Math.max(120,ht-dy),nt=Math.max(0,t+(ht-nh));el.style.height=(ht+t-nt)+'px';el.style.top=nt+'px'}};
  h.onpointerup=()=>on=0})}
