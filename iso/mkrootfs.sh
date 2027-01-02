@@ -206,6 +206,8 @@ gcc -O2 $HARD -o usr/bin/rudolf-portal "$SYS/rudolf-portal.c" $(pkg-config --cfl
 gcc -O2 $HARD -o usr/bin/rudolf-webkey "$SYS/rudolf-webkey.c" $(pkg-config --cflags --libs gio-2.0) -lcrypto -ldl
 # 1.6.0: xdg-open, xdg-email and the browser commands for Debian's programs (rudolf-debian binds it there; static)
 gcc -O2 $HARD_STATIC -o usr/lib/rudolf/rudolf-open "$SYS/rudolf-open.c"
+# 1.6.5 (plan-1.6.5 Part 10, item 1): packages' services inside Debian, and its systemctl (rudolf-debian binds it there; static)
+gcc -O2 $HARD_STATIC -o usr/lib/rudolf/rudolf-svc "$SYS/rudolf-svc.c"
 # speech: eSpeak NG 1.52.0 (built from src/espeak-ng, see BUILD.TXT) with the nine desktop languages only
 ES=$SRC/espeak-ng/inst/usr
 if [ -x $ES/bin/espeak-ng ]; then
