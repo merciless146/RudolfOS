@@ -709,7 +709,7 @@ way to one that is root.
    - System services run as the user their unit names, of Debian's own (Debian's root when none is named), and need `sudo`: as the account alone, most packages' services could not start. `--user` ones run as the account. Outside Debian each is an unprivileged number, and a test shows a service of root's reaches what Debian's root reached before.
    - What a package enables for itself is not started. What the person enables is kept for that account only, and starts when Debian starts for it; nobody without an account of their own can enable.
    - `PrivateNetwork=` is done inside Debian (a network with nothing in it), not refused. Limits on memory and processor are named in the log as not done.
-   - **Built, the second part (2027-01-02, branch `deb165-svclist`; waits on a fresh review and the owner's merge):** Task Manager's System tab lists Debian's services below Rudolf OS's own, on all three engines, each with its
+   - **Built, the second part (2027-01-02; merged, #1740 and, a test, #1746; a fresh review is still wanted):** Task Manager's System tab lists Debian's services below Rudolf OS's own, on all three engines, each with its
      state, Stop and Restart or Start: what ran since Debian started, and what starts with it (`debian/services`; Debian is not started for it). One of Debian's root's needs an administrator, checked by rudolfd (`debian/service`, on the list of `rudolfd-fresh.inc`);
      the person's own need nobody (`debian/service-own`). What Debian answers is taken as a stranger's: its length, its time and its shape are limited. In the same change, a fault of the first part: a timer could fire several times in the second it was due.
    - Not here: socket units, `Type=dbus` (item 2's bus first), `DynamicUser=`.
@@ -717,6 +717,15 @@ way to one that is root.
    place, answering for a short list: BlueZ, NetworkManager and `udisks2` (reading), `login1` (reading). A change (pairing,
    connecting, mounting) becomes rudolfd's request with the administrator prompt, as Settings' own; every other name and method
    is refused. Debian never reaches Rudolf OS's real system bus. About 40 KB.
+   **Built, first part: reading (2027-01-02, task DX, branch `deb165-sysbus`; waits on a fresh review and the owner's merge)** (`iso/sys/rudolf-sysbus.c`, `rudolf-sysbuswire.h`, `rudolf-sysbusfacts.h`, `rudolf-sysbushook.h`; 86 KB). As built:
+   - Not a filter in front of the real bus but a small bus of its own, which answers from a list of facts and passes nothing on: there is no message of a program's that could get through by a mistake in a rule. Not in rudolfd either: two
+     processes of their own, without a capability, one that speaks with the programs (the user `debbus`, 964: no file, no new socket, no program) and one that gathers the facts and is sent nothing a program wrote.
+   - Read: the Bluetooth adapter and paired devices; whether there is a network and by which adapter; the drives and their partitions; the one session. **Left out on purpose:** Bluetooth devices nearby that are not paired, a Wi-Fi network's name and
+     those nearby (they give a place away), serial numbers, what is on a drive, whether the screen is locked. Changes are told to who waits for them. Nothing runs at rest: with no program connected neither process wakes.
+   - Every change is refused in one plain line that says where it is done instead. No program takes a name on the bus or reaches another one.
+   - For a signed-in account's Debian only. None for a guest, with nobody signed in, for a program Blitzen runs, or for a Windows program started from the desktop (Wine would take drives from it; it had none before). A `dbus-daemon` that Debian's own root starts takes its place, as before.
+   - **Open: the second part, changes.** Pairing and connecting, a network, mounting, each a request of rudolfd's with the administrator prompt (the front process can then say one more thing: which of a fixed list is asked for). With it: a drive's kind
+     and label, and `Type=dbus` services (item 1), which need a name on a bus.
 3. **Devices (Claude).**
    - `/dev/kvm` (QEMU, GNOME Boxes, Android's emulator): `KVM`, `KVM_INTEL`, `KVM_AMD` as modules in `iso/kconfig.sh` (and
      `kconfig-required.txt`); given to an account's Debian only after Settings › Debian's switch "Virtual machines", off by

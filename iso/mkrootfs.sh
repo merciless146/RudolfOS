@@ -395,6 +395,10 @@ if ls usr/lib/$MA/libcurl.so.4* >/dev/null 2>&1; then
 	OAV=$(sh "$HERE/systools/addoauth.sh" "$OUT" /tmp/rudolf-oauth.$$) || { echo "mkrootfs: $OAV"; rm -f /tmp/rudolf-oauth.$$; exit 1; }; rm -f /tmp/rudolf-oauth.$$
 	echo "sign-in to online services: $OAV"
 else echo "mkrootfs: no sign-in to online services in this build (libcurl comes with the base layer)"; fi
+# 1.6.5 (docs/plan-1.6.5.md Part 10, item 2): the system D-Bus that Debian sees, to read (rudolf-sysbus), and its user (debbus, 964)
+gcc -O2 $HARD -s -o /tmp/rudolf-sysbus.$$ "$SYS/rudolf-sysbus.c" || { echo "mkrootfs: rudolf-sysbus did not build"; exit 1; }
+SBV=$(sh "$HERE/systools/addsysbus.sh" "$OUT" /tmp/rudolf-sysbus.$$) || { echo "mkrootfs: $SBV"; rm -f /tmp/rudolf-sysbus.$$; exit 1; }; rm -f /tmp/rudolf-sysbus.$$
+echo "Debian's system bus: $SBV"
 echo rudolf > etc/hostname
 printf '127.0.0.1 localhost rudolf\n::1 localhost\n' > etc/hosts
 printf 'hosts: files dns\npasswd: files\ngroup: files\n' > etc/nsswitch.conf

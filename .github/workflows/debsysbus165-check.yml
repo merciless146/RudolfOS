@@ -1,0 +1,37 @@
+name: The system D-Bus in Debian
+# 1.6.5 (docs/plan-1.6.5.md Part 10, item 2): the system D-Bus that Debian's programs see, to read and nothing else (iso/sys/rudolf-sysbus.c), placed
+# by rudolf-debian. debsysbus165_t.sh: its readers under AddressSanitizer and UBSan with broken input, its two processes' walls, and a stand-in
+# Debian with an account signed in and a stand-in BlueZ that writes down what reaches it; nmcli, udisksctl and bluetoothctl as they are.
+# Nothing published.
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+    paths: ['iso/sys/rudolf-sysbus.c', 'iso/sys/rudolf-sysbuswire.h', 'iso/sys/rudolf-sysbusfacts.h', 'iso/sys/rudolf-sysbushook.h', 'iso/sys/rudolf-debian.c', 'iso/sys/rudolf-confine.h', 'iso/systools/addsysbus.sh',
+      'iso/qt/host/debsysbus165_t.sh', 'iso/qt/host/fixtures/sysbus.c', 'iso/qt/host/fixtures/bluezstub.c', 'iso/qt/host/fixtures/netmon.c', '.github/workflows/debsysbus165-check.yml']
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
+jobs:
+  sysbus:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build tools
+        run: |   # (the tools are asked, their services are not started on the runner)
+          printf "#!/bin/sh\nexit 101\n" | sudo tee /usr/sbin/policy-rc.d >/dev/null; sudo chmod 755 /usr/sbin/policy-rc.d
+          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libssl-dev libglib2.0-dev dbus dbus-bin network-manager udisks2 bluez >/dev/null
+      - name: Built hardened as the release builds it, with no new warning
+        run: |
+          cd iso && . systools/hardflags.sh
+          gcc -O2 -Wall -Wextra -Wno-misleading-indentation -Wno-sign-compare $HARD -s -o /tmp/rudolf-sysbus sys/rudolf-sysbus.c 2>cc.txt; cat cc.txt; ! grep -q warning cc.txt
+          python3 systools/hardcheck.py /tmp/rudolf-sysbus
+      - name: The image's part (addsysbus.sh), twice
+        run: |
+          R=$(mktemp -d); mkdir -p $R/etc; echo 'root:x:0:0::/root:/bin/sh' > $R/etc/passwd; echo 'root:x:0:' > $R/etc/group
+          for i in 1 2; do sudo sh iso/systools/addsysbus.sh $R /tmp/rudolf-sysbus; done; [ "$(grep -c '^debbus:x:964:964:' $R/etc/passwd)" = 1 ]; [ "$(stat -c '%U %a' $R/usr/lib/rudolf/rudolf-sysbus)" = 'root 755' ]
+      - name: "debsysbus165_t.sh: read, refused, broken, and gone with Debian"
+        run: sudo sh iso/qt/host/debsysbus165_t.sh 300000 | tee t.txt; grep -q ' passed$' t.txt && ! grep -q '^FAIL\|^SKIP\|^NOT TRIED' t.txt
