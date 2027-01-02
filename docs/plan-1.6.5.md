@@ -1833,7 +1833,16 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    changed", at the owner's word. `sishy165_t.js`.
    **Left, found in the review of PR 1564:** with High contrast on, Chromium mode's menus have a 2 px white border and a 3 px yellow focus ring
    (styles25.css `html.hc`), Native's a thin border and no ring (before: the same thin border and the blue ring; tbm-bar and tbm-clock with
-   `cb: 'contrast'` differ by 12 to 17 %, 13 to 20 % before).
+   `cb: 'contrast'` differ by 12 to 17 %, 13 to 20 % before). **Built (branch fb165-native-looks):** `rudolf-native.c` draws the 2 px white
+   border and 3 px yellow ring at 2 px offset; same_t's new HC cases pass (tbm-bar-hc 0.02 %, tbm-clock-hc 0.07 %, desk-menu-hc 0.06 %,
+   desk-menu-hc-dark 0.16 %; main 12.14, 14.50, 9.69, 13.58 %), with `pxdiff.py` applying the screen gamma's contrast to the Xvfb Native
+   picture (the display's gamma is not in Xvfb screenshots). Settings' wide/monospaced writing fits and wraps as Chromium's: mono14 0.134–1.632 % on
+   Update and recovery, Network, Web and User Settings and 0.106–0.153 % on Mobile network's top, mid2, mid3 and end (main 2.114–5.017 %),
+   mono13 0.108–0.251 % on Update and recovery and User Settings (main 2.691, 2.34 %), wide 20 px About 1.521 % and Mouse and touchpad
+   0.353 % (main 2.322, 4.258 %); a new CI step runs those pages. Default light and dark Network keep 23 px entries (light 0.138–0.466 %,
+   dark 0.273–0.822 %). Left: Storage's mid-scroll shots at mono14 (3.7 %, page-height drift above Drives), the horizontal scrollbar
+   Chromium draws on Display's and System health's last shot (3.4 %), Mobile network's mid shot at mono13/mono14 (2.7 %), and the 20 px
+   wide font's other pages (Update and recovery, Network and others, 2–5 %, mostly baseline drift).
    `oracle-native-check` was green with its case 6b failing: a gate since #1513.
 9. **The owner's checks on real computers that 1.6.4 has not had**: 1.6.4's Stage B list as it stands, above all
    `docs/dualboot-hardware-test.md`, the encrypted install, and a real security key. A fault found in 1.6.4 stable is fixed first,

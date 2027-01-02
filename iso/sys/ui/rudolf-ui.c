@@ -180,7 +180,10 @@ static void theme_apply(void)
 	  PangoLayout *l = pango_layout_new(c); PangoFontDescription *f = pango_font_description_from_string(RUI.family); pango_font_description_set_absolute_size(f, RUI.fs * RUI.z * PANGO_SCALE);
 	  pango_layout_set_font_description(l, f); pango_layout_set_text(l, "Ag", -1); int w, h; pango_layout_get_pixel_size(l, &w, &h); double d = h - line_h(RUI.fs, 400) * RUI.z;
 	  pango_font_description_free(f); g_object_unref(l); g_object_unref(c);
-	  if (d > 0) { const RuiPage *p = &RUI_PAGE[RUI.dark ? 1 : 0]; g_string_append_printf(o, ".rui-body label, .rui-dlg label, tooltip label { margin-bottom: -%.0fpx; }\nentry.rui { padding-bottom: %.2fpx; }\n", d, fmax(0, p->in_pad[2] * RUI.z - d)); } }
+	  if (d > 0) g_string_append_printf(o, ".rui-body label, .rui-dlg label, tooltip label { margin-bottom: -%.0fpx; }\n", d);
+	  /* (an input's font is fixed at 13.3333 px, as Chromium's own; DejaVu's line box at that size is 15 px and 2 px bottom padding makes the entry 23 px high, as Chromium's input is; a font with a taller line box gets less) */
+	  { double pb = fmax(0, (2 + line_h(40.0 / 3, 400) - 15) * RUI.z);
+	    g_string_append_printf(o, "entry.rui { padding-bottom: %.2fpx; }\n", pb); } }
 	if (!CSSP) { CSSP = gtk_css_provider_new(); gtk_style_context_add_provider_for_screen(gdk_screen_get_default(), GTK_STYLE_PROVIDER(CSSP), GTK_STYLE_PROVIDER_PRIORITY_USER); }
 	GError *err = NULL; if (!gtk_css_provider_load_from_data(CSSP, o->str, -1, &err)) { g_printerr("librudolf-ui: the theme: %s\n", err ? err->message : "?"); g_clear_error(&err); }
 	g_string_free(o, TRUE);

@@ -108,6 +108,12 @@ jobs:
           echo "::notice title=rudolf-settings::$((NAB / 1024)) KB stripped (budget 1.1 MB)"
       - name: "settings_t.sh: each native page against the web one (light, dark, two other accents), Search in Settings, the checklist, the memory"
         run: mkdir -p out && NODE_PATH=$PWD/node_modules SET_PORT=8693 SET_DSP=:93 sh iso/qt/native/settings_t.sh $PWD/out "" $RUNNER_TEMP/rudolf-settings
+      - name: "settings_t.sh: Settings with a wide or monospaced interface font (1.6.5 Part 16 item 8: its writing fits or wraps as in Chromium)"
+        run: |
+          mkdir -p out/fonts/mono14 out/fonts/mono13 out/fonts/wide
+          NODE_PATH=$PWD/node_modules SET_PORT=8694 SET_DSP=:88 SET_PAGES=upd,net,web,acc sh iso/qt/native/settings_t.sh $PWD/out/fonts/mono14 "light-mono" $RUNNER_TEMP/rudolf-settings
+          NODE_PATH=$PWD/node_modules SET_PORT=8694 SET_DSP=:88 SET_PAGES=upd,acc sh iso/qt/native/settings_t.sh $PWD/out/fonts/mono13 "light-mono13" $RUNNER_TEMP/rudolf-settings
+          NODE_PATH=$PWD/node_modules SET_PORT=8694 SET_DSP=:88 SET_PAGES=about,mouse sh iso/qt/native/settings_t.sh $PWD/out/fonts/wide "light-wide" $RUNNER_TEMP/rudolf-settings
       - name: "setscroll165_t.js (1.6.5: the wheel past the end of a page of Settings or Personalize moves nothing else, real wheel events)"
         if: always()
         run: node iso/qt/shell2/setscroll165_t.js
