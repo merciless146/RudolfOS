@@ -182,6 +182,9 @@ power limits can be moved. Expect a few percent to perhaps 10-15 % in long, proc
    RESTART | SHUTDOWN`; `WIFI LIST | JOIN <name> | OFF | ON`; `DISPLAY BRIGHTNESS <n>`, `THEME LIGHT | DARK`; `SOUND <n> | MUTE`;
    `UPDATE CHECK | INSTALL`; `ACCOUNT LIST`; `FIREWALL STATUS`. A read (`LIST`, `STATUS`) prints; a change says what it did.
    HELP, HELP ALL and HELP <name> list them in a group of their own (termhelp63.js).
+   **The reads are built** (2027-01-02, task SC, branch cmd165-reads): `WIFI LIST`, `FIREWALL STATUS`, `ACCOUNT LIST`, `UPDATE CHECK`, in
+   `cmdset165.js`'s table `CX_READ`. They are refused where parental controls turn Settings off, and the changes must be too. A `.BAT`'s lines
+   now wait for one of these (`cxBat`): the changes' questions (item 3) hang on that. **Left:** the changes, one group a pull request.
 3. **Scripts and programs ask too:** from a `.BAT` file, a Lua program or an RPK program a change always shows its prompt, even
    where a typed command would not need one (a dialog naming the program and the change: "HELLO.BAT wants to turn Wi-Fi off").
    An approval is for one command only, never kept for the next.
