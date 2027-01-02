@@ -66,6 +66,9 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **On the Native desktop, icons no longer disappear from the desktop and come back.** Each time Oracle opened, the shortcuts you had added and those of Linux and Windows programs could go until another window put them back.
 
 ### 1.6.5 in detail
+- **Coloured (subpixel) text on the Native desktop, measured** (1.6.5 Part 13, item 1; task LC; nothing is changed in what is built). Where fontconfig asks for it the text inside Native's windows follows it already, as Chromium's does; only what the shell draws itself stays grey
+  (title bars, the icons' names, the taskbar, the lock screen). It can be made to follow, at no cost that can be told; whether is the owner's decision (docs/plan-1.6.5.md Part 13). Rudolf OS asks for grey, so every desktop is as before. New: `subpix165_t.sh`, and `same_t.sh` takes
+  `SAME_HEAD` (Chromium in a window of its own, as the session draws it) and `SAME_COMPOS`. `firstpic165_t.sh` takes its pictures once they stand still, so a slow machine no longer fails it.
 - **Packages' services run inside Debian, and `systemctl` works there** (1.6.5 Part 10, item 1; task DX). Debian in Rudolf OS has no systemd, so a package's service could be installed and never started: `systemctl` was not there, or said that systemd had not
   started the system. `iso/sys/rudolf-svc.c` (one static program, 1.1 MB, 0.4 MB packed) is given to Debian by rudolf-debian (`rudolf-svchook.h`) as `/usr/local/bin/systemctl`, before Debian's own. It reads the packages' `.service` and `.timer` files with their drop-ins
   (`rudolf-svcunit.h`) and runs the kinds simple, exec, oneshot, forking and notify: `User=`, the environment, the folders, `Restart=`, `KillMode=`, `ProtectSystem=` and the other walls that can be made there, a log of each service (at most 2 MB). One process keeps each running service;

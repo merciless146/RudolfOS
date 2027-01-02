@@ -10,6 +10,10 @@ const W = +(process.env.SAME_W || 1920), H = +(process.env.SAME_H || 1080), LIMI
 const BASE = 'http://127.0.0.1:' + PORT;
 const KEYS = JSON.parse(fs.readFileSync(path.join(D, 'keys.json'))), PW = KEYS.Ann.pw;
 const wait = ms => new Promise(r => setTimeout(r, ms));
+/* (1.6.5 Part 13, item 1: SAME_HEAD=:N, an X display of Chromium's own: there it runs in a window, drawn with the session's own switches, and its picture is what that screen
+   shows. Without it, as ever, Playwright's Chromium without a window) */
+const HEAD = process.env.SAME_HEAD;
+const shot = async (p, f) => HEAD ? (await wait(400), cp.execFileSync('import', ['-window', 'root', f], {env: {...process.env, DISPLAY: HEAD}})) : p.screenshot({path: f});
 const sh = (c, o) => cp.execSync(c, Object.assign({env: Object.assign({}, process.env, {DISPLAY: DSP, LC_ALL: 'C.UTF-8'})}, o || {})).toString();
 const R = []; const ok = (n, c, d) => { R.push(!!c); console.log((c ? 'PASS ' : 'FAIL ') + n + (d !== undefined && !c ? ' - ' + String(typeof d == 'string' ? d : JSON.stringify(d)).slice(0, 600) : '')) };
 fs.mkdirSync(OUT, {recursive: true});
@@ -318,12 +322,15 @@ async function stdCase(c) {
   fs.writeFileSync(path.join(D, 'std-on'), '');   /* (rudolfd's events Standard's while its case runs: same_rd.py, the native shell's events thread since #410) */
   XTRA.std = {}; XTRA.nat = {};
   state(c.set, c.more); micSet(c); rdSet(c);
-  const ctx = await BR.newContext({viewport: {width: W, height: H}, deviceScaleFactor: 1, timezoneId: 'UTC'});
+  const ctx = await BR.newContext(HEAD ? {viewport: null, timezoneId: 'UTC'} : {viewport: {width: W, height: H}, deviceScaleFactor: 1, timezoneId: 'UTC'});
   await ctx.clock.install({time: new Date('2026-11-14T09:41:00Z')});
   /* (nothing from outside: the internet's check answers, as on a connected computer, the rest is refused) */
   await ctx.route(u => !/^https?:\/\/127\.0\.0\.1/.test(u.href), r => /generate_204/.test(r.request().url()) ? r.fulfill({status: 204, body: ''}) :
     /api\.open-meteo\.com\/v1\/forecast/.test(r.request().url()) && !(c.rd && c.rd.wxfail) ? r.fulfill({status: 200, contentType: 'application/json', body: JSON.stringify(WX)}) : r.abort());
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
+  if (HEAD) { const q = await ctx.newCDPSession(p), {windowId} = await q.send('Browser.getWindowForTarget'); await q.send('Browser.setWindowBounds', {windowId, bounds: {windowState: 'fullscreen'}}); await wait(400);
+    for (const w of cp.execFileSync('xdotool', ['search', '--onlyvisible', '--name', '.'], {env: {...process.env, DISPLAY: HEAD}}).toString().trim().split('\n')) try { cp.execFileSync('xdotool', ['windowmove', w, '0', '0', 'windowsize', w, W, H].map(String), {env: {...process.env, DISPLAY: HEAD}}) } catch (e) {}
+    for (let i = 0; i < 50 && await p.evaluate(() => innerWidth + 'x' + innerHeight) != W + 'x' + H; i++) await wait(100) }
   await p.goto(BASE + '/'); await p.waitForFunction(() => typeof userLogin == 'function' && document.getElementById('login') && getComputedStyle(document.getElementById('login')).display != 'none', null, {timeout: 60000});
   await p.clock.runFor(1500); await wait(500);
   const rects = {}; let pt = null, hov = null;
@@ -414,8 +421,8 @@ async function stdCase(c) {
   const read = c.read ? await p.evaluate(js => { try { return String((0, eval)(js)) } catch (e) { return 'ERROR ' + e.message } }, c.read) : null;
   if (c.readx) XTRA.std.readx = await p.evaluate(js => { try { return String((0, eval)(js)) } catch (e) { return 'ERROR ' + e.message } }, c.readx);
   rects.statue = await rectOf('#dynstatue img');
-  const f = path.join(OUT, c.n + '.std.png'); await p.screenshot({path: f});
-  if (c.moving) { for (let i = 0; i < c.moving / 250; i++) { await p.clock.runFor(250); await wait(60) } await p.screenshot({path: path.join(OUT, c.n + '.std2.png')}) } if (c.saver) fs.unlinkSync(path.join(D, 'idle'));
+  const f = path.join(OUT, c.n + '.std.png'); await shot(p, f);
+  if (c.moving) { for (let i = 0; i < c.moving / 250; i++) { await p.clock.runFor(250); await wait(60) } await shot(p, path.join(OUT, c.n + '.std2.png')) } if (c.saver) fs.unlinkSync(path.join(D, 'idle'));
   if (c.key == 'altab') await p.keyboard.up('Alt');
   try { fs.unlinkSync(path.join(D, 'std-on')) } catch (e) {}
   await ctx.close(); return {f, rects, errs, pt, read, hov};
@@ -598,7 +605,9 @@ function cmp(name, a, b, ra, rb, shift) {
 }
 (async () => {
   /* (second run, N23) with Chromium's scrollbars, as Rudolf's Chromium shows them (Playwright hides them unless told) */
-  BR = await chromium.launch({ignoreDefaultArgs: ['--hide-scrollbars']});
+  BR = await chromium.launch(HEAD ? {headless: false, env: {...process.env, DISPLAY: HEAD}, ignoreDefaultArgs: ['--hide-scrollbars', '--force-color-profile=srgb', '--disable-lcd-text', '--font-render-hinting=none', '--enable-automation'],
+      args: ['--kiosk', '--start-fullscreen', '--window-position=0,0', '--window-size=' + W + ',' + H, '--disable-infobars', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-gpu-compositing', '--disable-gpu-watchdog', ...(process.env.SAME_CHARGS || '').split(' ').filter(Boolean)]}
+    : {ignoreDefaultArgs: ['--hide-scrollbars']});
   const rows = [];
   /* (1.6.3, same-weekly.yml: SAME_SHARD=K/N, the cases whose place in CASES is K modulo N, so the whole suite can run as N jobs) */
   const SH = /^(\d+)\/(\d+)$/.exec(process.env.SAME_SHARD || '');
