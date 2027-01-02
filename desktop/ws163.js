@@ -145,7 +145,7 @@ function wsSuspSaid(h,err){const a=[];if(h&&h.held&&h.held.length)a.push(h.held.
 /* restore N: its programs let go, its windows as they were, each Oracle window's shown tab awake; shown on monitor K (-1: not shown) */
 function wsRestore(n,k){const S0=wsSusp[n];if(!S0)return false;delete wsSusp[n];
  if(S0.held&&S0.held.held&&S0.held.held.length&&wsRd())wsApi('apps/release?ws='+n).catch(e=>notify('Workspace '+n+"'s programs were not let go",e.message+'. Try Restore again, or end them in Task Manager.',{kind:'error'}));
- S0.wins.forEach(x=>{const o=x.W;if(!wins.includes(o)||o.ws!=n)return;if(!x.max&&!o.el.classList.contains('max')){if(x.left)o.el.style.left=x.left;if(x.top)o.el.style.top=x.top;if(x.width)o.el.style.width=x.width;if(x.height)o.el.style.height=x.height}});
+ S0.wins.forEach(x=>{const o=x.W;if(!wins.includes(o)||o.ws!=n)return;if(!x.max&&!o.el.classList.contains('max')){if(x.left)o.el.style.left=x.left;if(x.top)o.el.style.top=x.top;if(x.width)o.el.style.width=x.width;if(x.height)o.el.style.height=x.height}if(o.tile)tileFit(o)});
  if(typeof RT!='undefined')for(const [,w] of RT){if(w&&w.W&&w.W.ws==n&&typeof w.wake=='function')try{w.wake()}catch(e){}}
  if(k!==-1)wsShowOn(k>=0?k:0,n);tbRefresh();return true}
 /* showing it, moving a window into it, bringing one of its windows to the front: it is restored first */
@@ -326,7 +326,7 @@ addEventListener('resize',()=>{if(WSA)wsAllPlace()});document.addEventListener('
 /* the taskbar drawn again (a workspace shown, opened, closed, suspended, given priority; a window opened, moved or closed): theirs too */
 tbRefreshNow=__after(tbRefreshNow,function(){if(WSA)wsAllSync()},'ws163.js');
 /* gone before these are drawn */
-function wsGone(){if(WSD.on&&WSD.kind=='tab'){WSD.arm=WSD.on=0;wsDropAt(null,-1,-1)}tabEnd();wsPrevHide(1);wsAllEnd()}
+function wsGone(){tileGone();if(WSD.on&&WSD.kind=='tab'){WSD.arm=WSD.on=0;wsDropAt(null,-1,-1)}tabEnd();wsPrevHide(1);wsAllEnd()}
 {const l=lockScreen,v=saverStart,g=showLogin,o=A.off;lockScreen=function(){wsGone();return l.apply(this,arguments)};saverStart=function(){wsGone();return v.apply(this,arguments)};showLogin=function(){wsGone();return g.apply(this,arguments)};A.off=function(){wsGone();return o.apply(this,arguments)}}
 /* ---- dragging into another workspace (item 7) */
 const WSD={arm:0,on:0,moved:0,id:0,kind:'',W:null,ic:null,sx:0,sy:0,x0:'',y0:'',esc:0};
@@ -337,17 +337,17 @@ function wsInPrev(x,y){if(!WSP)return false;const r=WSP.el.getBoundingClientRect
 const wsBarK=b=>{const m=b&&b.closest('.mbar');return m?+m.dataset.k:0};
 /* (kind: win, icon or tab; a tab's own dragging, along the taskbar and off it: tabdrag165.js) */
 const wsTabOn=()=>WSD.arm&&WSD.on&&WSD.kind=='tab';
-function wsTabStop(){WSD.esc=1;wsPrevHide(1);wsDropAt(null,-1,-1);tabEnd()}
+function wsTabStop(){WSD.esc=1;tileHide();wsPrevHide(1);wsDropAt(null,-1,-1);tabEnd()}
 document.addEventListener('pointerdown',e=>{if(wsTabOn()&&!WSD.esc){if(e.pointerId!=WSD.id)return;wsTabStop()}WSD.arm=0;WSD.on=0;WSD.moved=0;if(e.button!==0||!e.target.closest)return;const t=e.target;let kind='',W=null,ic=null;
  const wel=t.closest('.win');
- if(wel&&t.closest('.tb')&&t.tagName!='BUTTON'&&!t.closest('button')&&!wel.classList.contains('max')){W=wins.find(o=>o.el===wel);if(W)kind='win'}
+ if(wel&&t.closest('.tb')&&t.tagName!='BUTTON'&&!t.closest('button')&&!(tileFixed()&&wel.classList.contains('max'))){W=wins.find(o=>o.el===wel);if(W)kind='win'}
  else if(t.closest('#desk > .ic')){ic=t.closest('#desk > .ic');if(ic.dataset.n&&!ic.classList.contains('tr'))kind='icon'}
  else{const tb=t.closest('#tasks > button,.mbar [id^=mtasks] > button');if(tb){W=tabTake(tb,e);kind='tab'}}
  if(!kind)return;Object.assign(WSD,{arm:1,on:0,id:e.pointerId,kind,W,ic,sx:e.clientX,sy:e.clientY,x0:W?W.el.style.left:'',y0:W?W.el.style.top:'',esc:0})},true);
 document.addEventListener('pointermove',e=>{if(!WSD.arm)return;if(WSD.kind=='tab'&&!WSD.esc){if(e.pointerId!=WSD.id)return;if(e.pointerType=='mouse'&&!e.buttons){wsTabStop();WSD.arm=WSD.on=0;return}}   /* (let go where nothing said so) */
  if(!WSD.on){if(Math.hypot(e.clientX-WSD.sx,e.clientY-WSD.sy)<8)return;WSD.on=1;WSD.moved=1}
  if(WSD.esc)return;const b=wsBtnAt(e.clientX,e.clientY);if(WSD.kind=='tab'&&!tabMove(e,!!(b||wsAllAt(e.clientX,e.clientY)||wsInPrev(e.clientX,e.clientY)))){wsTabStop();return}
- if(WSD.kind=='tab'&&!WSD.W)return;wsDropAt(b,e.clientX,e.clientY);
+ if(WSD.kind=='tab'&&!WSD.W)return;wsDropAt(b,e.clientX,e.clientY);if(WSD.W)tileMove(e,WSD.W,!!(b||wsAllAt(e.clientX,e.clientY)||wsInPrev(e.clientX,e.clientY))||WSD.kind=='tab'&&!TBD.sq);   /* (an edge or a corner: tile165.js) */
  if(b){const n=+b.dataset.ws;clearTimeout(WSP_H);if(!WSA&&(!WSP||WSP.b!==b)){clearTimeout(WSP_T);wsPrevShow(b,n,wsBarK(b))}}
  else if(WSP&&wsInPrev(e.clientX,e.clientY))clearTimeout(WSP_H);   /* (a tab's square lies over it: it does not hear of the pointer itself) */
  else if(WSP){clearTimeout(WSP_H);WSP_H=setTimeout(()=>{if(WSD.on&&WSP&&!WSP.el.matches(':hover'))wsPrevHide(1)},400)}},true);
@@ -355,10 +355,10 @@ document.addEventListener('pointerup',e=>{if(!WSD.arm||WSD.kind=='tab'&&e.pointe
  if(d.esc){if(d.kind=='win'&&d.W){const W=d.W;setTimeout(()=>{W.el.style.left=d.x0;W.el.style.top=d.y0},0)}wsPrevHide(1);return}
  const b=wsBtnAt(e.clientX,e.clientY),ca=b?null:wsAllAt(e.clientX,e.clientY),n=b?+b.dataset.ws:ca?ca.n:WSP&&wsInPrev(e.clientX,e.clientY)?WSP.n:0;
  if(d.kind=='tab'){if(!tabMove(e,!!n)){wsPrevHide(1);return}if(n&&d.W)d.L=TBD.L;else{wsPrevHide(1);tabLet(e);return}tabEnd()}
- if(!n)return;
+ if(!n){if(d.kind=='win'&&d.W&&wins.includes(d.W)&&tileDrop(e,d.W,d.x0,d.y0))wsPrevHide(1);return}tileHide();
  wsPrevHide(1);setTimeout(()=>wsDrop(d,n),0)},true);
 document.addEventListener('pointercancel',e=>{if(wsTabOn()&&e.pointerId==WSD.id){wsTabStop();WSD.arm=WSD.on=0}},true);
-addEventListener('keydown',e=>{if(e.key=='Escape'&&WSD.arm&&WSD.on&&!WSD.esc){if(WSD.kind=='tab'){wsTabStop();e.preventDefault();e.stopImmediatePropagation();return}WSD.esc=1;wsPrevHide(1);wsDropAt(null,-1,-1);if(WSD.kind=='win'&&WSD.W){WSD.W.el.style.left=WSD.x0;WSD.W.el.style.top=WSD.y0}}},true);
+addEventListener('keydown',e=>{if(e.key=='Escape'&&WSD.arm&&WSD.on&&!WSD.esc){if(WSD.kind=='tab'){wsTabStop();e.preventDefault();e.stopImmediatePropagation();return}WSD.esc=1;wsPrevHide(1);wsDropAt(null,-1,-1);if(WSD.kind=='win'&&WSD.W){tileEsc(WSD);WSD.W.el.style.left=WSD.x0;WSD.W.el.style.top=WSD.y0}}},true);
 function wsDrop(d,n){if(!(n>=1&&n<=NWS))return false;
  if(d.kind=='icon'){const ic=d.ic;if(!ic||!ic.isConnected)return false;const name=ic.dataset.n;WSX.ic[name]=n;
   /* the next free place among that workspace's icons */

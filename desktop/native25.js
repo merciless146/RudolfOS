@@ -76,7 +76,7 @@ HELP.splice(HELP.findIndex(h=>h[0]=='apps')+1,0,['roblox','Roblox (Sober)',()=>`
 /* Keep open windows inside the free desktop area when the display scale or the screen size changes
    (a live scaling preview would otherwise push the Settings window and its Apply button under the taskbar) */
 window.fitWins=function(){const D=$('#desk'),B=$('#bar');if(!D)return;const avail=B&&B.offsetTop>D.offsetTop+100?B.offsetTop-D.offsetTop:D.clientHeight,aw=D.clientWidth;
- wins.forEach(W=>{const e=W.el;if(!e||e.classList.contains('max')||!e.offsetWidth)return;let w=e.offsetWidth,h=e.offsetHeight;
+ wins.forEach(W=>{const e=W.el;if(!e||e.classList.contains('max')||!e.offsetWidth)return;if(W.tile){tileFit(W);return}let w=e.offsetWidth,h=e.offsetHeight;
   if(e.dataset.fitW){const pw=+e.dataset.fitW,ph=+e.dataset.fitH;w=Math.min(pw,aw-8);h=Math.min(ph,avail-8);e.style.width=w+'px';e.style.height=h+'px';if(w==pw&&h==ph){delete e.dataset.fitW;delete e.dataset.fitH}}
   if(w>aw-8||h>avail-8){if(!e.dataset.fitW){e.dataset.fitW=w;e.dataset.fitH=h}w=Math.min(w,aw-8);h=Math.min(h,avail-8);e.style.width=w+'px';e.style.height=h+'px'}
   e.style.left=Math.max(0,Math.min(e.offsetLeft,aw-w))+'px';e.style.top=Math.max(0,Math.min(e.offsetTop,avail-h-4))+'px'})};

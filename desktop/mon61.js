@@ -74,7 +74,7 @@ function monCover(){const H=document.documentElement,L=$('#login'),off=$('#off')
 function monWin(W){if(!W||!W.el)return;const k=monOfWs(W.ws);W.el.classList.toggle('mon1',k==1);W.el.classList.toggle('mon2',k==2);
  if(MON_ON)W.el.style.display=k>=0&&!W.min?'flex':'none'}
 /* every window inside the monitor it shows on (the main one for a workspace not shown): at least its title bar within reach */
-function monKeep(){wins.forEach(W=>{const e=W.el;if(!e||e.classList.contains('max'))return;const k=Math.max(0,monOfWs(W.ws)),d=MON_ON?monDesk(k):{w:($('#desk')||e.parentElement).clientWidth,h:($('#desk')||e.parentElement).clientHeight};if(!(d.w>0&&d.h>0))return;
+function monKeep(){wins.forEach(W=>{const e=W.el;if(!e||e.classList.contains('max'))return;if(W.tile){tileFit(W);return}const k=Math.max(0,monOfWs(W.ws)),d=MON_ON?monDesk(k):{w:($('#desk')||e.parentElement).clientWidth,h:($('#desk')||e.parentElement).clientHeight};if(!(d.w>0&&d.h>0))return;
  const w=e.offsetWidth,h=e.offsetHeight;if(w>d.w-8&&w>200)e.style.width=Math.max(200,d.w-8)+'px';if(h>d.h-8&&h>120)e.style.height=Math.max(120,d.h-8)+'px';
  const l=e.offsetLeft,t=e.offsetTop,nw=e.offsetWidth,nh=e.offsetHeight;if(l>d.w-60||l+nw<60)e.style.left=Math.max(0,Math.min(d.w-nw-4,l))+'px';if(t>d.h-40||t<0)e.style.top=Math.max(0,Math.min(d.h-nh-4,t))+'px'})}
 /* a workspace shown on monitor K (its taskbar's button): the monitor that showed it takes K's */

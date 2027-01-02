@@ -59,7 +59,8 @@ function liveSet(c,k,v){S[k]=v;try{a11yApply()}catch(e){}c.dispatchEvent(new Eve
  q('#dis').onchange=e=>{set('icstyle',e.target.value);icRefresh();setTimeout(prev,200)};q('#did').onchange=e=>{set('icdyn',e.target.checked);icRefresh();setTimeout(prev,300)};prev();if(S.icdyn&&!ICDYN)setTimeout(prev,400)},"settings25.js");})();
 /* Personalize › Taskbar: the windows' buttons */
 (function(){psTb=__after(psTb,function(c,W){const tg=c.querySelector('.tbgrp'),l=document.createElement('label'),d=document.createElement('div');l.textContent='Windows';
- d.innerHTML=ttUi`${ckH('dtg','Group windows of the same app',S.tbgroup!==false)}`;tg.append(l,d);
+ d.innerHTML=ttUi`${ckH('dtg','Group windows of the same app',S.tbgroup!==false)}<br>${ckH('dti','Tile windows at the screen’s edges',S.tiles!==false)}`;tg.append(l,d);   /* (tiles: tile165.js) */
+ d.querySelector('#dti').onchange=e=>liveSet(c,'tiles',e.target.checked);
  d.querySelector('#dtg').onchange=e=>{liveSet(c,'tbgroup',e.target.checked);tbRefresh()}},"settings25.js");})();
 /* Personalize › Night light */
 (function(){psNight=__after(psNight,function(c,W){const d=sp(c,`<div class='r2'><label>Night light</label><div>${ckH('dnl','Warmer colours to reduce eye strain',!!S.nl)}<br>${ckH('dns','Only from 8 PM to 7 AM',!!S.nlsched)}</div><label for='dnv'>Strength</label><input type='range' id='dnv' min='10' max='100' value='${S.nlv||40}'></div>`);

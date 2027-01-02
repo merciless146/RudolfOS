@@ -125,7 +125,7 @@ function xfInside(F,g){const el=F.W.el,k=devicePixelRatio||1,zf=parseFloat(docum
  const d=[(g[0]/k-i-r.left)/zf,(g[1]/k-r.top)/zf,(g[2]/k+2*i-r.width)/zf,(g[3]/k+i-r.height)/zf];if(d.every(v=>Math.abs(v)<.5))return;
  const cs=getComputedStyle(el);el.style.left=(el.offsetLeft+d[0])+'px';el.style.top=(el.offsetTop+d[1])+'px';el.style.width=(parseFloat(cs.width)+d[2])+'px';el.style.height=(parseFloat(cs.height)+d[3])+'px'}
 function xfAskAt(F,x){if(F.W.el.classList.contains('max')||F.W.min)return;const g=[+x.x,+x.y,+x.w,+x.h];if(!g.every(Number.isFinite))return;
- xfInside(F,g);XF.drag=x.end?'':F.id;XF.dragT=Date.now();
+ if(F.W.tile)tileFree(F.W);xfInside(F,g);XF.drag=x.end?'':F.id;XF.dragT=Date.now();
  if(x.end&&typeof MON_ON!='undefined'&&MON_ON&&typeof monDrop=='function')setTimeout(()=>monDrop(F.W),0)}
 function xfAskMax(F,act){const W=F.W,on=W.el.classList.contains('max'),want=act==2?!on:act==1;if(want==on||W.min)return;W.focus();W.el.querySelector('.mx').click()}
 function xfAskMin(F){if(!F.W.min)F.W.el.querySelector('.mn').click()}
