@@ -52,7 +52,7 @@ function ssMark(t,q){const qw=ssWords(q);
  return t.split(/(\s+)/).map(w=>{const lw=w.toLowerCase();const m=qw.filter(x=>lw.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/^[^a-z0-9]+/,'').startsWith(x)).sort((a,b)=>b.length-a.length)[0];
   if(!m)return w;const pre=w.length-w.replace(/^[^A-Za-z0-9À-ɏ]+/,'').length;return ttUi`${w.slice(0,pre)}<b>${w.slice(pre,pre+m.length)}</b>${w.slice(pre+m.length)}`})}
 /* open a result: the page, then the setting on it, scrolled to and lit for a moment */
-function ssOpen(W,e){if(e.app=='personalize'){personalize(e.k);W=typeof PSW=='object'&&PSW;if(!W)return}   /* (PSW null: on the native desktop, a window of its own) */
+function ssOpen(W,e,there){if(there);else if(e.app=='personalize'){personalize(e.k);W=typeof PSW=='object'&&PSW;if(!W)return}   /* (PSW null: on the native desktop, a window of its own) */
  else W.show(e.k);let n=0;const find=()=>{const box=W.body.querySelector('.sc');if(W.sec!=e.k||!box){if(++n<40)setTimeout(find,100);return}
  if(e.page){box.scrollTop=0;return}let sec='',hit=null;
  for(const el of box.querySelectorAll('h4,label,legend')){const t=ssClean(el);if(el.tagName=='H4')sec=t;if(t==e.t&&(e.h?el.tagName=='H4':(!e.s||sec==e.s))){hit=el;break}}
@@ -60,6 +60,11 @@ function ssOpen(W,e){if(e.app=='personalize'){personalize(e.k);W=typeof PSW=='ob
  const tgt=hit.tagName=='LABEL'&&hit.parentElement&&hit.parentElement.classList.contains('r2')?[hit,hit.nextElementSibling].filter(Boolean):[hit];
  hit.scrollIntoView({block:'center'});tgt.forEach(x=>{x.classList.remove('sshit');void x.offsetWidth;x.classList.add('sshit')});setTimeout(()=>tgt.forEach(x=>x.classList.remove('sshit')),2600);
  const ctl=hit.control||(tgt[1]&&tgt[1].querySelector&&tgt[1].querySelector('input,select,textarea,button'));if(ctl&&!ctl.disabled)try{ctl.focus({preventScroll:true})}catch(er){}};setTimeout(find,60)}
+/* (1.6.5 Part 7) Settings or Personalize at a row: AT is a page ("net") or a page and the row's number in SETIDX ("net.12"), as the Command Prompt's
+   SETTINGS names it to another window on the native desktop (rudolf-native.c native_app_open, apps/settings.c at_split) */
+const ssAt=e=>{const i=typeof SETIDX=='object'&&SETIDX&&!e.page?(SETIDX[e.k]||[]).findIndex(x=>x[0]==e.t&&(x[1]||'')==(e.s||'')&&!!x[2]==!!e.h):-1;return e.k+(i<0?'':'.'+i)};
+function ssGo(app,at){const m=/^([a-z]+)\.(\d{1,3})$/.exec(at),x=m&&typeof SETIDX=='object'&&SETIDX&&(SETIDX[m[1]]||[])[+m[2]],ps=app=='personalize';(ps?personalize:settings)(m?m[1]:at);
+ const W=ps?PSW:SW;if(x&&W)ssOpen(W,{k:m[1],t:x[0],s:x[1],h:!!x[2]},1)}
 function ssAttach(W){if(!W||!W.SEC||W.body.querySelector('.ssbar'))return;
  const bar=document.createElement('div'),app=W.setName||'Settings',ph='Search '+(app=='Settings'?'settings':app);bar.className='ssbar';
  bar.innerHTML=ttUi`<span class='ssi' aria-hidden='true'></span><input type='search' class='ssq' placeholder='${ph}' aria-label='${ph}' role='combobox' aria-autocomplete='list' aria-expanded='false' autocomplete='off' spellcheck='false'><div class='ssdd' role='listbox' aria-label='Matching settings' hidden></div>`;

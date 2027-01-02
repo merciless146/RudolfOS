@@ -170,6 +170,9 @@ power limits can be moved. Expect a few percent to perhaps 10-15 % in long, proc
 - **Security-critical (AGENTS.md: administrator prompts, rudolfd's requests): Claude's work.**
 1. **`SETTINGS [words]` (Claude):** opens Settings at the row the words find, from Settings' own search index (`setsearch59`);
    with no words, Settings itself; several matches, a numbered list to pick from. Changes nothing. Its own PR, first.
+   **Built** (2027-01-02, task SC, branch cmd165-settings): `desktop/cmdset165.js`, where item 2's commands go too. A whole name or place opens
+   at once; Personalize's pages are found too. A command of this part comes after the account's own programs and the packages' of the same
+   name, so none that worked before is hidden. Not found by it: Native's own compositor row, which the page's index has not.
 2. **Commands that change things (Claude), each the function of its Settings row, built command by command:** `POWER SLEEP |
    RESTART | SHUTDOWN`; `WIFI LIST | JOIN <name> | OFF | ON`; `DISPLAY BRIGHTNESS <n>`, `THEME LIGHT | DARK`; `SOUND <n> | MUTE`;
    `UPDATE CHECK | INSTALL`; `ACCOUNT LIST`; `FIREWALL STATUS`. A read (`LIST`, `STATUS`) prints; a change says what it did.

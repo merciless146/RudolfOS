@@ -772,12 +772,27 @@ static gboolean side_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 static int side_at(double y) { y = y / Z() - LK->sn_pad[0]; if (y < 0) return -1; double ih = side_ih() + LK->sni_mb[0]; int i = (int)(y / ih); return i < NPG && y - i * ih < side_ih() ? i : -1; }
 static gboolean side_motion(GtkWidget *w, GdkEventMotion *e, gpointer d) { (void)d; int i = side_at(e->y); if (i != SIDE_HOV) { SIDE_HOV = i; gtk_widget_queue_draw(w); } return FALSE; }
 static gboolean side_leave(GtkWidget *w, GdkEventCrossing *e, gpointer d) { (void)e; (void)d; if (SIDE_HOV != -1) { SIDE_HOV = -1; gtk_widget_queue_draw(w); } return FALSE; }
+typedef struct { const char *k; char *t, *s, *p; const char *ic, *kw; int h, page, app; } SE;   /* (app: a page of Personalize, found from Settings) */
 static void show_guarded(const char *k);
 static gboolean side_go(gpointer d) { show_guarded(d); return G_SOURCE_REMOVE; }
 /* (1.6.3 Part 3, PR 8: Settings opened at a page while this window is open: the shell writes the page into _RUDOLF_PAGE and raises the
    window; the page shown as a click on it in the sidebar shows it (unapplied changes asked about first), as the page's settings(sec)
    does with SW.show(sec). Only a page's own name) */
-static void page_ask(const char *v, void *d) { (void)d; int i = page_i(v); set_note("page ask %s", v); if (i >= 0 && strcmp(CUR, PGS[i].k)) g_idle_add(side_go, (gpointer)PGS[i].k); }   /* (the page changed after the event: not while GTK still handles it) */
+/* (1.6.5 Part 7: "net.12", the page and the row's number among that page's in SETIDX, as the page's ssAt counts them: the Command Prompt's SETTINGS.
+   The page's place, -1 for none; ROW, the row's place in SETIDX, -1 for none) */
+static int at_split(const char *v, int *row)
+{
+	char k[16]; int n = -1; const char *dot = strchr(v, '.'); *row = -1; if (!dot) return page_i(v);
+	size_t l = dot - v; if (l >= sizeof k || !dot[1] || strlen(dot + 1) > 3 || strspn(dot + 1, "0123456789") != strlen(dot + 1)) return -1;
+	memcpy(k, v, l); k[l] = 0; int i = page_i(k); n = atoi(dot + 1);
+	for (int q = 0; i >= 0 && q < NSETIDX; q++) if (SETIDX[q].p == PG0 + i && !n--) { *row = q; break; }
+	return i;
+}
+static void ss_open(SE *e); static void ss_hit(SE *e);
+static void row_se(SE *e, int q) { memset(e, 0, sizeof *e); e->k = PAGES[SETIDX[q].p].k; e->t = (char *)SETIDX[q].t; e->s = (char *)SETIDX[q].s; e->h = SETIDX[q].h; }
+static gboolean row_go(gpointer d) { SE e; row_se(&e, GPOINTER_TO_INT(d)); ss_open(&e); return G_SOURCE_REMOVE; }
+static gboolean row_first(gpointer d) { SE e; row_se(&e, GPOINTER_TO_INT(d)); if (!strcmp(CUR, e.k)) ss_hit(&e); return G_SOURCE_REMOVE; }   /* (the page this program was started at is shown already) */
+static void page_ask(const char *v, void *d) { (void)d; int q, i = at_split(v, &q); set_note("page ask %s", v); if (q >= 0) g_idle_add(row_go, GINT_TO_POINTER(q)); else if (i >= 0 && strcmp(CUR, PGS[i].k)) g_idle_add(side_go, (gpointer)PGS[i].k); }   /* (the page changed after the event: not while GTK still handles it) */
 static gboolean side_press(GtkWidget *w, GdkEventButton *e, gpointer d) { (void)d; if (e->button != 1 || e->type != GDK_BUTTON_PRESS) return FALSE; int i = side_at(e->y); if (i < 0) return TRUE; SIDE_FOC = i; gtk_widget_grab_focus(w); g_idle_add(side_go, (gpointer)PGS[i].k); return TRUE; }
 static gboolean side_key(GtkWidget *w, GdkEventKey *e, gpointer d)
 {
@@ -789,7 +804,6 @@ static gboolean side_key(GtkWidget *w, GdkEventKey *e, gpointer d)
 }
 
 /* ================================================================== Search in Settings (setsearch59.js) */
-typedef struct { const char *k; char *t, *s, *p; const char *ic, *kw; int h, page, app; } SE;   /* (app: a page of Personalize, found from Settings) */
 typedef struct { char *t, *s; int h; } Harv;
 static GPtrArray *LIVE[64];   /* (SSLIVE: what each native page showed, harvested as it was shown) */
 /* the words of a text: lower case, without accents; split at what is not a-z or 0-9, the parts joined too ("wi-fi": wi, fi, wifi) */
@@ -910,7 +924,6 @@ static void dd_hi(int i)
 		if (y < v) gtk_adjustment_set_value(a, y); else if (y + h > v + pg) gtk_adjustment_set_value(a, y + h - pg); }
 	set_state_soon();
 }
-static void ss_open(SE *e);
 static void dd_pick(int i)
 {
 	if (!RES || i < 0 || i >= (int)RES->len) return; SE *e = g_ptr_array_index(RES, i); SE c = *e; c.t = g_strdup(e->t); c.s = g_strdup(e->s); c.p = NULL;
@@ -1064,6 +1077,10 @@ static void ss_open(SE *e)
 	/* (1.6.4 Part 22: what moved to Personalize opens there, its own window at that page, as the page's ssOpen on the native desktop) */
 	if (e->app) { char a[48]; snprintf(a, sizeof a, "open personalize %s", e->k); rui_shell(SW, a); set_note("%s", a); return; }
 	show_guarded(e->k); if (strcmp(CUR, e->k)) return;   /* (asked first: the page stays) */
+	ss_hit(e);
+}
+static void ss_hit(SE *e)   /* (the result E on the page that shows: scrolled to, lit, its control focused) */
+{
 	lay_all(); if (e->page) { gtk_adjustment_set_value(fx_adj(), 0); return; }
 	char *sec = g_strdup(""); Item *hit = NULL; CItem *hc = NULL;
 	for (guint k = 0; k < ITEMS->len && !hit; k++) { Item *i = g_ptr_array_index(ITEMS, k);
@@ -1198,9 +1215,9 @@ int main(int argc, char **argv)
 	gtk_container_add(GTK_CONTAINER(DD), DDS); gtk_overlay_add_overlay(GTK_OVERLAY(SW->overlay), DD); gtk_widget_set_no_show_all(DD, TRUE);
 	g_signal_connect(SW->win, "delete-event", G_CALLBACK(on_delete), NULL); g_signal_connect(SW->win, "key-press-event", G_CALLBACK(win_key), NULL);
 	rui_on_settings(restyle, NULL);
-	snprintf(CUR, sizeof CUR, "%s", page_i(start) >= 0 ? start : PAGES[PG0].k);
+	int row0, pg0 = at_split(start, &row0); snprintf(CUR, sizeof CUR, "%s", PGS[pg0 >= 0 ? pg0 : 0].k);
 	gtk_widget_show_all(SW->win); gtk_window_set_focus(GTK_WINDOW(SW->win), NULL); rui_shell_prop(SW, "_RUDOLF_PAGE", page_ask, NULL);
-	page_build(); set_state_soon();
+	page_build(); set_state_soon(); if (row0 >= 0) g_idle_add_full(G_PRIORITY_LOW, row_first, GINT_TO_POINTER(row0), NULL);   /* (once the window is laid out) */
 	if (getenv("RUDOLF_SET_STATE")) g_timeout_add(400, state_tick, NULL);   /* (the tests: what shows written again often, a menu closed included) */
 	gtk_main(); return 0;
 }

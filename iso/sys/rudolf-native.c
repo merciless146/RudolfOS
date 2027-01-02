@@ -852,7 +852,7 @@ static void on_msg(WebKitUserContentManager *m, WebKitJavascriptResult *r, gpoin
 		{ char ox[12] = "", oy[12] = ""; jsstr(v, "ox", ox, sizeof ox); jsstr(v, "oy", oy, sizeof oy); double fx, fy; if (ox[0] && oy[0] && app_at(a, &fx, &fy)) lp_from(fx + CLAMP(atoi(ox), 0, 32767) * Z, fy + CLAMP(atoi(oy), 0, 32767) * Z); }   /* (1.6.5 Part 11: and from which place in it) */
 		char u[1024] = "", pv[4] = "", sg[40] = ""; jsstr(v, "url", u, sizeof u); jsstr(v, "priv", pv, sizeof pv); jsstr(v, "signin", sg, sizeof sg); char *ex = open_extra(u, pv, sg);
 		if (!strcmp(x, "settings") && pg[0]) tb_settings(pg);
-		else if ((!strcmp(x, "help") || !strcmp(x, "personalize")) && pg[0] && id_ok(pg)) { char hx[96]; snprintf(hx, sizeof hx, "&page=%s", pg); app_open_ex(x, NULL, hx, 0); }   /* (Help at a topic: What's new, 1.6.0) */
+		else if ((!strcmp(x, "help") || !strcmp(x, "personalize")) && pg[0] && (id_ok(pg) || (!strcmp(x, "personalize") && strspn(pg, "abcdefghijklmnopqrstuvwxyz0123456789.") == strlen(pg)))) { char hx[96]; snprintf(hx, sizeof hx, "&page=%s", pg); app_open_ex(x, NULL, hx, 0); }   /* (Help at a topic: What's new, 1.6.0) */
 		else if (!strcmp(x, "terminal") && !strncmp(f, "@dir:", 5)) term_at(f);   /* (1.6.5: File Explorer's Open in Terminal) */
 		else if (x[0]) app_open_ex(x, f[0] ? f : NULL, ex, 0); g_free(ex); }   /* (Settings at a page: its own window there; Oracle at an address) */
 	else if (!strcmp(op, "mirror")) { jsstr(v, "id", x, sizeof x); if (id_ok(x)) { char l[100]; snprintf(l, sizeof l, "mirror %s\n", x); oracle_tell(l); } }   /* (the files an app's window saved: Oracle's pages take them) */
@@ -7082,8 +7082,8 @@ static int native_app_open(const char *k, const char *extra)
 {
 	char bin[300]; if (!native_has(k, bin, sizeof bin)) return 0;
 	Client *c = native_find(k);
-	char page[20] = "";   /* (1.6.3 Part 3: the page asked for (&page=usr, &page=disp...): rudolf-settings' own argument) */
-	if ((!strcmp(k, "settings") || !strcmp(k, "personalize")) && extra) { const char *q = strstr(extra, "page="), *v = q ? q + 5 : NULL; size_t n = v ? strspn(v, "abcdefghijklmnopqrstuvwxyz0123456789") : 0; if (n > 0 && n < sizeof page) { memcpy(page, v, n); page[n] = 0; } }
+	char page[20] = "";   /* (1.6.3 Part 3: the page asked for (&page=usr, &page=disp...): rudolf-settings' own argument; 1.6.5 Part 7: or a row of it, net.12) */
+	if ((!strcmp(k, "settings") || !strcmp(k, "personalize")) && extra) { const char *q = strstr(extra, "page="), *v = q ? q + 5 : NULL; size_t n = v ? strspn(v, "abcdefghijklmnopqrstuvwxyz0123456789.") : 0; if (n > 0 && n < sizeof page) { memcpy(page, v, n); page[n] = 0; } }
 	/* (one window, as the page's; 1.6.3 PR 8: a page asked for is shown in it, as the page's settings(sec) does: written into the window's
 	   _RUDOLF_PAGE, which rudolf-settings reads and deletes) */
 	if (c) { if (page[0]) { Atom a = XInternAtom(DPY, "_RUDOLF_PAGE", False); XChangeProperty(DPY, c->w, a, A_UTF8, 8, PropModeReplace, (const unsigned char *)page, (int)strlen(page)); }
