@@ -22,6 +22,11 @@ update, which is why it waits for 1.6.4's PCR 7 step to have had a release.
    key and asking for the passphrase, Recovery's start, the PIN's lockout.
 - **Who:** Claude (keys, start-up, encryption). **Owner's checklist:** an update and Recovery on the Vivobook with the disk
   encrypted.
+- **Step 1, the design (2027-01-02, task MB; branch `pcr165-design`): [measured-boot-1.6.5.md](measured-boot-1.6.5.md)**, no program
+  changed. Measured in QEMU with the releases' own start-up files (`iso/qt/sb/pcr165_q.py`, 14; `iso/qt/host/pcrpol165_t.py`, 15;
+  `measured-boot-check.yml`). Where it differs from the items above: the policy travels inside each start-up file, so the update ships
+  nothing beside it; the PIN is still asked for; and the start-up closes the TPM's key before the system starts. Next: step 2, signing
+  and checking with test keys.
 
 ### Part 2. An outside penetration test (the owner, 2026-12-06: "the outside pentest in 1.6.5")
 An independent tester engaged against a beta. The tester works from `docs/pentest-benchmark.md` (re-run for that release by
@@ -170,6 +175,9 @@ power limits can be moved. Expect a few percent to perhaps 10-15 % in long, proc
 - **Security-critical (AGENTS.md: administrator prompts, rudolfd's requests): Claude's work.**
 1. **`SETTINGS [words]` (Claude):** opens Settings at the row the words find, from Settings' own search index (`setsearch59`);
    with no words, Settings itself; several matches, a numbered list to pick from. Changes nothing. Its own PR, first.
+   **Built** (2027-01-02, task SC, branch cmd165-settings): `desktop/cmdset165.js`, where item 2's commands go too. A whole name or place opens
+   at once; Personalize's pages are found too. A command of this part comes after the account's own programs and the packages' of the same
+   name, so none that worked before is hidden. Not found by it: Native's own compositor row, which the page's index has not.
 2. **Commands that change things (Claude), each the function of its Settings row, built command by command:** `POWER SLEEP |
    RESTART | SHUTDOWN`; `WIFI LIST | JOIN <name> | OFF | ON`; `DISPLAY BRIGHTNESS <n>`, `THEME LIGHT | DARK`; `SOUND <n> | MUTE`;
    `UPDATE CHECK | INSTALL`; `ACCOUNT LIST`; `FIREWALL STATUS`. A read (`LIST`, `STATUS`) prints; a change says what it did.
@@ -507,7 +515,23 @@ way to one that is root.
 - **What is left:** a fence as item 2's (its list is longer: Mesa opens more, and the keyboard's map is made by a program of its own), and root's own programs that ask the X server something
   (its size, a screenshot, the monitors) asking as a user of their own. Each a pull request of its own.
 
-GATES_HERE
+**The gates** (`wm165-check.yml`, run 53234082229, 2027-01-02, beta 2027010200; `main` -> the change in turns in one virtual machine with KVM; nine starts of each, and the middle of four rounds of 300):
+
+| | Chromium | Lite | Native | Software display (Chromium) |
+|---|---|---|---|---|
+| Idle memory at 180 s | 804 -> 795 MiB | 694 -> 693 MiB | 494 -> 492 MiB | not measured |
+| Settled desktop (seen every 0.5 s) | 8.8 -> 8.8 s | 9.8 -> 9.8 s | 9.3 -> 9.3 s | not measured |
+| ...the session's marks: the display up | 6.08 -> 6.10 s | 6.64 -> 6.63 s | 6.87 -> 6.86 s | not measured |
+| ...the desktop started | 6.27 -> 6.29 s | 6.85 -> 6.85 s | 7.17 -> 7.17 s | not measured |
+| a key | 108 -> 100 µs | 130 -> 118 µs | 152 -> 160 µs | 371 -> 275 µs |
+| a movement | 192 -> 176 µs | 134 -> 124 µs | 144 -> 145 µs | 168 -> 170 µs |
+| a click | 123 -> 118 µs | 150 -> 143 µs | 123 -> 131 µs | 140 -> 150 µs |
+| a window repainted as often as it can, in 5 s | 23553 -> 23293 | 13697 -> 13148 | 158104 -> 157552 | 26604 -> 26558 |
+
+- **Met** for memory and the start-up. The other differences are within what the rounds of one and the same system differ by, both ways. On the software display one of the change's two starts was slower than
+  its other (a click's slowest twentieth 1.2 ms, else 0.3); with two starts that cannot be told from the machine.
+- **Not measured:** a real card of any make, a game's frame rate, and the three engines' visual comparisons as a set (the same X servers draw the pictures; the screen was looked at in each step of `xuser165_t.py`).
+- **Programs that worked** (docs/keeps-working.md, rows 1 to 3, on this X server, as an account; run 53234527705): a Flatpak app, a Debian program and SuperTuxKart draw with OpenGL. Sleep and waking, on each engine: the same Xorg, the picture there again.
 
 **The numbers the gates compare with** (release 2026122510 in QEMU with KVM, GitHub's machines, 2 processors, 4 GB):
 
@@ -675,6 +699,12 @@ GATES_HERE
    for `start`, `stop`, `restart`, `enable`, `disable`, `status`, `list-units` and `--user`; `enable` starts the service with
    Debian. Directives that ask for more than Debian has (devices or capabilities outside it, `PrivateNetwork=` on the host) are
    refused and logged. Task Manager lists Debian's services (their state, Stop and Restart). About 70 KB.
+   **Built, first part (2027-01-02, task DX, branch `deb165-services`; waits on a fresh review and the owner's merge):** the runner, `systemctl`, timers and what starts with Debian (`iso/sys/rudolf-svc.c`, `rudolf-svcunit.h`, `rudolf-svchook.h`). As built:
+   - No service of its own in the middle: one supervisor for each running service, so nothing runs when none does, and a program in a cage that starts a service starts it in that cage. `Type=notify` is done too (redis, MariaDB, ssh use it).
+   - System services run as the user their unit names, of Debian's own (Debian's root when none is named), and need `sudo`: as the account alone, most packages' services could not start. `--user` ones run as the account. Outside Debian each is an unprivileged number, and a test shows a service of root's reaches what Debian's root reached before.
+   - What a package enables for itself is not started. What the person enables is kept for that account only, and starts when Debian starts for it; nobody without an account of their own can enable.
+   - `PrivateNetwork=` is done inside Debian (a network with nothing in it), not refused. Limits on memory and processor are named in the log as not done.
+   - **Still to build, the second part:** Task Manager's list with Stop and Restart (rudolfd's request, the page, Lite and Native). Not here: socket units, `Type=dbus` (item 2's bus first), `DynamicUser=`.
 2. **The system D-Bus, filtered (Claude).** A filtering bus in rudolfd (not `xdg-dbus-proxy`) given to Debian at the system bus's
    place, answering for a short list: BlueZ, NetworkManager and `udisks2` (reading), `login1` (reading). A change (pairing,
    connecting, mounting) becomes rudolfd's request with the administrator prompt, as Settings' own; every other name and method
@@ -874,6 +904,8 @@ to be looked at properly before a release that carries it.
    checked against the system's store, never "accept anyway" without the person's explicit choice per server and a warning.
    A C or Rust library chosen in the first PR from what Debian carries (libetpan, or a small IMAP client of Rudolf's own over
    OpenSSL), with its licence and size named.
+   **Step 1 of 2 built** (task DA, 2027-01-02, `dasher165-helper`): the design ("Dasher: the design", at this part's end), the helper
+   `rudolf-mail` and item 8's server. It is in no release yet: step 2 brings its keeper, its user and rudolfd's `mail/*` requests.
 2. **Signing in.** OAuth 2.0 for Gmail and Outlook.com when Rudolf OS has its own registered client (Google's verification for
    mail scopes is the owner's step: what it needs is written down for the owner first); until then, and for every other
    provider, the server's own sign-in with an app password (the account page saying where each provider makes one).
@@ -958,6 +990,83 @@ to be looked at properly before a release that carries it.
   opens it through the download check; sign out and back in: the mail is there and no password was asked for again; an encrypted
   message exchanged with someone who uses Thunderbird, and the key's backup brought back.
 
+#### Dasher: the design (items 1, 3 to 6a and 8; Claude, task DA, 2027-01-02)
+**In short.** Three programs, each knowing as little as it can: one talks to the mail server and never looks into a message; one looks into messages and has
+neither network nor password; rudolfd passes requests on and reads no mail. What is written "item N" below is still to be built.
+
+**The library: none for IMAP and SMTP, OpenSSL for TLS.**
+| | licence | size | why, or why not |
+|---|---|---|---|
+| **A small client of Rudolf's own over OpenSSL 3** (chosen) | GPL-2.0-or-later; OpenSSL Apache-2.0 | 66 KB; libssl and libcrypto are in the base layer already (libcurl needs them) | it speaks only what Dasher needs (15 commands of IMAP, 7 of SMTP), every limit is ours, and it is fuzzed here |
+| libetpan 1.9.4 | BSD | 0.9 MB, and Berkeley DB, GnuTLS, SASL and liblockfile with it | much more than is needed (NNTP, POP3, mbox, feeds), and a second TLS library |
+| libcurl | curl's | there already | no IDLE; its IMAP gives back only part of an answer; no say over what a server may send |
+
+**Who does what**
+| | what it has | what it never has |
+|---|---|---|
+| `rudolf-mail run`, one for each mail account (user `rmail`, **963**; 962 is the X server's, docs/xorg-rootless-1.6.5.md) | that account's password (or token), the network to its two ports | another account's password, a file (from item 3 on: its own mail folder), a look into a message |
+| `rudolf-mail read` (item 4; the same user) | the mail folder to read, one message at a time | the network, a password, anything to write |
+| The keeper (root's, `accounts mail-open`, as the clouds' and the sign-in's are) | the password from the keyring, for as long as handing it over takes; the folder's descriptor | what a server or a message says |
+| rudolfd (`rudolfd-mail.inc`, step 2) | its token, peer check and confinement; whose account it is; short JSON answers | a password but on its way in, a message's own text unparsed |
+| The page | what the reader made of a message, in a frame without scripts (item 4) | a password, a message as it came |
+
+**Its own user, not the account's, and not through rudolf-launchd** (item 1 said the account's). As the account's user every program of the account could
+look into it or signal it, and could read the mail it keeps. `rudolf-davfs` and `rudolf-oauth` are made this way already, and the keeper's code is theirs.
+The mail folder (item 3) lies in the account's encrypted home and belongs to `rmail` alone, so the account's Linux apps and Windows programs cannot read the
+mail; the keeper opens it and hands its descriptor over, since `rmail` cannot enter a home.
+
+**The confinement** (`confine_ports`, `rudolf-netprog.h`), before the first word to the network and for good: Landlock with the name service's five files and
+TCP to the account's two ports and 53; a list of system calls; no capability, no new program or process, no memory made executable, no local socket of its own.
+(Landlock knows ports, not computers: that it speaks only to the servers it was given is its own doing.)
+
+**TLS always:** from the start (993, 465) or by STARTTLS before anything else is said (143, 587), 1.2 or newer. A server that does not offer it is told nothing. What came
+before the encryption is thrown away; words sent ahead of it, or "signed in already", end the connection.
+**"Accept anyway":** a certificate that fails is never taken by itself. The answer has its SHA-256 and why (made by itself, another name, expired, not known). If the person
+accepts it, the keeper gives that very fingerprint for that one server from then on; another certificate is asked about again.
+
+**rudolf-mail's requests** (step 1; the list in `rudolf-mail.c`'s head is the one that counts): `check`, `folders`, `list`, `source`, `flag`, `move`, `delete`, `search`, `send`. Each is one
+connection to a socket in a folder only root may enter, and root alone is answered. Messages are named by folder, UIDVALIDITY and UIDs one by one: never a range, and a folder made
+anew is "changed". Every answer ends with a mark, so one that was cut off is known.
+
+**rudolfd's requests** (step 2, each for the account signed in alone; Guest and nobody 403; changes refused while the screen is locked)
+| request | what it does |
+|---|---|
+| `GET mail` | the mail accounts: id, address, name, servers, `ok`, `again` (the password is wanted anew) or why not; never a password |
+| `GET mail/find?address=A` | the servers for an address: Dasher's own list, then the provider's autoconfig (HTTPS); item 2 |
+| `POST mail/add` | the settings and the password in the body: tried first (`check`), then kept |
+| `POST mail/trust?id&server&cert` | "accept anyway", for that server and that fingerprint, after the page's warning |
+| `POST mail/remove?id` | closed; its folder and its keyring entries deleted |
+| `GET mail/folders`, `mail/list`, `mail/search` | as above; the list's sender, subject and date are read by the reader |
+| `GET mail/message?id&f&v&u` | what the reader made of it: headers, text, safe HTML, its attachments' names and sizes; item 4 |
+| `POST mail/save?...&part=N` | an attachment, by Oracle's downloads' own way; item 5 |
+| `POST mail/flag`, `mail/move`, `mail/delete` | as above |
+| `POST mail/send?key=K`, `GET mail/outbox`, `POST mail/outbox?key&do=again|leave` | the outbox; only with item 6a, never before |
+| events `mail {"a":"new"|"state"|"outbox","id"}` | never with a sender or a subject in them |
+
+**What is kept, and where**
+| what | where | until |
+|---|---|---|
+| password | the account's keyring, `mail-ID`, sealed as the sign-ins are (Part 14, item 1b), so that the account's programs cannot read it there | the mail account is removed |
+| accepted certificates, servers, address | the keeper's own record beside it | the same |
+| messages, lists, outbox | the account's encrypted home, `rmail`'s folder; item 3 | the same |
+| a token (item 2) | `rudolf-mail`'s memory; asked of `accounts oauth-give ID mail` by the keeper | it runs out |
+
+**Sending** (items 6 and 6a live by this; `rudolf-mail` has it, nothing offers it). The answer is one of five, never a guess: `sent`; `refused` and `later` (the server said no: safe to send again);
+`notsent` (cut off before the message's last line: no server takes a message without it); `unknown` (cut off after it, before the answer). A short message cut off in the middle
+is mostly `unknown`: this computer had handed all of it to the network before the cut was noticed. One recipient refused: nothing is sent to any, and it is said which. A lone CR or LF is made a whole
+line end, so that no server can see a second message inside this one.
+
+**Against a hostile server** (limits, all tried): an answer 2 MB, all answers to one command 16 MB, a line 64 KB, lists 32 deep, a message 50 MB in pieces of 256 KB, 60 s for an answer; 2000 folders, 200 messages a
+list, 500 found. Its words are shown without control characters, and without those that turn text round. A wrong password is tried once, not again until there is a new one (a row of them locks accounts).
+
+**Tests:** `mail165_t.sh` (the stand-in `fixtures/mailserver.py`, and a real Dovecot), with `MAIL_MUT=1` each of 27 protections taken out in turn; `mailfuzz165_t.sh`; workflow "Dasher's mail helper".
+
+**The pull requests from here:** (2) the keeper, the user, rudolfd's requests and the keyring, still without sending; (3) items 3, 4 and 5; (4) items 6 and 6a; (5) item 7, with IDLE
+(a second connection that only waits); (6) item 2; (7) item 6b. Nothing of Dasher is in a menu, or runs, before 1, 3, 4, 5, 6 and 7 are there.
+
+**For the owner to overrule:** the mail kept under its own user (a copy of the home made by hand then has no mail in it: the mail is still on the server); all or none when one recipient is refused (other programs
+send to the rest); mail servers that offer no TLS are not supported at all.
+
 ### Part 13. Subpixel (coloured) text on the native desktop (the owner, 2026-12-22: "Put B on the roadmap for 1.6.5")
 From 1.6.4's Part 27, whose finding this starts from. Rudolf OS smooths text in grey on every desktop, so nothing is wrong today:
 Chromium and Native match on a real computer. But where fontconfig asks for subpixel smoothing (GitHub's runner does), Chromium
@@ -967,6 +1076,7 @@ comparisons under Rudolf OS's own grey setting. This part makes Native able to f
 1. **Measure first.** Which layers hold Native's text and why each one is a layer (a transform, `will-change`, a fixed position,
    opacity), beside what Chromium does with the same page; what making each opaque, or no layer, costs in frame time, memory and
    input lag (Part 6's measurements). Written into this part with a list of what can change and what cannot.
+   **Measured** (2027-01-02, task LC, `lag165-subpixel`; `iso/qt/native/subpix165_t.sh`, job `subpixel` of `lag165-check.yml`): the findings are below, "What item 1 found".
 2. **The owner's decision, from item 1's numbers:** go or no-go, and whether Rudolf OS then offers "Text smoothing" (grey, as
    now, or subpixel) in Settings. Without that choice nobody sees a difference, because Rudolf OS's own setting is grey.
 3. **The layers.** The changes item 1 found sound, for Native only: the page is shared with Chromium, whose drawing does not change
@@ -976,8 +1086,34 @@ comparisons under Rudolf OS's own grey setting. This part makes Native able to f
 5. **Tests.** The comparisons of 1.6.4's Part 27 (`icons-line`; the transfers check's native-side, native-cloud, native-watch and
    native-trash) run twice, under a grey and under a subpixel fontconfig, Chromium's pictures taken live each time, the limits as
    they are; `textaa164_t.sh`'s non-opaque case checked instead of only printed; frame time and memory no worse than before.
+- **What item 1 found (2027-01-02, WebKitGTK 2.52.6, main af9c0d37).** The same 29 states were drawn twice by each engine, under a fontconfig asking for rgb and under one asking for none; text that differs follows
+  the setting. Chromium ran in a window with the session's own switches for drawing by the processor (Playwright's Chromium without a window does not follow fontconfig here at all).
+  - **1.6.4's finding was wrong about where the grey is.** The text inside Native's windows already follows the setting (File Explorer, Settings, Help, Notepad, the Calculator, the Phone screen, Blitzen): of the points Chromium colours there,
+    69 % (Help) and 78 % (File Explorer) are coloured in Native too, and nearly all the rest are the same words with an edge drawn a little differently. **No layer of the page has to change for it.** The desktop's icons are not in the page on Native: the shell draws them.
+  - **What stays grey is the shell's own text**, all of it, because `css_layout` in rudolf-native.c asks for grey, whatever fontconfig says: so item 4 is nearly the whole of the work, and item 3 nearly nothing.
+
+  | | Chromium | Native today | What it takes |
+  |---|---|---|---|
+  | Text in windows | coloured | coloured | nothing |
+  | Title bars, the desktop icons' names, the taskbar's battery, workspaces, clock and window buttons, the overview's words | coloured | grey | the shell (item 4) |
+  | The lock and sign-in screens: date, name, password field | coloured | grey | the shell (item 4) |
+  | The lock screen's large clock and buttons, the Start button's words, the taskbar's date | grey | grey | must stay grey: a list, part by part |
+  | The Start menu (but for its search field), right-click menus, the tray's pop-ups, notifications, widgets | grey | grey | must stay grey, the same list |
+  | Greyed-out buttons in windows (File Explorer's tools, Personalize's Apply) | coloured | grey | cannot without changing the page (`opacity`, WebKit's rule) |
+  | File Explorer's folder names in its sidebar | grey | coloured | could be made grey for Native; which layer of Chromium's makes them grey was not traced |
+
+  - **Chromium's own choice changes with what is on the screen:** with the Start menu open its taskbar's battery and workspaces are grey and the date coloured; without it the other way round. A list by part follows the usual state; such moments stay different.
+  - **Tried: all of the shell's text following fontconfig** (the same source with `-DSHELL_RGBA`, in no build). Under rgb the icons' names differ from Chromium's by 0.93 % instead of 4.23 %, title bars by 0.23 and 0.30 % instead of 1.16 and 1.39 %. But what Chromium
+    leaves grey is then coloured and worse than today: a right-click menu 3.85 % (0.10), the calendar 3.01 (0.21), a notification 5.06 (1.21), the Start button 6.28 (1.06); the limit is 2 %. So it has to go by part, as the table says.
+    Under none, Rudolf OS's setting, not one point differs from main's.
+  - **With the compositor** (Part 11) the same: the same text follows the setting, and the trial gives the same numbers.
+  - **What it costs:** nothing that can be told. Seven inputs, three turns each, all grey / windows coloured (today under rgb) / the shell too: a letter in Notepad 9.2 to 9.9, 7.6 to 10.4, 9.4 to 9.9 ms; the Start menu 39.9 to 40.4, 39.8 to 40.4, 40.0 to 40.4;
+    a drag 2.0 to 2.3, 2.2 to 2.3, 2.1 to 2.2 (docs/latency-1.6.5.md has all). Memory the same within its spread: the shell 134 to 146 MB, 136 to 137 and 137 to 138, with three windows open.
+  - **Not measured:** a real screen, a graphics card's drawing, other scalings than 100 % (Chromium is known to turn coloured text off at high scalings; not tried here), a monitor turned on its side or one whose points are not in red-green-blue order, where coloured text looks worse.
+- **For item 2, the owner's decision:** it can be done, and costs nothing that can be told. Nobody sees a difference unless Rudolf OS then offers "Text smoothing", since its own setting is grey. **Go:** item 4 by the table (one place in rudolf-native.c, each of its callers
+  told whether its text is one of Chromium's coloured ones), the setting in Settings for all three desktops, item 5's tests. **No-go:** nothing to undo; the comparisons stay under the grey setting, as now.
 - **Depends on:** Part 11 (the compositor), if it goes first: it changes how Native's windows are layered, so item 1 is measured
-  after it.
+  after it. (It was: main had its last part, #1725.)
 - **Who:** Claude (Native's drawing). Lite follows the page; its text is checked too.
 - **Owner's checklist:** on Native (Vivobook, Dell), text in File Explorer, Settings and under the desktop's icons, with each
   setting, beside Chromium mode; windows move and open as smoothly as before.
@@ -1007,6 +1143,8 @@ a current one mounts. Its confinement cannot be written without running it, so n
 2. **How it connects, measured first.** Either `rclone serve webdav` on a socket, which `rudolf-davfs` mounts as it does a
    WebDAV folder today (rclone never touches FUSE), or rclone's own mount through a FUSE descriptor the drives helper opened
    (`mount2` may take one; 1.60.1's could not). The choice and why are written here before item 3.
+   **Measured and chosen (Claude, task GD, 2027-01-02): `rclone serve webdav` on a socket it is handed open, without its own store of files, asked by
+   `rudolf-davfs`, and the token in a file without a name, in memory.** See "How rclone connects: measured" at this part's end.
 3. **The package's way in (Claude; security-critical).** `rpk` gets a kind `rclone`, as DVD playback's has: the package is checked,
    and the binary checked again and put in a place only root can write, never where an account can run it.
 4. **rclone confined (Claude; security-critical).** A user of its own (**959**: the 958 first meant for it is `unarc`'s since 1.6.4's
@@ -1023,6 +1161,51 @@ a current one mounts. Its confinement cannot be written without running it, so n
   is decided; give them new instructions before turning them on again: their present ones are 1.6.4's.
 - **Owner's checklist:** a Google Drive, a OneDrive and a Dropbox account, each added, a file opened, saved and deleted, then
   removed.
+
+#### How rclone connects: measured (item 2; Claude, 2027-01-02)
+**What was run.** rclone v1.76.1 (2026-12-09, the newest), the official `linux-amd64` release from its GitHub release page, in a session's own workspace, as item 1a says. Before it
+ran: the signature on `SHA256SUMS` good, by `FBF737ECE9F8AB18604BD2AC93935E02FF3B54FA` (the fingerprint rclone.org/release_signing gives), and the archive's SHA-256 as signed there,
+`76e009a1d5d9325eeec3f9e0f6140c48f7b06a8cc66cec4d8ce8f1024ffa6c31`. 32 MB to download, 85 MB unpacked (this part's first lines say about 60). `iso/qt/host/gd165_connect.py` runs it as the
+user 959 in a network of its own, where the services' names lead to stand-ins for the three (`fixtures/bigclouds.py`); no real service, account or ID was used. The times are those of a stand-in
+on the same computer: they compare the ways, they do not foretell a real service's.
+
+| | Drive | OneDrive | Dropbox | A failed save (full, cut off, no network) | A file changed in its middle |
+|---|---|---|---|---|---|
+| `serve webdav`, no room on disk | all | **nothing over 100 KB** | all | told; the old file whole | (`rudolf-davfs` does it) |
+| **`serve webdav`, room for short-lived files** | all | all | all | **told; the old file whole, also a minute later; nothing left on disk** | **yes, through `rudolf-davfs`** |
+| `serve webdav`, rclone's own store (`--vfs-cache-mode writes`, `--vfs-write-back 0`) | all | all | all | told, **but the folder shows the unsaved file and it is sent later all the same** | (as above) |
+| `mount2` on a handed `/dev/fuse`, no room | all | **nothing over 100 KB** | all | told; the old file whole | **refused** |
+| `mount2`, room for short-lived files | all | all | all | told; the old file whole | **refused** |
+| `mount2`, rclone's own store | all | all | all | **not told, in any of 18 tries**: the close is answered before the file is sent, and it is sent later all the same | taken, sent later |
+
+- **So `serve webdav`.** rclone 1.76.1's `mount2` does take a mounted descriptor (`/dev/fd/N`), unlike 1.60.1's. But without its store it refuses to change a file in its middle (many programs save so), and with it
+  a save that failed is not told, which item 7 and "a file in a cloud is never lost" rule out. `rudolf-davfs` has both right already, with its files without a name in the account's own encrypted folder. rclone then also never
+  touches FUSE, which makes item 4's lists shorter. **The real `rudolf-davfs`, unchanged, works on top of it** with all three (over HTTPS on this computer for the test).
+- **The socket** is opened by the starter and handed over (`LISTEN_FDS=1`, `LISTEN_PID`), so rclone opens no port. `rudolf-davfs` has to learn to ask over such a socket: today it speaks HTTPS to a host only.
+- **The token in memory, and a new one while it runs: yes** (the design's open question: rclone never needs the renewal token). `--config /proc/self/fd/N`, where N is a memfd the starter keeps too. rclone looks at the file's time each time it wants a
+  setting: with the access token alone in it and no renewal token, it reads the file again when the time written beside the token is over (10 s early), and uses the new one without starting again. The file is read-only for
+  rclone (0444), and can still be opened under Landlock. Looked for in the command line, the environment, the log and every file: not found.
+- **Cost:** ready in 0.15 to 0.3 s; 80 to 110 MB at its highest, 25 to 30 MB of it its own (the rest is the program's file); 2,000 files listed with 3 or 4 requests; gone within 0.05 s of being told to stop.
+
+**What item 4 has to do about what was found**
+1. **A "404" from rclone does not mean that a file is gone.** rclone answers 404 for a file, and 405 for a folder's list, also when there is no network or no valid token. `rudolf-davfs` believes it: for up to 20 s after an outage a folder may seem not to be there
+   (seen in each run with OneDrive, not with the other two; it mends itself). So, when it talks to rclone, a 404 counts only once a new list of the folder above has come through without the name; otherwise it is an input/output error, and a program is never told "no such file" for
+   a file that is there.
+2. **"Full" has to be said.** rclone answers 405 for every failed save, so a program hears "not permitted". The reason is only in rclone's own messages (`storageQuotaExceeded`, `quotaLimitReached`, `insufficient_space`): the keeper reads them for those words alone, and
+   `rudolf-davfs` then says "no space" (ENOSPC). The space that is left is not in rclone's WebDAV answers either.
+3. **Room for short-lived files.** OneDrive wants a file's length first, and WebDAV's side of rclone does not pass it on, so files over 100 KB wait in `TMPDIR`. It must be a folder inside the account's encrypted home that only 959 can use, never `/tmp`; emptied by the keeper at
+   the start and the end (rclone deletes each file itself, but not when it is killed).
+4. **A token taken back before its time.** On a 401 rclone goes on with the old one until the time written beside it. So the keeper writes at most 5 minutes there and renews the line while the token is good; then a token that was taken back is replaced within 5 minutes.
+   The file's time is set once more after each writing: rclone may have read a half-written one, and would keep the last good one until the time changes again.
+5. **No network takes long to be said:** a save on Drive up to 50 s with `--low-level-retries 3` (rclone's own is 10). `--timeout`, `--contimeout` and the retries are to be set with item 4, and `rudolf-davfs`'s own patience with them.
+6. **Changes made elsewhere** are seen after 12 to 21 s (rclone's list and `rudolf-davfs`'s one after the other): `--dir-cache-time` is to be 1 s or so, as `rudolf-davfs` keeps its own.
+7. **What it asks of the system** (`GD_TRACE=FILE gd165_connect.py`, which item 4's lists are made from): files: the memory file, the certificate authorities (`/etc/ssl/certs`), the name service's, its `TMPDIR`, the clock's zone, the list of file types and a few of /proc and /sys (with defaults when they are refused: to be tried); TCP to 443 and DNS; no new program, no memory both written
+   and run. Its messages name files and, in errors, addresses: the keeper keeps none of them. Never `-vv` or `--dump`, which may write what it sends. Never with its remote control (`--rc`): most of the faults mended in 1.75 and 1.76 were there.
+
+**Not tried:** a real service (the owner's checklist); Google's own documents (Docs, Sheets), which have no length until they are exported: item 7 says how they are shown; shared folders; files over 20 MB. **No workflow runs rclone yet:** item 1a lets it run in a session's own
+workspace; on GitHub's runner, where item 7's tests belong, only once the owner has said so.
+
+Read for this: rclone: [release signing](https://rclone.org/release_signing), [v1.76.1](https://forum.rclone.org/t/rclone-version-1-76-1/54607), [v1.75.0](https://forum.rclone.org/t/rclone-release-v1-75-0/54092), and its source, from the same signed release.
 
 #### The shared sign-in: the design (item 1b, and Part 12's item 2; Claude, 2026-12-26)
 Written before any code, for "The order", Stage A, 5; merged as #1552 on 2026-12-26, and corrected where building step 2 showed otherwise
@@ -1116,8 +1299,7 @@ each in the body; empty: forgotten). W belongs to the session that began it: fro
 `rudolf-mail` for Dasher's. It asks for one ID **and one use**, and a "mail" sign-in is never given to the drives' program, nor the other way.
 Checked each time: the account signed in now, its Linux user, that the entry is its own. The token goes down a socket pair made
 for that program (no name, no port), and the same socket is how it asks for the next one. It gets the access token only, never the
-renewal token: renewal stays in one place. **(To check, Part 14 item 2: that rclone can be given a new access token while it runs. If
-not, it must be handed the renewal token in memory, and that is written here first.)**
+renewal token: renewal stays in one place. (Part 14 item 2 found that rclone can be given a new access token while it runs: "How rclone connects: measured", above.)
 
 **Renewal.** One at a time for each sign-in (a lock), 5 minutes early or when the service says 401. A new renewal token (Microsoft sends
 one each time) is kept before the access token is handed out; if keeping it fails, the old one still works. `invalid_grant`: the token
@@ -1572,9 +1754,9 @@ checklist stay where they were written, in `docs/plan-1.6.4.md`**; this list say
    **4d: built (task RB, 2027-01-02, branch rumble165-emu).** `desktop/rumble165.js`: what the core's `lr_rumble(port)` (`lr_api.c`, `RETRO_ENVIRONMENT_GET_RUMBLE_INTERFACE`) says after each frame is played on that player's controller through
    `vibrationActuator`, 0.4 s at a time, and stopped with the game's pause or end, its window out of sight, the page hidden, the lock screen, the screen saver, the controller gone or the switch off. The switch (`bd95emurumble:ACCOUNT`, on by
    default) and "Try rumble" are in the Controls of the PlayStation, the one console of Emu's own whose core asks (PCSX-ReARMed); the DS's Rumble Pak is not done (DeSmuME would have to be told that one is plugged in), and Nintendo 64 and
-   Dreamcast games run in their own programs, with their own settings. **Which engines: Chromium can; Lite and Native cannot** (WebKitGTK 2.52 never asks libmanette for rumble): measured with a made-up controller that has motors
+   Dreamcast games run in their own programs, with their own settings. **Which engines: Chromium can; Lite and Native cannot** (WebKitGTK 2.52 never asks libmanette for rumble): measured (2027-01-02: Chromium's motors got the 40000 and 65535 asked for, and the stop; Native's and Lite's `vibrationActuator` is undefined) with a made-up controller that has motors
    (`iso/qt/host/uinputrum165.py`) in `pads-check.yml`. For Native to have it, rudolfd would have to drive the motors itself: a new request, not begun. **The Library's half:** rudolf-emu 1.2.2, the PlayStation core built with this `lr_api.c`, with
-   `tests/emurumble_t.js` (9: a made-up PlayStation program that drives the DualShock's motors); either may be merged first. Tests: `emurumble165_t.js` 31/31 in `emu-check.yml`.
+   `tests/emurumble_t.js` (9: a made-up PlayStation program that drives the DualShock's motors); either may be merged first. Tests: `emurumble165_t.js` 32/32 in `emu-check.yml`. Both halves merged 2027-01-02 (#1730, the Library's #487).
 6. **Make a stick on a 1.8 GB stick, from an installed Rudolf OS** (track S). From the downloaded image it fits; from an installed
    system it can be refused, before anything is erased, with the size needed. A fresh Claude session reviews it (the rescue stick).
 7. **Sound worse on Native than on the Chromium desktop, in Rudolf OS's own programs** (the owner, 2026-12-23). Not found yet.
@@ -2668,6 +2850,9 @@ All three engines. *Built 2027-01-01 (`acctpic165`): items 1 to 4.*
 4. **Next, with the owner:** one more start with the driver on a beta that has items 1 and 3, left alone for three minutes; then `/persist/var/log/trial`.
 5. *Built, and confirmed on the card with Claude's window (2027-01-01):* with the open driver, Debian's programs draw with the same newer driver as the screen (`nvk_wanted` in `rudolf-debian.c`), for the striped windows of Starport and Claude.
 6. *Built (task LF, 2027-01-02, branch lf165-winedesk), to be tried on the Asus with a setup such as Starport GE's* (the walls around Windows programs, `rudolf-winecage.h`, `wc_desktop`): an installer's shortcut on the desktop is refused, and setups such as Starport GE's say so in an error (0x80070005; the owner's photo, 2027-01-01). Wine's `users/NAME/Desktop`, a link to the account's Desktop, becomes a folder of Wine's own, also in a Wine folder made for the first time; the account's Desktop stays closed. Tried with the real Wine (`winecage164_wine_t.sh` 5 to 7: 0x80070005 before, made now). Still so: Wine's own copy of such a shortcut for the account's Desktop (a launcher) stays refused, as it would start outside the walls; the Start menu's entry is the one to use.
+7. *Built (2027-01-02, to be tried on the Asus with the Library's rudolf-wine +rudolf3):* Starport GE's crash when it connects, the game's own mistake with the answer of `gethostbyname` (`iso/wine/patches/0002`).
+8. **Open: the Asus stopped by itself on 2027-01-01 at 20:56** (beta 2027010200, the open driver, the compositor switched on, Roblox's player started in Wine 50 s before). Nothing was logged: no error of the kernel's, no end of the desktop's, no shutdown. If it happens again: what
+   the screen showed, whether the pointer moved, and the same work once with the compositor off. In the same log, ten times, pixman's "Invalid rectangle passed", from the desktop or a program it started: a rectangle of negative size, harmless by itself, its place not found.
 
 ## The order
 The owner, 2026-12-23: "Write the proper order for the 1.6.5 plan, and account for Dasher and Part 14 as part of the order

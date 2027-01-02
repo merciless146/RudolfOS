@@ -1,0 +1,49 @@
+name: Command Prompt, Settings' way (1.6.5)
+# 1.6.5 (docs/plan-1.6.5.md Part 7): the Command Prompt's commands that go by Settings' own controls (desktop/cmdset165.js). SETTINGS [words] (item 1):
+# the page in Chromium (cmdset165_t.js) and the native desktop, where Settings is a program of its own (iso/qt/native/cmdset165_t.js).
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+    paths: ['desktop/cmdset165.js', 'desktop/setsearch59.js', 'desktop/settings-index.json', 'desktop/settings25.js', 'desktop/personalize64.js', 'desktop/termhelp63.js', 'iso/sys/apps/settings.c', 'iso/sys/apps/mksettings.py', 'iso/qt/shell2/cmdset165_t.js', 'iso/qt/native/cmdset165_t.js', '.github/workflows/cmdset165-check.yml']
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
+jobs:
+  page:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: The page
+        run: cd desktop && python3 build19.py ../iso/www/index.html >/dev/null
+      - name: cmdset165_t.js, and the Command Prompt's HELP
+        run: mkdir -p pics && NODE_PATH=$PWD/node_modules node iso/qt/shell2/cmdset165_t.js "" $PWD/pics && NODE_PATH=$PWD/node_modules node iso/qt/shell2/termhelp63_t.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: cmdset165-page, retention-days: 7, path: pics, if-no-files-found: ignore}
+  native:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-pil gcc xvfb xdotool imagemagick libwebkit2gtk-4.1-dev fonts-dejavu-core >/dev/null
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+          sudo mkdir -p /usr/local/share/fonts/twemoji && sudo cp libs/twemoji/TwemojiMozilla.ttf /usr/local/share/fonts/twemoji/ && sudo fc-cache -f >/dev/null
+      - name: The page, and rudolf-settings as the release builds it
+        run: |
+          (cd desktop && python3 build19.py ../iso/www/index.html >/dev/null)
+          cd iso && . systools/hardflags.sh && RUI_WERROR=1 sh sys/ui/build.sh $RUNNER_TEMP/ui $RUNNER_TEMP/rudolf-settings settings $HARD
+      - name: cmdset165_t.js on the native desktop
+        run: mkdir -p out && NODE_PATH=$PWD/node_modules SET_BIN=$RUNNER_TEMP/rudolf-settings SAME_SCRIPT=cmdset165_t.js SAME_PORT=8862 SAME_DSP=:112 sh iso/qt/native/same_t.sh $PWD/out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: cmdset165-native, retention-days: 7, path: out, if-no-files-found: ignore}

@@ -94,7 +94,7 @@ try:
         ok(ENG + ': 6. a controller with motors: the page can make it rumble, its motors get the strength asked for (strong 40000, weak 65535 of 65535) and are stopped',
            r and r['rum'] and st and all(abs(a - 40000) < 300 and b > 65200 for a, b in st) and told()[-1] == 'stop', [r, told()])
     else:
-        print('MEASURED: %s with a controller that has motors: vibrationActuator is %s, effects %s' % (ENG, r and r['va'], r and r['fx']), flush=True)
+        print('MEASURED: %s with a controller that has motors: vibrationActuator is %s, effects %s' % (ENG, r and r.get('va'), r and r.get('fx')), flush=True)
         ok(ENG + ': 6. a controller with motors is listed and read as any other; this engine gives no rumble, and none is offered (rumAct)', r and r['rum'] is False and not told(), [r, told()])
     ok(ENG + ': no page error', not P.errors, P.errors)
 finally:

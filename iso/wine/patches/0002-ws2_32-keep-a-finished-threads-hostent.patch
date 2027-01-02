@@ -1,0 +1,52 @@
+From: Rudolf OS <https://github.com/merciless146/RudolfOS>
+Subject: [PATCH 0002] ws2_32: Keep a finished thread's hostent buffer a little longer.
+Forwarded: to be sent to WineHQ (gitlab.winehq.org/wine/wine) with its test
+Last-Update: 2027-01-02
+
+gethostbyname() answers with a pointer into a buffer of the calling thread,
+freed when that thread ends. Starport GE (GEClient.exe of 2026-03-04) looks its
+server up in a thread of its own, which keeps only that pointer and ends; the
+main thread reads h_addr_list[0] from it later. In Wine the memory had been
+used again by then, for a picture: the "address" was 0xFFFF00FF, a pixel of
+the picture's transparent colour, and the game crashed reading it. It is the
+program's mistake (the documentation asks for a copy to be made), but on
+Windows the memory is usually still as it was and nobody notices.
+
+Keep the buffers of the last 64 threads that ended, a few hundred bytes each,
+and free the oldest when another comes. A program that looks up names in
+thread after thread uses no more memory than that.
+
+Test: Rudolf OS's iso/wine/tests/hostthread_t.sh: a program that does the same
+(localhost looked up in a thread that ends, memory filled with that colour,
+then the answer read), and 3000 such threads without the memory growing.
+
+--- a/dlls/ws2_32/socket.c
++++ b/dlls/ws2_32/socket.c
+@@ -541,6 +541,18 @@
+     return data;
+ }
+ 
++/* gethostbyname() and gethostbyaddr() answer with a buffer that belongs to the calling thread, and the thread's end frees it.
++   Some programs look a name up in a thread of its own and read the answer after that thread has ended. On Windows the memory
++   is usually still as it was; here it is soon used again. Keep the buffers of the last threads that ended a little longer. */
++static void free_hostent_later( struct hostent *buffer )
++{
++    static struct hostent *kept[64];
++    static LONG next;
++
++    if (!buffer) return;
++    free( InterlockedExchangePointer( (void **)&kept[(ULONG)InterlockedIncrement( &next ) % ARRAY_SIZE(kept)], buffer ));
++}
++
+ static void free_per_thread_data(void)
+ {
+     struct per_thread_data *data = NtCurrentTeb()->WinSockData;
+@@ -550,7 +562,7 @@
+     CloseHandle( data->sync_event );
+ 
+     /* delete scratch buffers */
+-    free( data->he_buffer );
++    free_hostent_later( data->he_buffer );
+     free( data->se_buffer );
+     free( data->pe_buffer );
+ 
