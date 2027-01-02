@@ -25,6 +25,8 @@
  *   rudolf-display --read NAME     (1.6.5) print one of its own files (/run/rudolf/display/NAME) for root's scripts, read with care
  *   rudolf-display --devices | --console text   (1.6.5, root) the input devices given to rdisplay again | the text console back
  *   rudolf-display --cards open|closed|free   (1.6.5, root) who may open the graphics cards' own nodes: rudolf-display-user.inc
+ *   rudolf-display --xuser Xorg|Xvfb ARGS | --xback [all] | --xlog [say]   (1.6.5, root) the X server as the user rxorg; what it was
+ *                                  given taken back; its log brought to where everybody reads it: rudolf-display-xuser.inc
  *   rudolf-display --mode WxH|auto HZ   set the monitor's mode of that size with the nearest refresh rate (Xorg);
  *                                  exit status 3 when the monitor has no mode of that size (the session then
  *                                  uses the software display, which scales)
@@ -367,6 +369,7 @@ static int dput(const char *name, const char *b, size_t n)
 }
 #include "rudolf-display-fence.inc"
 #include "rudolf-display-user.inc"
+#include "rudolf-display-xuser.inc"
 
 static void write_inputs(void)
 {
@@ -1911,6 +1914,9 @@ int main(int argc, char **argv)
 	if (argc > 2 && !strcmp(argv[1], "--read")) return read_cmd(argv[2]);
 	if (argc > 1 && !strcmp(argv[1], "--devices")) return geteuid() ? 2 : (give_devices(), 0);
 	if (argc > 2 && !strcmp(argv[1], "--cards")) return cards_cmd(argv[2]);
+	if (argc > 2 && !strcmp(argv[1], "--xuser")) return xuser_cmd(argc - 2, argv + 2);
+	if (argc > 1 && !strcmp(argv[1], "--xback")) return geteuid() ? 2 : x_back(argc > 2 && !strcmp(argv[2], "all"));
+	if (argc > 1 && !strcmp(argv[1], "--xlog")) return xlog_cmd(argc > 2 && !strcmp(argv[2], "say"));
 	if (argc > 2 && !strcmp(argv[1], "--console")) { console(!strcmp(argv[2], "text")); return 0; }
 	if (argc > 3 && !strcmp(argv[1], "--mode")) return set_mode(argv[2], atof(argv[3]));
 	if (argc > 1 && !strcmp(argv[1], "--monitors-plan")) return mon_plan_cmd();

@@ -1,10 +1,9 @@
 # The X server without root: what it takes and what it costs
 
-From `docs/plan-1.6.5.md`, Part 8, item 3: an investigation. **Nothing of it is built, and no program of Rudolf OS is changed by it.** Building it is
-the owner's decision after reading this: **on 2026-12-27 the owner decided to build it in 1.6.5, after Parts 6 and 11, NVIDIA's own driver staying as it is**
-(section 7). Written 2026-12-27 from Xorg's source (21.1.12, Ubuntu's copy; Rudolf OS builds NetBSD's copy of the same
+From `docs/plan-1.6.5.md`, Part 8, item 3: the investigation, kept as it was written. **It is built since 2027-01-02** for the open drivers and the software display, as section 6
+says: the plan's "Item 3 as it was built". The owner decided so on 2026-12-27 (section 7), NVIDIA's own driver staying as it is. Written 2026-12-27 from Xorg's source (21.1.12, Ubuntu's copy; Rudolf OS builds NetBSD's copy of the same
 series), NVIDIA's open kernel modules 595.112.07 (the version Rudolf OS offers), and trial starts of beta 2026122623 in QEMU
-(`iso/qt/sb/xorgless165_t.py`, `xorgless165/`, `xorg165-check.yml`).
+(`xorgless165_t.py` and `xorg165-check.yml`, in the history until 2027-01-02; what is built is tried by `iso/qt/sb/xuser165_t.py`, `xuser165-check.yml`).
 
 **In one paragraph.** Yes: on Rudolf OS's kernel Xorg runs as an ordinary user, with no new daemon, no helper that stays, no change to Xorg and no
 time added to a frame. The kernel lets whoever opens the graphics card first drive it, and Xorg is the first. Root has to do one small thing before (give it
@@ -92,7 +91,7 @@ The computer, as today -> Xorg as the user with `CAP_IPC_OWNER`, nine starts of 
 
 **Sleep and waking**, in the same workflow with KVM: the picture, Xorg and programs' shared memory pictures are there again after it, on this way as with Xorg as root.
 
-So by the plan's own rule ("built only if one passes every gate on AMD, Intel, NVIDIA and the software display") it is not built now.
+(2026-12-27) So by the plan's own rule ("built only if one passes every gate on AMD, Intel, NVIDIA and the software display") it is not built now.
 
 ## 6. If the owner says yes: what is built, in one pull request
 1. A system user of its own (962), in no group and with nobody else in its group; not `rdisplay`, so that neither has what the other has.
