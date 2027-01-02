@@ -66,6 +66,10 @@ Summary: Excel files kept whole by SpreadsheetPro, notifications that stay in th
 - Fixed: **On the Native desktop, icons no longer disappear from the desktop and come back.** Each time Oracle opened, the shortcuts you had added and those of Linux and Windows programs could go until another window put them back.
 
 ### 1.6.5 in detail
+- **rclone's way in, for Google Drive, OneDrive and Dropbox in File Explorer** (plan-1.6.5 Part 14, item 3; task GD; `iso/sys/rpk-rclone.inc`, `iso/sys/rudolf-rclone.h`, `rpk.c`, `rpk-tool.py`). **Nothing offers it yet.** `rpk` has a kind `rclone` for the
+  Library's package `rudolf-rclone` alone, signed by the Library and installed or removed by an administrator only. The program is checked against its SHA-256 once it is on the disk, kept where only root can write and no account can run it, and checked again each time
+  it is opened. An update replaces it whole or not at all; a damaged one is got again; a revoked one is taken away. An update, a full disk and a power cut leave a working one. `pkg/install` and `pkg/remove` take names that begin with a letter or a digit only, as rpk does.
+  A package's image is mounted without programs or devices while it is looked at. New: `rclone165_t.sh` (72), workflow "rclone's package".
 - **`WIFI LIST`, `FIREWALL STATUS`, `ACCOUNT LIST` and `UPDATE CHECK` in the Command Prompt** (1.6.5 Part 7, item 2, what only reads; task SC; `desktop/cmdset165.js`): the networks in range with signal, protection, band and which one is in use or known; whether the firewall is on
   and what it has blocked; the accounts and which are administrators; whether a newer Rudolf OS is out. Each sends the requests Settings' own page sends and no other, and changes nothing; the list of networks and the update's line come from Settings' own functions (`wfNets`,
   `sysuLine`, taken out of the pages, which look as before). Whoever Settings is turned off for (parental controls) is refused, and a guest sees no account. A network's name cannot forge a line. A failed check never says "up to date". Anything else typed after these words

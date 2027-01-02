@@ -1112,6 +1112,7 @@ a current one mounts. Its confinement cannot be written without running it, so n
    `rudolf-davfs`, and the token in a file without a name, in memory.** See "How rclone connects: measured" at this part's end.
 3. **The package's way in (Claude; security-critical).** `rpk` gets a kind `rclone`, as DVD playback's has: the package is checked,
    and the binary checked again and put in a place only root can write, never where an account can run it.
+   **Built (Claude, task GD, 2027-01-02):** see "The package's way in, as it was built" below. Nothing offers it yet.
 4. **rclone confined (Claude; security-critical).** A user of its own (**959**: the 958 first meant for it is `unarc`'s since 1.6.4's
    Part 29), no capabilities, Landlock and seccomp lists made from what a real run asks for, always on. The sign-in's token comes
    from the account's keyring and is passed in memory: never in a file, the environment or the page.
@@ -1171,6 +1172,21 @@ on the same computer: they compare the ways, they do not foretell a real service
 workspace; on GitHub's runner, where item 7's tests belong, only once the owner has said so.
 
 Read for this: rclone: [release signing](https://rclone.org/release_signing), [v1.76.1](https://forum.rclone.org/t/rclone-version-1-76-1/54607), [v1.75.0](https://forum.rclone.org/t/rclone-release-v1-75-0/54092), and its source, from the same signed release.
+
+#### The package's way in, as it was built (item 3; Claude, 2027-01-02)
+Its files: `iso/sys/rpk-rclone.inc` (part of `rpk.c`), `iso/sys/rudolf-rclone.h` (shared with item 4's starter), `rpk-tool.py` (makes one only when it is right).
+- **The package** is `rudolf-rclone` and nothing else may have that name: `PKGINFO`, `rclone`, `licenses/`, `source/`. `PKGINFO` names the release (`rclone`), the program's SHA-256 (`rclone_sha256`), that of rclone's own
+  archive, which rclone signs (`rclone_zip_sha256`: rclone publishes none for the program itself), and `arch`. Only the system's or the Library's key may sign it: no outside developer, no disc's list. The program must be one for this processor that needs no
+  loader and no library (rclone's own release is so), which item 4's lists count on.
+- **An administrator installs and removes it** (`rpk install --rclone`, as DVD playback's `--dvdcss`), since it is for every account; updates then come with the others. **rudolfd has no request for it yet: item 6 adds it**, with the
+  administrator's password, the size and the question.
+- **Where it lies:** `/persist/var/lib/rudolf/rclone/rclone`, root's and group 959's, 0550, in a folder 0750. No account can enter, and rclone's own user can change nothing. Never mounted at `/pkg`. On a live start without a data partition it is in memory (81 MB).
+- **Checked three times:** the package's signature; the SHA-256 of what was written to the disk; and again at every start, by `rclone_open()`, which also looks at owners and permissions and gives the descriptor it read. **For item 4: start that descriptor
+  (`fexecve`), never the path, as root before becoming 959.** An update changes the whole folder in one step; a start in that moment may be told "missing": try once more.
+- **A full disk or a power cut** leaves the old one whole. A damaged one is got again by the next update. **A revocation takes the program away** at the next refresh (other kinds are only unmounted); item 4's keeper must then end a running one. `rpk rclone-check` says "ok 1.76.1" or why not.
+- **Measured with the real 1.76.1:** the package 23 MB, 81 MB on the disk beside it; 1.9 s to install; 0.1 s to check at a start.
+- **Names from the page are names only now:** `pkg/install` and `pkg/remove` take no name that begins with a dash (rudolfd's `pkg_names_ok`), as rpk's own rule says.
+- **Tests:** `rclone165_t.sh` (72 with a stand-in, 12 of them with a protection taken out in turn; 59 with the real rclone, in a session only), workflow "rclone's package" with a stand-in program.
 
 #### The shared sign-in: the design (item 1b, and Part 12's item 2; Claude, 2026-12-26)
 Written before any code, for "The order", Stage A, 5; merged as #1552 on 2026-12-26, and corrected where building step 2 showed otherwise
