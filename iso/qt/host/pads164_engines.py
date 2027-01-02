@@ -8,6 +8,9 @@
 #   3. each pad's bottom button read as the standard layout's bottom button (an unknown pad's too, through padRead's guess);
 #   4. the PlayStation-style pad pulled out: gone, the others keep their players (a gap);
 #   5. plugged back: its player again.
+#   6. (1.6.5, docs/plan-1.6.5.md Part 16, item 5) a controller with motors (uinputrum165.py), alone: whether the page can make it rumble
+#      (desktop/rumble165.js rumAct), and on Chromium that its motors get the strength the page asks for and are stopped. On Lite this is what
+#      was measured: no actuator, so nothing is offered; a WebKitGTK that gains one makes this check say so.
 # chromium-nojoydev: the first step only, with joydev unloaded: whether Chromium sees a pad without /dev/input/js* (why kconfig.sh
 # turns INPUT_JOYDEV on); it reports what it measured and never fails on it.
 # Needs root through sudo (uhid, and joydev for chromium-nojoydev), Xvfb on DISPLAY; udev making the test pads readable (the
@@ -24,7 +27,8 @@ PADS = {'X': ('045e', '028e', 'Xbox-style pad (test)', 'xbox'), 'P': ('054c', '0
 HEAD = JS_HEAD.replace('engine:"webkit"', 'engine:"chromium"') if ENG.startswith('chromium') else JS_HEAD
 TEST = '<script>' + HEAD + r'''
 (function(){const b0={};setInterval(()=>{if(typeof padList!='function'||typeof padRead!='function')return;
- const l=padList().map(e=>{const r=padRead(e);if(r.b[0])b0[e.name]=1;return{n:e.name,k:e.kind,p:e.player,s:e.standard,id:e.id,nb:r.b.length}});
+ const l=padList().map(e=>{const r=padRead(e);if(r.b[0])b0[e.name]=1;return{n:e.name,k:e.kind,p:e.player,s:e.standard,id:e.id,nb:r.b.length,va:String(e.pad.vibrationActuator),fx:e.pad.vibrationActuator&&[...(e.pad.vibrationActuator.effects||[])],rum:typeof rumAct=='function'&&!!rumAct(e)}});
+ if(!window.__ro&&typeof rumAct=='function'&&l.length==1&&/^Rumble/.test(l[0].n)&&l[0].rum){window.__ro=1;const R={a:rumAct(padList()[0])};rumStart(R,40000/65535,1,5000);R.a.playEffect('dual-rumble',{duration:1000,strongMagnitude:40000/65535,weakMagnitude:1}).then(v=>post('rumans',v),e=>post('rumans',String(e)));setTimeout(()=>rumStop(R),900)}
  post('pads',{t:Date.now(),l,b0:Object.keys(b0)})},300)})();</script>'''
 procs = {}
 def plug(k):
@@ -78,6 +82,20 @@ try:
     plug('P')
     back = until(lambda: by(PADS['P'][2]))
     ok(ENG + ': 5. plugged back in: its player again (%s)' % pl.get(PADS['P'][2]), back and back['p'] == pl.get(PADS['P'][2]) and len(pads()) == 4, [pl, pads()])
+    for k in list(procs): unplug(k)
+    until(lambda: not pads()); LOG = os.path.abspath('rumble-%s.log' % ENG)
+    subprocess.run(['sudo', 'modprobe', 'uinput'])
+    procs['R'] = subprocess.Popen(['sudo', 'python3', os.path.join(HERE, 'uinputrum165.py'), 'Rumble pad (test)', LOG], stdout=subprocess.DEVNULL)
+    r = until(lambda: by('Rumble pad (test)'))
+    told = lambda: open(LOG).read().split('\n')[:-1] if os.path.exists(LOG) else []
+    if ENG == 'chromium':
+        until(lambda: told() and told()[-1] == 'stop', 15); print('the motors were told: %s; the engine answered %s' % (told(), RES.get('rumans')), flush=True)
+        st = [tuple(map(int, x.split()[1:])) for x in told() if x.startswith('play')]
+        ok(ENG + ': 6. a controller with motors: the page can make it rumble, its motors get the strength asked for (strong 40000, weak 65535 of 65535) and are stopped',
+           r and r['rum'] and st and all(abs(a - 40000) < 300 and b > 65200 for a, b in st) and told()[-1] == 'stop', [r, told()])
+    else:
+        print('MEASURED: %s with a controller that has motors: vibrationActuator is %s, effects %s' % (ENG, r and r['va'], r and r['fx']), flush=True)
+        ok(ENG + ': 6. a controller with motors is listed and read as any other; this engine gives no rumble, and none is offered (rumAct)', r and r['rum'] is False and not told(), [r, told()])
     ok(ENG + ': no page error', not P.errors, P.errors)
 finally:
     for k in list(procs): unplug(k)
