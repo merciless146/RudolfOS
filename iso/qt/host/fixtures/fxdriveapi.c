@@ -33,6 +33,8 @@ static void one(const char *spec)
 	else if (!strncmp(r.path, "cloud/", 6)) api_cloud(&r, r.path + 6, !strcmp(r.method, "POST"));
 	else if (!strcmp(r.path, "oauth")) api_oauth(&r, "", !strcmp(r.method, "POST"));   /* (1.6.5 Part 14, item 1b: oauth165_t.sh) */
 	else if (!strncmp(r.path, "oauth/", 6)) api_oauth(&r, r.path + 6, !strcmp(r.method, "POST"));
+	else if (!strcmp(r.path, "mail")) api_mail(&r, "", !strcmp(r.method, "POST"));   /* (1.6.5 Part 12: mailkeep165_t.sh) */
+	else if (!strncmp(r.path, "mail/", 5)) api_mail(&r, r.path + 5, !strcmp(r.method, "POST"));
 	else if (!strcmp(r.path, "bt/files")) api_btfiles(&r, "", !strcmp(r.method, "POST"));   /* (item 7: btfiles164_t.sh) */
 	else if (!strncmp(r.path, "bt/files/", 9)) api_btfiles(&r, r.path + 9, !strcmp(r.method, "POST"));
 	lseek(r.fd, 0, SEEK_SET); char b[1 << 16]; ssize_t n; size_t tot = 0; char *all = NULL;

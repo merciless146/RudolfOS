@@ -16,7 +16,10 @@ chmod +x $W/bin/*
 { echo OFFICIAL recovery kernel 2026120100; head -c 300000 /dev/urandom | base64; } > $W/img/EFI/rudolf/recovery.efi
 printf 'title Recovery mode\nefi /EFI/rudolf/recovery.efi\n' > $W/img/loader/entries/rudolf-recovery.conf
 (cd $W/img && tar -cf $W/srv/files/2026120100/boot.iso .); (cd $W/srv/files/2026120100 && sha256sum boot.iso | cut -c1-64 > boot.iso.sha256)
-PORT=$((20000 + RANDOM % 20000)); (cd $W/srv && exec python3 -m http.server $PORT --bind 127.0.0.1 >/dev/null 2>&1) & SP=$!; sleep 1
+# (below the ports Linux gives to others' connections, 32768 and up, and asked until this very server answers: a port somebody had left it with none, 1.6.5)
+echo $$ > $W/srv/up.txt
+for i in $(seq 20); do PORT=$((20000 + RANDOM % 12000)); (cd $W/srv && exec python3 -m http.server $PORT --bind 127.0.0.1 >/dev/null 2>&1) & SP=$!
+	for k in $(seq 100); do [ "$(curl -s --noproxy '*' -m 2 http://127.0.0.1:$PORT/up.txt)" = $$ ] && break 2; kill -0 $SP 2>/dev/null || break; sleep 0.1; done; done
 U=http://127.0.0.1:$PORT
 . $I/sys/root/usr/lib/rudolf/oscopy.sh
 export SBVERIFY=$W/bin/sbverify SB_CERT=/dev/null RUDOLF_TEST_OPENISO=$W/bin/openiso RUDOLF_UPDATE=$W/bin/ru RUDOLF_RECEFI_CACHE=$W/cache

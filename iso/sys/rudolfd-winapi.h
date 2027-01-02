@@ -279,6 +279,7 @@ static const char *const WINAPI_PAGE[] = {   /* the desktop's page: Standard, Li
 	"keyring/list",
 	"log",
 	"lsync",
+	"mail",
 	"media",
 	"memory",
 	"memory/breakdown",

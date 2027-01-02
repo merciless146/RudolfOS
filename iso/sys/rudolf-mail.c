@@ -23,6 +23,7 @@
  *   check                       signs in to both servers
  *   folders                     {"ok":true,"folders":[{"id","name","sep","use":"inbox"|"sent"|"drafts"|"trash"|"junk"|"archive"|"all"|"","open":BOOL}]}
  *   list F SKIP COUNT           the newest but SKIP, at most 200: {"ok":true,"v":V,"exists":N,"messages":[{"u","seen","flagged","answered","draft","at","size","head":BASE64}]}
+ *   list F SKIP COUNT bare      the same without "head": nothing a stranger wrote
  *   source F V U                {"ok":true}, then the message as the server has it
  *   flag F V U [+|-]seen|flagged|answered      move F V U TO      delete F V U (for good)      search F TEXT  {"ok":true,"v":V,"u":[UID...]}, newest first
  *   send FROM TO...             the message follows; {"ok":true,"state":"sent"} or "state":"refused"|"later"|"notsent"|"unknown", below
@@ -35,7 +36,7 @@
  *   sent     the server took it                     refused, later   it said no, for good or for now: safe to send again
  *   notsent  cut off before the message's last line: no server takes a message without it, so it is safe to send again
  *   unknown  cut off after that, before the answer: it may have been sent. Never to be sent again by itself
- * The outbox that lives by this is item 6a's; until it is there rudolfd offers no sending.
+ * The outbox that lives by this is item 6a's; until it is there rudolfd and the keeper (rudolfd-mail-keep.inc) pass no sending on.
  *
  * Copyright (C) 2027 Rudolf OS contributors. GPL-2.0-or-later.
  */
@@ -516,16 +517,17 @@ static int fetch_read(const char *s, size_t n, fetch_t *m)
 		else if (tk_skip(&c, t)) return -1;
 	}
 }
-typedef struct { buf *row; uint64_t *uid; int n, max; } rows_t;
+typedef struct { buf *row; uint64_t *uid; int n, max, bare; } rows_t;
 static int on_rows(const char *s, size_t n, void *d)
 {
 	rows_t *r = d; fetch_t m; int k = fetch_read(s, n, &m); if (k < 1) return k;
-	if ((m.got & 15) != 15 || r->n >= r->max) return 0;   /* (a word about another message, or one not asked for) */
+	int need = r->bare ? 15 & ~G_BODY : 15; if ((m.got & need) != need || r->n >= r->max) return 0;   /* (a word about another message, or one not asked for) */
 	for (int i = 0; i < r->n; i++) if (r->uid[i] == m.uid) return 0;
 	static buf h; tk_text(m.body, &h); buf *o = &r->row[r->n]; r->uid[r->n++] = m.uid;
-	addf(o, "{\"u\":%llu,\"seen\":%s,\"flagged\":%s,\"answered\":%s,\"draft\":%s,\"at\":%lld,\"size\":%llu,\"head\":\"", (unsigned long long)m.uid, m.flags & F_SEEN ? "true" : "false", m.flags & F_FLAGGED ? "true" : "false",
+	addf(o, "{\"u\":%llu,\"seen\":%s,\"flagged\":%s,\"answered\":%s,\"draft\":%s,\"at\":%lld,\"size\":%llu", (unsigned long long)m.uid, m.flags & F_SEEN ? "true" : "false", m.flags & F_FLAGGED ? "true" : "false",
 		m.flags & F_ANSWERED ? "true" : "false", m.flags & F_DRAFT ? "true" : "false", m.at, (unsigned long long)m.size);
-	add_b64(o, h.b, h.n > MAXHEAD ? MAXHEAD : h.n); add(o, "\"}"); return 0;
+	if (!r->bare) { add(o, ",\"head\":\""); add_b64(o, h.b, h.n > MAXHEAD ? MAXHEAD : h.n); add(o, "\""); }
+	add(o, "}"); return 0;
 }
 typedef struct { uint64_t uid, size, off; size_t max; buf o; int got; } piece_t;
 static int on_piece(const char *s, size_t n, void *d)
@@ -681,14 +683,15 @@ static void rq_folders(void)
 	buf o = { 0 }; add(&o, "{\"ok\":true,\"folders\":["); if (f.o.b) add_n(&o, f.o.b, f.o.n);
 	add(&o, "]}"); wipe(&f.o); tell_buf(&o);
 }
-static void rq_list(const char *f, const char *sk, const char *ct)
+static void rq_list(const char *f, const char *sk, const char *ct, int bare)
 {
 	uint64_t skip, count; if (!*sk || num_at(sk, strlen(sk), UINT_MAX, &skip) != strlen(sk) || !*ct || num_at(ct, strlen(ct), MAXLIST, &count) != strlen(ct) || !count) { no("request"); return; }
 	sel_t s; if (im_up() || im_select(f, 0, 0, &s)) { no(NULL); return; }
-	static buf row[MAXLIST]; uint64_t uid[MAXLIST]; rows_t r = { row, uid, 0, (int)count };
+	static buf row[MAXLIST]; uint64_t uid[MAXLIST]; rows_t r = { row, uid, 0, (int)count, bare };
 	if (s.exists > skip) {
 		uint64_t hi = s.exists - skip, lo = hi > count ? hi - count + 1 : 1; char q[300];
-		snprintf(q, sizeof q, "FETCH %llu:%llu (UID FLAGS INTERNALDATE RFC822.SIZE BODY.PEEK[HEADER.FIELDS (DATE FROM TO CC SUBJECT MESSAGE-ID CONTENT-TYPE AUTHENTICATION-RESULTS)]<0.%d>)", (unsigned long long)lo, (unsigned long long)hi, MAXHEAD);
+		if (bare) snprintf(q, sizeof q, "FETCH %llu:%llu (UID FLAGS INTERNALDATE RFC822.SIZE)", (unsigned long long)lo, (unsigned long long)hi);
+		else snprintf(q, sizeof q, "FETCH %llu:%llu (UID FLAGS INTERNALDATE RFC822.SIZE BODY.PEEK[HEADER.FIELDS (DATE FROM TO CC SUBJECT MESSAGE-ID CONTENT-TYPE AUTHENTICATION-RESULTS)]<0.%d>)", (unsigned long long)lo, (unsigned long long)hi, MAXHEAD);
 		int k = im_ask(on_rows, &r, q); if (k) { for (int i = 0; i < r.n; i++) wipe(&row[i]); no(k > 0 ? "refused" : NULL); return; }
 	}
 	buf o = { 0 }; addf(&o, "{\"ok\":true,\"v\":%llu,\"exists\":%llu,\"messages\":[", (unsigned long long)s.v, (unsigned long long)s.exists);
@@ -777,7 +780,8 @@ static void serve(void)
 #define IS(v, c) (!strcmp(w[0], v) && n == (c))
 	if (IS("check", 1)) rq_check();
 	else if (IS("folders", 1)) rq_folders();
-	else if (IS("list", 4)) rq_list(w[1], w[2], w[3]);
+	else if (IS("list", 4)) rq_list(w[1], w[2], w[3], 0);
+	else if (IS("list", 5) && !strcmp(w[4], "bare")) rq_list(w[1], w[2], w[3], 1);
 	else if (IS("source", 4)) rq_source(w[1], w[2], w[3]);
 	else if (IS("flag", 5)) rq_flag(w[1], w[2], w[3], w[4]);
 	else if (IS("move", 5)) rq_move(w[1], w[2], w[3], w[4]);

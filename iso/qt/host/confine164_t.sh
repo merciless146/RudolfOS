@@ -65,6 +65,7 @@ SUB = {'download/*': 'download/x.txt', 'oracle/saved/*': 'oracle/saved/list', 'p
        'discs/*': 'discs/toc?dev=sr0',   # (1.6.4 Part 18: the helper here hands no drive over: 409 each time)
        'crypt/*': 'crypt/status',   # (1.6.4 Part 4: read-only; the helper here answers with no drive)
        'oauth/*': 'oauth/wait?wait=00112233445566778899aabbccddeeff',   # (1.6.5 Part 14, item 1b: nobody signed in here: refused each time)
+       'mail/*': 'mail/folders?id=0011223344556677',   # (1.6.5 Part 12: nobody signed in here: refused each time)
        'share/*': 'share/served'}   # (1.6.4 Part 23: read-only; nobody signed in here: refused each time)
 POST = {'clientlog': 'cf164 from a narrow request', 'memory/iam': '{"pid":1}', 'desktop/engine': '', 'apps/run': '{}', 'wine/decline': '{}',
         'native/run': '{}', 'events': '{"e":"cf164"}', 'heartbeat': '', 'speedtest': '', 'check': '',

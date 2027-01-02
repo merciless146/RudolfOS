@@ -1187,11 +1187,14 @@ static int cloud_key_ok(const char *k) { if (!k || strncmp(k, "cloud-", 6) || st
    each of them, a line each; oauth-own-SERVICE: the ID a person registered with that service themselves ("Use my own ID"), sealed too */
 static int oauth_key_ok(const char *k) { if (k && (!strcmp(k, "oauth-own-google") || !strcmp(k, "oauth-own-microsoft") || !strcmp(k, "oauth-own-dropbox"))) return 1;
 	if (!k || strncmp(k, "oauth-", 6) || strlen(k) != 22) return 0; for (const char *c = k + 6; *c; c++) if (!((*c >= '0' && *c <= '9') || (*c >= 'a' && *c <= 'f'))) return 0; return 1; }
-static int blz_key_ok(const char *k) { return k && (!strcmp(k, "github") || !strcmp(k, "devlink") || share_key_ok(k) || cloud_key_ok(k) || oauth_key_ok(k)); }
+/* 1.6.5 (docs/plan-1.6.5.md Part 12): and one of Dasher's mail accounts, KEY mail-ID, application=rudolf-mail, sealed the same way; --keyring-all mail: each */
+static int mail_key_ok(const char *k) { return k && !strncmp(k, "mail-", 5) && strlen(k) == 21 && strspn(k + 5, "0123456789abcdef") == 16; }
+static int all_key_ok(const char *k) { return k && (!strcmp(k, "oauth") || !strcmp(k, "mail")); }
+static int blz_key_ok(const char *k) { return k && (mail_key_ok(k) || !strcmp(k, "github") || !strcmp(k, "devlink") || share_key_ok(k) || cloud_key_ok(k) || oauth_key_ok(k)); }
 static GVariant *blz_attrs(const char *k)
 {
 	GVariantBuilder a; g_variant_builder_init(&a, G_VARIANT_TYPE("a{ss}"));
-	g_variant_builder_add(&a, "{ss}", "application", share_key_ok(k) ? "rudolf-shares" : cloud_key_ok(k) ? "rudolf-cloud" : !strncmp(k, "oauth", 5) ? "rudolf-oauth" : "rudolf-blitzen"); if (strcmp(k, "oauth")) g_variant_builder_add(&a, "{ss}", "key", k); return g_variant_builder_end(&a);
+	g_variant_builder_add(&a, "{ss}", "application", share_key_ok(k) ? "rudolf-shares" : cloud_key_ok(k) ? "rudolf-cloud" : !strncmp(k, "oauth", 5) ? "rudolf-oauth" : !strncmp(k, "mail", 4) ? "rudolf-mail" : "rudolf-blitzen"); if (!all_key_ok(k)) g_variant_builder_add(&a, "{ss}", "key", k); return g_variant_builder_end(&a);
 }
 static const char *blz_session(GDBusConnection *b, char *out, size_t n)
 {
@@ -1213,7 +1216,7 @@ static int blz_unlock(GDBusConnection *b, GVariant *paths)
 static int keyring_blz(const char *op, const char *k, const char *label)
 {
 	int all = !strcmp(op, "all");
-	if (all ? !k || strcmp(k, "oauth") : !blz_key_ok(k)) { fprintf(stderr, "KEY: github, devlink, share-ID, cloud-ID or oauth-ID (all: oauth)\n"); return 2; }
+	if (all ? !all_key_ok(k) : !blz_key_ok(k)) { fprintf(stderr, "KEY: github, devlink, share-ID, cloud-ID, oauth-ID or mail-ID (all: oauth, mail)\n"); return 2; }
 	GDBusConnection *b = g_bus_get_sync(G_BUS_TYPE_SESSION, NULL, NULL); if (!b) { fprintf(stderr, "no session bus\n"); return 1; }
 	GError *e = NULL;
 	/* what is there now */
@@ -1245,16 +1248,16 @@ static int keyring_blz(const char *op, const char *k, const char *label)
 		goto out;
 	}
 	/* store: the default keyring (the login keyring, unlocked at sign-in) */
-	static char line[16386]; size_t lim = oauth_key_ok(k) ? sizeof line : 4096;   /* (a sealed sign-in is long; one longer than there is room for is refused, never cut) */
+	static char line[16386]; int lng = oauth_key_ok(k) || mail_key_ok(k); size_t lim = lng ? sizeof line : 4096;   /* (a sealed sign-in is long; one longer than there is room for is refused, never cut) */
 	if (!fgets(line, (int)lim, stdin)) { fprintf(stderr, "give the secret on standard input\n"); rc = 2; goto out; }
-	if (oauth_key_ok(k) && !strchr(line, '\n')) { explicit_bzero(line, sizeof line); fprintf(stderr, "too long to keep\n"); rc = 2; goto out; }
+	if (lng && !strchr(line, '\n')) { explicit_bzero(line, sizeof line); fprintf(stderr, "too long to keep\n"); rc = 2; goto out; }
 	line[strcspn(line, "\r\n")] = 0; if (!*line) { fprintf(stderr, "an empty secret\n"); rc = 2; goto out; }
 	char ses[300]; if (!blz_session(b, ses, sizeof ses)) { fprintf(stderr, "no session with the keyring\n"); goto out; }
 	GVariant *al = g_dbus_connection_call_sync(b, SS, "/org/freedesktop/secrets", "org.freedesktop.Secret.Service", "ReadAlias", g_variant_new("(s)", "default"), G_VARIANT_TYPE("(o)"), G_DBUS_CALL_FLAGS_NONE, 10000, NULL, &e);
 	if (!al) { fprintf(stderr, "%s\n", e ? e->message : "no default keyring"); goto out; }
 	const char *col; g_variant_get(al, "(&o)", &col); if (!strcmp(col, "/")) { fprintf(stderr, "no default keyring\n"); g_variant_unref(al); goto out; }
 	GVariantBuilder pr; g_variant_builder_init(&pr, G_VARIANT_TYPE("a{sv}"));
-	g_variant_builder_add(&pr, "{sv}", "org.freedesktop.Secret.Item.Label", g_variant_new_string(label && *label ? label : share_key_ok(k) ? "Network share" : cloud_key_ok(k) ? "Cloud" : oauth_key_ok(k) ? "Sign-in" : "Blitzen"));
+	g_variant_builder_add(&pr, "{sv}", "org.freedesktop.Secret.Item.Label", g_variant_new_string(label && *label ? label : share_key_ok(k) ? "Network share" : cloud_key_ok(k) ? "Cloud" : oauth_key_ok(k) ? "Sign-in" : mail_key_ok(k) ? "Mail account" : "Blitzen"));
 	g_variant_builder_add(&pr, "{sv}", "org.freedesktop.Secret.Item.Attributes", blz_attrs(k));
 	GVariant *secret = g_variant_new("(o@ay@ays)", ses, g_variant_new_fixed_array(G_VARIANT_TYPE_BYTE, "", 0, 1),
 		g_variant_new_fixed_array(G_VARIANT_TYPE_BYTE, line, strlen(line), 1), "text/plain");
