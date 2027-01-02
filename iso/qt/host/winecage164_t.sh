@@ -51,6 +51,9 @@ int main(int c, char **v)
 	if (c > 1 && !strcmp(v[1], "server")) {   /* server PROC HOME PREFIX */
 		char cage[40]; pid_t p = 0; int f = wc_server(v[2], getuid(), v[3], v[4], cage, sizeof cage, &p);
 		printf("%d %d [%s]\n", f, (int)p, f ? cage : ""); return 0; }
+	if (c > 1 && !strcmp(v[1], "desktop")) {   /* desktop CONF PREFIX USER (1.6.5) */
+		static struct wc_ent e[WC_MAX]; int off, n = wc_conf_read(v[2], e, WC_MAX, &off);
+		int r = wc_desktop(v[3], v[4], e, n); printf("%d%s\n", r, r < 0 ? strerror(errno) : ""); return 0; }
 	return 2;
 }
 X
@@ -151,6 +154,37 @@ echo wineserver > $W/proc/12/comm; printf 'HOME=/h\0RUDOLF_WINECAGE=abc\0' > $W/
 echo bash > $W/proc/13/comm; printf 'WINEPREFIX=/h/.wine\0' > $W/proc/13/environ
 r=$($W/u server $W/proc /h /h/.wine)/$($W/u server $W/proc /h /h/other)/$($W/u server $W/proc /h /h/third)
 ok "20. Wine's server found by its folder (WINEPREFIX, or ~/.wine when none) with its mark; other programs ignored" "$([ "$r" = "1 12 [abc]/1 11 []/0 0 []" ] && echo 1)" "$r"
+
+# 1.6.5 (docs/plan-1.6.5.md Part 29, item 6): Wine's link to the account's Desktop becomes a folder of its own
+DT='echo x > /home/rudolf/.wine/drive_c/users/rudolf/Desktop/s.lnk && echo MADE; echo x > /home/rudolf/Desktop/y && echo OUT; ls /home/rudolf/Desktop >/dev/null 2>&1 && echo SEEN'
+DL='[ -L $D ] && echo link || { [ -d $D ] && echo folder; }; echo "[$(echo $(ls /home/rudolf/Desktop))]"'
+o=$($SU unshare -m sh -c "$SETUP; D=\$H/.wine/drive_c/users/rudolf/Desktop; mkdir \$H/.wine/drive_c/users/rudolf; ln -s /home/rudolf/Desktop \$D; echo m > \$H/Desktop/mine.txt
+  ln -s /home/rudolf/Documents \$H/.wine/drive_c/users/rudolf/Documents; chown -hR 1000:1000 \$H
+  $W/h u-star - env WINEPREFIX=/home/rudolf/.wine sh -c '$DT'; $DL; readlink \$H/.wine/drive_c/users/rudolf/Documents; stat -c %u:%a \$D
+  $W/h u-star - env WINEPREFIX=/home/rudolf/.wine sh -c 'echo again'; ls \$D" 2>&1)
+ok "23. Wine's link to the account's Desktop: a folder of its own, written; the account's Desktop as it was, and refused" "$(has MADE && has folder && has '\[mine.txt\]' && ! has OUT && ! has SEEN && has /home/rudolf/Documents && has 1000:755 && echo 1)" "$o"
+ok "23. ...said once; the next start leaves it, and what is in it" "$([ "$(echo "$o" | grep -c '^rudolf: the Desktop of Windows programs is a folder')" = 1 ] && has again && has s.lnk && echo 1)" "$o"
+o=$($SU unshare -m sh -c "$SETUP; rm -r \$H/.wine; D=\$H/.wine/drive_c/users/rudolf/Desktop
+  $W/h u-star - env WINEPREFIX=/home/rudolf/.wine sh -c '$DT'; $DL" 2>&1)
+ok "24. a Wine folder not made yet: has its own Desktop before Wine first runs (Wine links only a missing one); nothing said" "$(has MADE && has folder && ! has OUT && ! echo "$o" | grep -q 'rudolf: the Desktop' && echo 1)" "$o"
+# what a program inside the walls could have left there, to be led outside them
+o=$($SU unshare -m sh -c "$SETUP; C=\$H/.wine/drive_c; mkdir -p \$H/victim; ln -s /home/rudolf/Desktop \$H/victim/Desktop; ln -s /home/rudolf/victim \$C/users/eve; rm -rf \$C/users/rudolf; ln -s /home/rudolf/victim \$C/users/rudolf; chown -hR 1000:1000 \$H
+  $W/h u-star - env WINEPREFIX=/home/rudolf/.wine sh -c 'echo RAN'; readlink \$H/victim/Desktop
+  rm \$C/users/eve \$C/users/rudolf; rmdir \$C/users; ln -s /home/rudolf/victim \$C/users; mkdir \$H/victim/rudolf; ln -s /home/rudolf/Desktop \$H/victim/rudolf/Desktop; chown -hR 1000:1000 \$H
+  $W/h u-star - env WINEPREFIX=/home/rudolf/.wine sh -c 'echo RAN2'; readlink \$H/victim/rudolf/Desktop
+  rm -r \$C; ln -s /home/rudolf/victim \$C; rm -r \$H/victim/rudolf; mkdir -p \$H/victim/users/rudolf; ln -s /home/rudolf/Desktop \$H/victim/users/rudolf/Desktop; chown -hR 1000:1000 \$H
+  $W/h u-star - env WINEPREFIX=/home/rudolf/.wine sh -c 'echo RAN3'; readlink \$H/victim/users/rudolf/Desktop" 2>&1)
+ok "25. links left for it (a user, users, the C: drive, to a folder outside the walls): nothing there is changed, and the program starts" "$(has RAN && has RAN2 && has RAN3 && [ "$(echo "$o" | grep -cx /home/rudolf/Desktop)" = 3 ] && echo 1)" "$o"
+# the header's own: which links stay
+M=$W/desk; mkdir -p $M/acct/Desktop $M/pick/d $M/ro $M/pfx/drive_c/inside; M=$(cd $M && pwd -P); X=$M/pfx/drive_c/users
+printf 'w\t%s\tu-a\t%s\nr\t%s\tu-a\t%s\nw\t%s\tu-b\t%s\nw\t%s\tu-a\t/media/gone\n' $M/pfx $M/pick $M/pfx $M/ro $M/otherpfx $M/acct $M/pfx > $M/l
+mkdir -p $X/picked $X/inside $X/gone $X/ro $X/other $X/dead $X/rel $X/real/Desktop $X/file $X/Public $X/none
+ln -s $M/pick/d $X/picked/Desktop; ln -s ../../inside $X/inside/Desktop; ln -s /media/gone/desk $X/gone/Desktop; ln -s $M/ro $X/ro/Desktop
+ln -s $M/acct/Desktop $X/other/Desktop; ln -s /nowhere/desk $X/dead/Desktop; ln -s ../../../../acct/Desktop $X/rel/Desktop; echo f > $X/file/Desktop; ln -s $M/acct/Desktop $X/Public/Desktop
+r=$($W/u desktop $M/l $M/pfx ann); k=""; for u in picked inside gone ro other dead rel real file Public none ann; do
+	if [ -L $X/$u/Desktop ]; then k="$k $u:link"; elif [ -d $X/$u/Desktop ]; then k="$k $u:folder"; elif [ -e $X/$u/Desktop ]; then k="$k $u:file"; else k="$k $u:none"; fi; done
+ok "26. a link into the Wine folder or a folder picked to write stays (its drive unplugged too); one to read only, to another's pick, to nowhere or a relative one to the Desktop goes" "$([ "$r" = 4 ] && [ "$k" = " picked:link inside:link gone:link ro:folder other:folder dead:folder rel:folder real:folder file:file Public:link none:none ann:folder" ] && [ -d $M/acct/Desktop ] && echo 1)" "$r$k"
+r=$($W/u desktop $M/l $M/pfx ann); ok "26. ...and a second time there is nothing to do" "$([ "$r" = 0 ] && echo 1)" "$r"
 
 # rudolf-debian's launch: a Windows program gets its walls; a refusal is the first line of the box
 grep -q 'cage_ns = wc_windows(p, argv);' $S/rudolf-debian.c && grep -q 'if (cage_ns && winecage(id, argv, file)) _exit(3);' $S/rudolf-debian.c \
