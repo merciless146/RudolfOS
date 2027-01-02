@@ -17,6 +17,10 @@
      GET  mobile/sms?id=N              the messages the modem holds (until the Messages app has kept them in the account's
                                        folder and deleted them here)
      POST mobile/sms/send?id=N         {"number":"+15551234567","text":"..."}: sent, a delivery report asked for
+     POST mobile/sms/send?id=N&key=K   (1.6.5 Part 16, item 14) the same, once for each K (8 to 64 letters and digits, the
+                                       app's own for this message): {"state":"sent"|"failed"|"sending"|"unknown","id","modem",
+                                       "error"}; a K asked before is answered with its message's state and starts nothing
+     GET  mobile/sms/send?key=K        that state (also "none": not asked since this start), never starting anything
      POST mobile/sms/delete?id=N&sms=K
      GET  mobile/sms/preview, POST mobile/sms/preview?on=1|0   a new message's text in its notice (and on the lock
                                        screen), else only its sender; on: an administrator's name and password
@@ -59,6 +63,43 @@ static int mobile_codes(const char *pin, const char *puk)
 static int mobile_digits(const char *s, size_t lo, size_t hi) { if (!s) return 0; size_t n = strlen(s); if (n < lo || n > hi) return 0; for (size_t i = 0; i < n; i++) if (!isdigit((unsigned char)s[i])) return 0; return 1; }
 /* a setting's value: no quote, backslash, comma or control character (the script gets it in single quotes) */
 static int mobile_value_ok(const char *v) { if (!v || strlen(v) > 100) return 0; for (const unsigned char *c = (const unsigned char *)v; *c; c++) if (*c < 32 || *c == 127 || *c == '\'' || *c == '"' || *c == '\\' || *c == ',' || *c == '`' || *c == '$') return 0; return 1; }
+/* 1.6.5 (docs/plan-1.6.5.md Part 16, item 14): a text message is sent once. Each has a key of its app's making; RUN/sms-keys has one
+   file for each key, named ACCOUNT.KEY (the signed-in account, never one the request names: another's key is answered as not known), and
+   the file is what one asker alone can make (O_EXCL). In it: what the modem script wrote about it (modem: sms_mark), never a number or a
+   text. In memory of this start, root's only; the newest 200 of an account are kept. */
+#define SMS_KEYS RUN "/sms-keys"
+#define SMS_KEEP 200
+#define SMS_SETTLE 200   /* seconds: the script asks the modem for 180 */
+static int sms_key_ok(const char *k) { if (!k) return 0; size_t n = strlen(k); if (n < 8 || n > 64) return 0; for (size_t i = 0; i < n; i++) if (!((k[i] >= '0' && k[i] <= '9') || (k[i] >= 'a' && k[i] <= 'z') || (k[i] >= 'A' && k[i] <= 'Z'))) return 0; return 1; }
+/* ("_": an account that is not on the drive; no account's id has that character) */
+static void sms_key_acct(char *o, size_t n) { snprintf(o, n, "_"); char *c = slurp(HOME_SESSION, NULL); if (c) { trim(c); if (home_acct_ok(c)) snprintf(o, n, "%s", c); free(c); } }
+static void sms_keys_prune(const char *acct)
+{
+	size_t al = strlen(acct);
+	for (int round = 0; round < 50; round++) {   /* (one over the number at most, unless many are sent at once) */
+		DIR *d = opendir(SMS_KEYS); if (!d) return;
+		struct dirent *e; int n = 0; char old[300] = ""; struct timespec ot = {0};
+		while ((e = readdir(d))) {
+			if (strncmp(e->d_name, acct, al) || e->d_name[al] != '.') continue;
+			struct stat st; if (fstatat(dirfd(d), e->d_name, &st, AT_SYMLINK_NOFOLLOW)) continue;
+			n++; if (!*old || st.st_mtim.tv_sec < ot.tv_sec || (st.st_mtim.tv_sec == ot.tv_sec && st.st_mtim.tv_nsec < ot.tv_nsec)) { snprintf(old, sizeof old, "%s", e->d_name); ot = st.st_mtim; }
+		}
+		if (n > SMS_KEEP) unlinkat(dirfd(d), old, 0);
+		closedir(d); if (n <= SMS_KEEP) return;
+	}
+}
+static void sms_key_reply(struct req *r, const char *f)
+{
+	struct stat st; char *t = stat(f, &st) ? NULL : slurp(f, NULL); str js = {0};
+	if (!t) { sadd(&js, "{\"ok\":true,\"state\":\"none\"}"); reply_json(r->fd, &js); return; }
+	trim(t); char s[16] = ""; int m = -1, i = -1, at = 0; if (sscanf(t, "%15s %d %d %n", s, &m, &i, &at) < 3) at = 0;
+	const char *now = !strcmp(s, "sent") || !strcmp(s, "failed") || !strcmp(s, "unknown") ? s : "sending";
+	/* (nobody is asking the modem any more: its asker was ended, so nobody will know) */
+	if (!strcmp(now, "sending") && llabs((long long)time(NULL) - (long long)st.st_mtime) > SMS_SETTLE) now = "unknown";
+	sadd(&js, "{\"ok\":true,\"state\":\"%s\"", now); if (i >= 0) sadd(&js, ",\"modem\":%d,\"id\":%d", m, i);
+	if (!strcmp(now, "failed")) { sadd(&js, ",\"error\":"); sjson(&js, at && t[at] ? t + at : "The message was not sent."); }
+	sadd(&js, "}"); free(t); reply_json(r->fd, &js);
+}
 static int api_mobile2(struct req *r, const char *p, int post)
 {
 	const char *id = qparam(r->query, "id");
@@ -116,15 +157,30 @@ static int api_mobile2(struct req *r, const char *p, int post)
 		str js = {0}; sadd(&js, "{\"ok\":true,"); sadd(&js, "%s", o + 1); free(o); reply_json(r->fd, &js); return 1;
 	}
 	if (!strcmp(p, "mobile/sms/send")) {
-		if (!post) { reply_err(r->fd, 405, "POST"); return 1; }
+		const char *key = qparam(r->query, "key"); char kf[300] = "", ka[80];
+		if (key && !sms_key_ok(key)) { reply_err(r->fd, 400, "key=K (8 to 64 letters and digits)"); return 1; }
+		if (key) { sms_key_acct(ka, sizeof ka); snprintf(kf, sizeof kf, SMS_KEYS "/%s.%s", ka, key); }
+		if (!post) { if (key) sms_key_reply(r, kf); else reply_err(r->fd, 405, "POST"); return 1; }
 		if (!mobile_digits(id, 1, 4)) { reply_err(r->fd, 400, "id=MODEM"); return 1; }
 		char *num = r->body && r->blen && r->body[0] == '{' ? dbody_field(r, "number") : NULL, *txt = num ? dbody_field(r, "text") : NULL;
 		int nok = num && *num && strlen(num) <= 24; for (const char *c = num; nok && *c; c++) if (!isdigit((unsigned char)*c) && !strchr("+ ()-", *c)) nok = 0;
 		if (!nok || !txt || !*txt || strlen(txt) > 4000) { free(num); free(txt); reply_err(r->fd, 400, "{\"number\":\"+1...\",\"text\":\"...\"} (a phone number, and a text of up to 4000 bytes)"); return 1; }
-		const char *f = RUN "/sms-req"; unlink(f); int fd = open(f, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
-		int w = fd >= 0 && dprintf(fd, "%s\n%s", num, txt) > 0; if (fd >= 0) close(fd); free(num); free(txt);
-		if (!w) { reply_err(r->fd, 500, "could not hand the message to the modem service"); return 1; }
-		char cmd[160]; snprintf(cmd, sizeof cmd, MODEM_SH " sms-send %s " RUN "/sms-req 2>&1", id); char *o = run_out(cmd); trim(o); unlink(f);
+		if (key) {   /* whoever makes the key's file sends; everyone else is told what became of it */
+			mkdir(SMS_KEYS, 0700); int k = open(kf, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+			if (k < 0) { int e = errno; free(num); free(txt); if (e == EEXIST) sms_key_reply(r, kf); else reply_err(r->fd, 400, "The message was not sent: it could not be noted down first."); return 1; }
+			close(k); sms_keys_prune(ka);
+		}
+		/* (a file of this request's own: two messages at the same time each keep their number and text) */
+		char f[80]; snprintf(f, sizeof f, RUN "/sms-req-%d", (int)getpid()); unlink(f); int fd = open(f, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
+		int w = fd >= 0 && dprintf(fd, "%s\n%s", num, txt) > 0; if (fd >= 0 && close(fd)) w = 0; free(num); free(txt);
+		char cmd[600], *o = NULL; if (w) { snprintf(cmd, sizeof cmd, MODEM_SH " sms-send %s %s %s 2>&1", id, f, kf); o = run_out(cmd); trim(o); }
+		unlink(f);
+		if (key) {
+			/* (still empty: the modem was never asked) */
+			struct stat st; if (!stat(kf, &st) && !st.st_size) { char why[300]; snprintf(why, sizeof why, "failed -1 -1 %.200s\n", o && *o ? o : "The message was not sent."); for (char *c = why; *c; c++) if (*c == '\n' && c[1]) *c = ' '; write_str(kf, why); }
+			free(o); sms_key_reply(r, kf); return 1;
+		}
+		if (!w) { free(o); reply_err(r->fd, 500, "could not hand the message to the modem service"); return 1; }
 		if (o && o[0] == '{') { str js = {0}; sadd(&js, "{\"ok\":true,"); sadd(&js, "%s", o + 1); reply_json(r->fd, &js); } else reply_err(r->fd, 400, o && *o ? o : "the message was not sent");
 		free(o); return 1;
 	}

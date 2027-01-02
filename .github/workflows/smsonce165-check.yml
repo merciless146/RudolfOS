@@ -1,0 +1,79 @@
+# 1.6.5 (docs/plan-1.6.5.md Part 16, item 14): a text message is sent once, and "Not sent" is said only when that is known. Stand-ins only: no modem, no
+# real message. host: rudolfd's mobile/sms/send with a key and the modem script, with the real mmcli and a stand-in ModemManager that answers
+# late, never, with a refusal, or dies (smsonce165_t.sh; the script again under BusyBox's shell, which is Rudolf OS's). page: Messages in Chromium,
+# the baseline, with its earlier checks (messages60_t.js). lite: the same steps in rudolf-webkit. native: in Messages' window on the native desktop,
+# drawn as Chromium draws it. Nothing is published.
+name: Text messages check
+on:
+  workflow_dispatch:   # the full sweep (full-sweep.yml) runs every check on main's head
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+    paths: ['desktop/messages60.js', 'iso/sys/rudolfd-mobile.inc', 'iso/sys/root/usr/lib/rudolf/modem', 'iso/qt/mmstub.c', 'iso/qt/host/mmstub.sh', 'iso/qt/host/fixtures/mobileapi.c', 'iso/qt/host/smsonce165_t.sh', 'iso/qt/host/sms60_t.sh',
+      'iso/qt/shell2/messages60_t.js', 'iso/qt/shell2/smsonce165_steps.js', 'iso/qt/shell2/smsonce165_t.js', 'iso/qt/webkit/smsonce165_ci.py', 'iso/qt/webkit/wkpage.py', 'iso/qt/native/smsonce165_t.js', '.github/workflows/smsonce165-check.yml']
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
+jobs:
+  host:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq modemmanager libmm-glib-dev mobile-broadband-provider-info dbus zlib1g-dev busybox-static >/dev/null
+      - name: "smsonce165_t.sh: one message for each key, and what is said of it"
+        run: sudo env "PATH=$PATH" sh iso/qt/host/smsonce165_t.sh | tee t.txt; grep -q ' passed$' t.txt && ! grep -q '^FAIL\|^SKIP' t.txt
+      - name: "the same, the modem script under BusyBox's shell"
+        run: sudo env "PATH=$PATH" MODEM_SHELL="busybox sh" sh iso/qt/host/smsonce165_t.sh | tee b.txt; grep -q ' passed$' b.txt && ! grep -q '^FAIL\|^SKIP' b.txt
+      - name: "sms60_t.sh: messages as before"
+        run: sudo env "PATH=$PATH" sh iso/qt/host/sms60_t.sh | tee s.txt; grep -q ' passed$' s.txt && ! grep -q '^FAIL\|^SKIP' s.txt
+  page:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Messages in Chromium
+        run: |
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+          (cd desktop && python3 build19.py ../iso/www/index.html >/dev/null)
+          node iso/qt/shell2/smsonce165_t.js "" $PWD/pics && node iso/qt/shell2/messages60_t.js
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: smsonce165-page, retention-days: 7, path: pics, if-no-files-found: ignore}
+  lite:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Packages
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libwebkit2gtk-4.1-dev libgles2 libglx-mesa0 glib-networking xvfb xdotool imagemagick fonts-dejavu-core >/dev/null
+      - name: Messages on the Lite desktop, the steps Chromium takes
+        run: |
+          gcc -O2 -Wall -Wno-deprecated-declarations -o rudolf-webkit iso/sys/rudolf-webkit.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0)
+          Xvfb :95 -screen 0 1280x800x24 -nolisten tcp >/dev/null 2>&1 & timeout 2 tail -f /dev/null || true
+          mkdir -p sms-lite && cd sms-lite && DISPLAY=:95 LIBGL_ALWAYS_SOFTWARE=1 python3 ../iso/qt/webkit/smsonce165_ci.py ../rudolf-webkit
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: smsonce165-lite, retention-days: 7, path: sms-lite, if-no-files-found: ignore}
+  native:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-pil gcc xvfb xdotool imagemagick libwebkit2gtk-4.1-dev fonts-dejavu-core >/dev/null
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+          sudo mkdir -p /usr/local/share/fonts/twemoji && sudo cp libs/twemoji/TwemojiMozilla.ttf /usr/local/share/fonts/twemoji/ && sudo fc-cache -f >/dev/null   # (the OS's emoji font, as same_t.sh needs)
+          sh iso/qt/native/fontgrey.sh   # (text drawn grey and unhinted, as Rudolf OS's own fontconfig asks, for both engines)
+      - name: Messages on the native desktop, drawn as Chromium draws it
+        run: mkdir -p out/sms && NODE_PATH=$PWD/node_modules SAME_SCRIPT=smsonce165_t.js SAME_PORT=8833 SAME_DSP=:91 sh iso/qt/native/same_t.sh $PWD/out/sms
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: smsonce165-native, retention-days: 7, path: out, if-no-files-found: ignore}
