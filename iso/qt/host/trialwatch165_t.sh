@@ -7,7 +7,9 @@ new() { rm -rf "$T/p" "$T/r"; mkdir -p "$T/p/pkg/sysext" "$T/p/etc" "$T/p/var/lo
 run() { DMF=$T/dmesg PATH=$T/bin:$PATH TW_P=$T/p TW_RUN=$T/r TW_STEP=0.05 TW_WAIT=$1 TW_REBOOT="echo yes > $T/p/rebooted" timeout 20 sh "$S"; }
 D=$T/p/var/log/trial
 new; run 5; ok "1. nothing on trial: nothing done" "$([ ! -e "$D" ] && echo 1)"
-new; echo "nvidia-driver 595" > "$T/p/pkg/sysext/trying"; echo nvidia > "$T/p/etc/gpu-driver"; run 400 & sleep 0.4; echo "[ 2.0] NVRM: loading" >> "$T/dmesg"; sleep 0.4
+new; echo "nvidia-driver 595" > "$T/p/pkg/sysext/trying"; echo nvidia > "$T/p/etc/gpu-driver"; run 400 & sleep 0.4; echo "[ 2.0] NVRM: loading" >> "$T/dmesg"
+# (until they are there, 10 s at most: trialwatch syncs the disk at each change, which takes as long as the computer's disk does)
+i=0; while ! grep -q NVRM "$D/kernel.log" 2>/dev/null && [ $i -lt 100 ]; do sleep 0.1; i=$((i + 1)); done
 ok "2. the kernel's words are on the disk while the start goes on" "$(grep -q NVRM "$D/kernel.log" && grep -q "system extensions" "$D/startup-times" && grep -q nvidia "$D/on-trial" && echo 1)"
 rm "$T/p/pkg/sysext/trying"; wait; ok "3. the desktop answered: it ends, no restart" "$(grep -q answered "$D/end" && [ ! -e "$T/p/rebooted" ] && echo 1)"
 echo "nvidia-driver 595" > "$T/p/pkg/sysext/trying"; run 4; ok "4. NVIDIA's driver and no desktop: restarted by itself, and the trial is still known to the next start" "$([ -e "$T/p/rebooted" ] && grep -q "restarted by itself" "$D/end" && [ -s "$T/p/pkg/sysext/trying" ] && echo 1)"
