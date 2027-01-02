@@ -86,8 +86,10 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok('21. ...switched off: the game\'s rumble stops and none begins; kept for this account, another account\'s is its own', off && quiet && String(saved) == 'false,false,true', {off, quiet, saved});
   await clear(); await p.evaluate(() => [...__C.body.querySelectorAll('[data-rum]')][1].click()); await wait(200); l = await log();
   ok('22. ...Try rumble: that controller, both motors, for 0.6 s (also with the switch off)', l.length == 1 && l[0][1] == 'P' && l[0][3] === 1 && l[0][4] === 1 && l[0][5] == 600, l);
-  await p.evaluate(() => lockScreen('test')); const tl = await stopped('P'); await p.evaluate(() => { document.getElementById('lockov').remove(); LOCKED = false });
-  ok('23. ...and the lock screen stops that too', tl);
+  const at = await p.evaluate(() => { lockScreen('test'); return __log.at(-1)[2] }), tl = at == 'reset' && await stopped('P'); await p.evaluate(() => { document.getElementById('lockov').remove(); LOCKED = false });
+  ok('23. ...and the lock screen stops that too, in the same moment', tl, at);
+  await p.evaluate(() => [...__C.body.querySelectorAll('[data-rum]')][1].click()); const sv = await p.evaluate(() => { const a = __log.at(-1)[2]; saverStart(); const b = __log.at(-1)[2], on = !!SAVER; saverStop(); return [a, on, b] });
+  ok('23b. ...and so does the screen saver', String(sv) == 'play,true,reset', sv); await wait(300);
   await p.evaluate(() => { __C.body.querySelector('.ecrumon').click() }); ok('24. ...switched on again: the game\'s rumble goes on', await going('X'));
   if (OUT) { fs.mkdirSync(OUT, {recursive: true}); await p.evaluate(() => { __C.el.style.zIndex = 99999; __C.body.scrollTop = 1e6 }); await wait(300); await (await p.evaluateHandle(() => __C.el)).asElement().screenshot({path: path.join(OUT, 'emurumble-controls.png')}) }
   await p.evaluate(() => { __C.close(); __set([['N', 0]]) }); await wait(300); await p.evaluate(() => { const A = wins.find(w => w.emuApi).emuApi; if (A.lost()) { const W = wins.find(w => w.emuApi); W.body.querySelector("[data-a='kb']").click() } });
