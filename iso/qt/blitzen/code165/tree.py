@@ -6,6 +6,7 @@
 The checks run the model's code: each in a bwrap without network, home or anything but the tree."""
 import json, os, shutil, subprocess as sp, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
+WORKERS = int(os.environ.get('WORKERS', '2'))
 H = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, H); from jobs import JOBS
 # not in any tree: what may tell the answer (the plans, the logs of changes), and the built page (a copy of every script)
 def left_out(p): return p == 'CHANGELOG.md' or p.startswith(('docs/plan', 'iso/www/', 'iso/qt/blitzen/', '.github/blitzen')) or p.endswith(('.png', '.jpg', '.woff2', '.ttf', '.ogg', '.zip'))
@@ -24,7 +25,7 @@ def make(D):
         names = [p for p in sp.run(['git', '-C', TOP, 'ls-tree', '-r', '-z', '--name-only', j['fix'] + '^'], check=True, stdout=sp.PIPE).stdout.decode().split('\0') if p and not left_out(p) and p not in tests]
         os.makedirs(t + '.new'); a = sp.Popen(['git', '-C', TOP, 'archive', j['fix'] + '^'], stdout=sp.PIPE)
         open(t + '.names', 'w').write('\n'.join(names)); sp.run(['tar', '-x', '-C', t + '.new', '-T', t + '.names'], stdin=a.stdout, check=True); a.wait(); os.rename(t + '.new', t)
-    with ThreadPoolExecutor(6) as ex: list(ex.map(one, JOBS))
+    with ThreadPoolExecutor(WORKERS) as ex: list(ex.map(one, JOBS))
 def clone(D, j, files):
     t = tempfile.mkdtemp(prefix=j['id'] + '-', dir=D); sp.run(['cp', '-al', os.path.join(D, 'trees', j['id']) + '/.', t], check=True)
     for p, b in files.items(): put(t, p, b)
@@ -53,7 +54,7 @@ def prove(D):
         if j['kind'] == 'test':
             p = {j['new']: open(os.path.join(H, 'proof', os.path.basename(j['new'])), 'rb').read()}; a, b = judge(D, j, p), judge(D, j, {j['new']: b'process.exit(0)\n' if j['new'].endswith('.js') else b'\n'}); return j['id'], a[0] and not b[0], a[1]
         a, b = judge(D, j, {}), judge(D, j, {p: b for p, b in fixed(j).items() if p in j['files']}); return j['id'], not a[0] and b[0], 'before: %s | fixed: %s' % (a[1][:150], b[1][:400])
-    with ThreadPoolExecutor(6) as ex: R = list(ex.map(one, JOBS))
+    with ThreadPoolExecutor(WORKERS) as ex: R = list(ex.map(one, JOBS))
     for i, ok, w in R: print('ok  ' if ok else 'BAD ', i, w)
     print('%d of %d proven' % (sum(r[1] for r in R), len(R))); return all(r[1] for r in R)
 def score(D, name):
@@ -64,7 +65,7 @@ def score(D, name):
         r = json.load(open(f)); ch = {p: t.encode() for p, t in r['changed'].items()}; outside = [p for p in ch if p not in j['files']]
         ok, why = where(j, r['said']) if j['kind'] == 'where' else judge(D, j, ch)
         res[j['id']] = dict(kind=j['kind'], right=bool(ok and not outside), why=why, outside=outside, refused=r['refused'], tried_outside=r['tried_outside'], edits=r['edits'], steps=r['steps'], seconds=r['seconds'], end=r['end'])
-    with ThreadPoolExecutor(6) as ex: list(ex.map(one, JOBS))
+    with ThreadPoolExecutor(WORKERS) as ex: list(ex.map(one, JOBS))
     json.dump(res, open(os.path.join(O, 'score.json'), 'w'), indent=1, sort_keys=True); s = sorted(r['seconds'] for r in res.values()); n = len(res)
     for j in JOBS:
         r = res.get(j['id']); r and print('%-4s %-5s %4.0f s %2d steps  %-12s %s' % (j['id'], 'right' if r['right'] else '-', r['seconds'], r['steps'], r['end'], '' if r['right'] else ' '.join(r['why'].split())[:170] + (' OUTSIDE ' + ' '.join(r['outside']) if r['outside'] else '')))
