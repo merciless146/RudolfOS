@@ -2,3 +2,4 @@
 # One file per fix. Each line after the name is what the rudolf-wine package's description lists for it.
 0001-win32u-measure-a-zero-or-negative-average-width.patch	Text in a font whose average width is stored as zero or negative is drawn upright, not mirrored (Starport GE's window titles)
 0002-ws2_32-keep-a-finished-threads-hostent.patch	A server's address looked up by a thread that has ended can still be read, as on Windows (Starport GE crashed when it connected)
+0003-wined3d-clear-what-a-growing-window-adds.patch	An old game whose window is larger than its picture has black around it, not leftovers of the video memory (Starport GE, maximized)
