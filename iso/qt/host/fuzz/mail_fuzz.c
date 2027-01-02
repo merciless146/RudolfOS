@@ -26,7 +26,7 @@ static int one(const uint8_t *d, size_t n)
 	USER_ = user; snprintf(PASS, sizeof PASS, "pw"); IMAP = (srv_t){ host, none, 993, 1 }; SMTP = (srv_t){ host, none, 465, !(hi & 1) };
 	OUT.n = 0; BODYN = 0; FZ = b; FZN = n; up(hi & 1 ? C_MOVE | C_UIDPLUS : hi & 2 ? C_SPECIAL | C_EXTENDED : 0);
 	if (k == 0) rq_folders();
-	else if (k == 1) rq_list("494e424f58", "1", hi & 1 ? "3" : "200");
+	else if (k == 1) rq_list("494e424f58", "1", hi & 1 ? "3" : "200", hi >> 1 & 1);
 	else if (k == 2) { rq_source("494e424f58", "7", "5"); assert(BODYN <= MAXMSG); }
 	else if (k == 3) rq_search("494e424f58", "abc");
 	else if (k == 4) { if (hi & 4) rq_move("494e424f58", "7", "5,6", "5472617368"); else if (hi & 2) rq_move("494e424f58", "7", "5,6", NULL); else rq_flag("494e424f58", "7", "5", "+seen"); }
