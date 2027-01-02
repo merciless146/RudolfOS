@@ -39,7 +39,8 @@ def out(*a):
 def ok(n, c, d=''):
     R.append(bool(c)); out(('PASS ' if c else 'FAIL ') + n + (' - ' + str(d)[:1500] if d != '' and not c else ''))
 man = open(f'{REL}/manifest.txt').read(); mv = lambda k: re.search(rf'^{k} (.*)$', man, re.M).group(1)
-DMB = int(os.environ.get('T160G_MB', '9000' if STK else '7000')); DRV = os.path.abspath('int160g.img'); MEM = int(os.environ.get('MEM', '4096'))
+# (the account's home is on RUDOLFDATA: Wine's first start copies its DLLs into its Wine folder there, about 1.4 GB)
+DMB = int(os.environ.get('T160G_MB', '15000' if STK else '11000')); DRV = os.path.abspath('int160g.img'); MEM = int(os.environ.get('MEM', '4096'))
 W = os.path.abspath('w160g'); APP = 'org.rudolfos.GLTest'; RT = '24.08'
 def sh_host(c, **kw): out('host$', c[:300]); return subprocess.run(c, shell=True, check=True, **kw)
 
@@ -274,10 +275,11 @@ try:
     def w32_close():
         js("(()=>{document.querySelectorAll('.wo62f .wo62fc').forEach(b=>b.click());return 1})()", 20)
     basec = w32_count()
+    t0 = time.time()
     r = w32_launch(); out('debian/launch?id=wine (a 32-bit Windows program):', r)
-    end = time.time() + 240; got = False; why = 'no result after 240 s'
+    end = time.time() + 240; got = False; why = 'no result after 240 s'; took = None
     while time.time() < end:
-        if w32_has(HRES): got = True; break
+        if w32_has(HRES): got = True; took = time.time() - t0; break
         m = w32_modal()
         if isinstance(m, str) and m: why = 'the desktop said: ' + m; break
         time.sleep(3)
@@ -287,7 +289,8 @@ try:
     resl = [x.strip() for x in res.strip().splitlines()] if res.strip() else []
     ownok = [x.strip() for x in own.strip().splitlines()] == [UB, UB]
     out('the 32-bit program: probe', repr(prb[:80]), '| result', resl[:6], '| owner', own.replace('\n', ' ; ')[:160])
-    if not got: out('why:', why)
+    if got: out('the 32-bit program: result after %.0f s' % took)
+    else: out('why:', why, '| wine log', g.sh('tail -c 600 /run/rudolf/debian/wine.log 2>&1', 20).replace('\n', ' ; ')[-500:], '| room', g.sh('df -m /home /persist 2>&1 | tail -2', 20).replace('\n', ' ; '))
     end = time.time() + 60; drawn = 0; listed = False
     while time.time() < end:
         ws = w32_wins()
@@ -300,7 +303,7 @@ try:
         time.sleep(2)
     ok('8. a 32-bit Windows program started by the desktop (debian/launch?id=wine, the account\'s user) draws its window and writes a file and reads it back',
        r == 'ok' and got and prb == PROBE and resl == RESL and ownok and listed and drawn >= 30000 and basec < 5000,
-       {'launch': r, 'got': got, 'probe': prb[:80], 'result': resl, 'owner': own, 'window_listed': listed, 'colour_pixels': drawn, 'before': basec, 'why': why})
+       {'launch': r, 'got': got, 'seconds': round(took, 1) if got else None, 'probe': prb[:80], 'result': resl, 'owner': own, 'window_listed': listed, 'colour_pixels': drawn, 'before': basec, 'why': why})
     w32_close()
     # (stop it: C:\\keep32.stop ends it; then no window of it is on the screen any more)
     sh(f'touch {HSTOP}; chown {UB}:{UB} {HSTOP}')
