@@ -1655,6 +1655,9 @@ static int winecage(const char *id, char *const *argv, const char *file)
 	int ll = cf_landlock(w.r, w.n, "", 0, 0, NULL);
 	if (ll == 1) { fprintf(stderr, "rudolf: refused: this kernel has no Landlock, so the Windows program cannot be kept to its Wine folder\n"); return -1; }
 	if (ll) { fprintf(stderr, "rudolf: refused: the Windows program could not be kept to its Wine folder (%s)\n", strerror(errno)); return -1; }
+	int wd = wc_desktop(prefix, strrchr(WC_HOME, '/') + 1, e, n);   /* (1.6.5: a Desktop of Wine's own, where a setup may put its shortcut) */
+	if (wd > 0) fprintf(stderr, "rudolf: the Desktop of Windows programs is a folder of Wine's C: drive now (users/rudolf/Desktop in it); what was saved on yours is still there\n");
+	else if (wd < 0) fprintf(stderr, "rudolf: Wine's own Desktop folder could not be made (%s): an installer's shortcut on the desktop may be refused\n", strerror(errno));
 	int picked = 0; for (int i = 0; i < n; i++) picked += !strcmp(e[i].prefix, prefix);
 	fprintf(stderr, "rudolf: this Windows program may use its Wine folder (%s)%s%d more folder%s; the rest of your files are refused: "
 		"Settings > Apps > Linux gives it another\n", prefix, picked ? " and " : " and ", picked, picked == 1 ? "" : "s");

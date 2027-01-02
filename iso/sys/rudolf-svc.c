@@ -355,7 +355,10 @@ static void drop_dirs(void)   /* the runtime folder goes with the service */
 	const char *pv = su_val(&S.u, "Service", "RuntimeDirectoryPreserve", "no"), *v[16]; if (su_true(pv) || !strcmp(pv, "restart")) return;
 	int n = su_list(&S.u, "Service", "RuntimeDirectory", v, 16); su_words w;
 	for (int i = 0; i < n; i++) { char *x = su_expand(v[i], &S.sp, NULL); if (x && su_split(x, &w) >= 0) { for (int j = 0; j < w.n; j++) { w.v[j][strcspn(w.v[j], ":")] = 0; if (!*w.v[j] || strstr(w.v[j], "..")) continue;
-		char p[600]; snprintf(p, sizeof p, "%s/%s", S.sp.rt, w.v[j]); pid_t c = fork(); if (!c) { execl("/bin/rm", "rm", "-rf", "--one-file-system", "--", p, (char *)NULL); _exit(127); } if (c > 0) waitpid(c, NULL, 0); } su_words_free(&w); } free(x); }
+		pid_t c = fork(); if (c > 0) { waitpid(c, NULL, 0); continue; } if (c < 0) continue;
+		/* (the folders above it step by step, no link followed: one of them may be the service's own user's) */
+		int d = open(S.sp.rt, O_RDONLY | O_DIRECTORY | O_CLOEXEC); char *last = strrchr(w.v[j], '/'), *sv; if (last) { *last++ = 0; for (char *q = strtok_r(w.v[j], "/", &sv); q && d >= 0; q = strtok_r(NULL, "/", &sv)) { int e = openat(d, q, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC); close(d); d = e; } } else last = w.v[j];
+		if (d >= 0 && *last && !fchdir(d)) execl("/bin/rm", "rm", "-rf", "--one-file-system", "--", last, (char *)NULL); _exit(127); } su_words_free(&w); } free(x); }
 }
 
 /* ---- a program of the service's, from fork to exec. What fails is told through e: which step, and errno */

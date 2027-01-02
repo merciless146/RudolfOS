@@ -78,6 +78,7 @@ User=svct
 SupplementaryGroups=100
 Environment=A=1 "B=two words"
 StateDirectory=svct
+RuntimeDirectory=svct/in
 WorkingDirectory=/var/lib/svct
 ExecStart=/opt/t/loop simple ${B} $B %n
 Restart=on-failure
@@ -186,13 +187,14 @@ ok "1. Debian starts: systemctl is Rudolf OS's, and nothing of it runs, though a
 o=$(me systemctl start t-simple); r=$?
 ok "2. without sudo a system service is not started, and the line to use is said" "$([ $r = 1 ] && has "$o" 'sudo systemctl start t-simple' && [ -z "$(outer supervise)" ] && echo 1)" "$r $o"
 o=$(root env RUDOLF_TERM=tab1 systemctl start t-simple); r=$?; nap 0.6; s=$(root systemctl status t-simple); l=$(slog t-simple.service)
-ok "3. started: as its own user, with its groups, folder, environment and words" "$([ $r = 0 ] && has "$s" 'Active: active (running)' && has "$l" 'up uid=998 gid=998 groups=998,100,997 pwd=/var/lib/svct a=1 b=two words home=/var/lib/svct args=simple two words two words t-simple.service$' && echo 1)" "$r $o $s $l"
+e=$(root ls -ld /run/svct/in)
+ok "3. started: as its own user, with its groups, folder, environment and words" "$([ $r = 0 ] && has "$e" '^drwxr-xr-x 2 svct' && has "$s" 'Active: active (running)' && has "$l" 'up uid=998 gid=998 groups=998,100,997 pwd=/var/lib/svct a=1 b=two words home=/var/lib/svct args=simple two words two words t-simple.service$' && echo 1)" "$r $o $e $s $l"
 p=$(outer '/opt/t/loop simple' | head -1)
 ok "4. outside Debian it is an unprivileged number (200998), and its supervisor has nothing of the terminal tab it was started from" "$([ "$(awk '/^Uid/{print $2}' /proc/$p/status)" = 200998 ] && q=$(outer supervise) && [ "$(awk '/^Uid/{print $2}' /proc/$q/status)" = 200000 ] && ! tr '\0' '\n' < /proc/$q/environ | grep -q RUDOLF_TERM && echo 1)" "$p $(outer supervise)"
 m1=$(root systemctl show -p MainPID --value t-simple); root sh -c "kill -9 $m1"; nap 1; m2=$(root systemctl show -p MainPID --value t-simple)
 ok "5. killed, it is started again (Restart=on-failure)" "$([ "$m1" -gt 1 ] && [ "$m2" -gt 1 ] && [ "$m1" != "$m2" ] && [ "$(root systemctl show -p NRestarts --value t-simple)" = 1 ] && echo 1)" "$m1 $m2"
-o=$(root systemctl stop t-simple); nap 0.2; s=$(root systemctl is-active t-simple); r=$?
-ok "6. stopped: it was told (TERM) and ended, and is not started again" "$([ "$s" = inactive ] && [ $r = 3 ] && slog t-simple.service | grep -q 'got TERM' && [ -z "$(outer '/opt/t/loop simple')" ] && [ -z "$(outer supervise)" ] && echo 1)" "$o $s $r $(slog t-simple.service)"
+o=$(root systemctl stop t-simple); nap 0.2; d=$(root ls /run/svct); s=$(root systemctl is-active t-simple); r=$?
+ok "6. stopped: it was told (TERM) and ended, is not started again, and its runtime folder is gone" "$([ -z "$d" ] && [ "$s" = inactive ] && [ $r = 3 ] && slog t-simple.service | grep -q 'got TERM' && [ -z "$(outer '/opt/t/loop simple')" ] && [ -z "$(outer supervise)" ] && echo 1)" "$o $s $r $(slog t-simple.service)"
 o=$(root systemctl start t-fork); r=$?; a=$(outer 'sleep 0.3\|trap ""' | wc -l); m=$(root systemctl show -p MainPID --value t-fork); f=$(root cat /run/fork.pid); x=$(root systemctl stop t-fork); b=$(outer 'trap ""' | wc -l)
 ok "7. a service that goes to the background (Type=forking, PIDFile=): its main program is known, and a stop ends also the one in a session of its own that does not listen" "$([ $r = 0 ] && [ "$a" -ge 2 ] && [ -n "$f" ] && [ "$m" = "$f" ] && [ "$b" = 0 ] && echo 1)" "$r $o a=$a m=$m f=$f b=$b $x"
 t0=$(date +%s%N); o=$(root systemctl start t-ready); r=$?; t1=$(( ($(date +%s%N) - t0) / 1000000 )); root systemctl reload t-ready; r2=$?; nap 0.3
