@@ -9,7 +9,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); SYS = os.path.join(HERE, '..'
 import mailserver
 from mailserver import MailServer, msg, USER, PASS
 D, WHAT = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else ''
-P = int(os.environ.get('MAIL_PORT', '8660')); UID = 962; N = F = 0
+P = int(os.environ.get('MAIL_PORT', '8660')); UID = 963; N = F = 0
 HARD = os.environ['HARD'].split()
 
 
@@ -160,6 +160,13 @@ def c_said(s, exe):
     h = Helper(pw='not it', exe=exe); r, _, _ = h.ask('folders'); h.end(); return r.get('said', '').endswith('\ufffd[31mwrong\ufffd name or password'), r
 
 
+def c_echo64(s, exe):
+    out = []
+    for m in ('echo64', 'echo64p'):
+        s.mode = m; h = Helper(pw='my secret', exe=exe); r, _, _ = h.ask('folders'); h.end(); out.append(r)
+    return all(r.get('why') == 'password' and 'said' not in r for r in out), out
+
+
 def c_echo(s, exe):
     s.mode = 'echo'; h = Helper(pw='my secret', exe=exe); r, _, _ = h.ask('folders'); h.end(); return r.get('why') == 'password' and 'secret' not in json.dumps(r), r
 
@@ -252,6 +259,7 @@ OWN = [   # (name, check, what is taken out, what is put there)
     ('names that turn the text round, or are no text, are shown made harmless', c_bidi, 'if (!l || hides(v)) {', 'if (!l) {'),
     ("what the server says is shown without its control characters", c_said, 'if (!l || hides(v)) {', 'if (!l) {'),
     ('a server that says the password back: that is not shown', c_echo, 'if (l && n >= l && memmem(s, n, PASS, l)) return;', '(void)l;'),
+    ('...nor its BASE64, as the sign-in sent it', c_echo64, 'if (in) return;', '(void)in;'),
     ('deleting without UIDPLUS: nothing another program marked is taken away', c_uidplus, 'if (!k && (caps & C_UIDPLUS)) {', 'if (!k && !(caps & C_UIDPLUS)) { k = im_ask(NULL, NULL, "EXPUNGE"); } if (!k && (caps & C_UIDPLUS)) {'),
     ('moving by copying: a copy refused deletes nothing', c_copyno, 'if (k > 0) { no(said_code("TRYCREATE") ? "nofolder" : "refused"); return; } }', 'if (k > 0) { WHY = "nofolder"; k = 0; } }'),
     ("a folder made anew: the old numbers mean nothing any more", c_changed, 'return want && want != x->v ? fail("changed") : 0;', '(void)want; return 0;'),
