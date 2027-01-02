@@ -1492,14 +1492,15 @@ static void wm_minimise(Client *c)
 	if (FOCUS == c) { FOCUS = NULL; wm_focus(top_client()); }
 	bar_redraw(); state_write();
 }
-/* (the owner's photo) a maximised window where the page puts it (base_v24.html .mx: left 0, top 0 of #desk, its width and height #desk's
-   less 6 px, its edge and round corners kept): #desk is the screen beside the taskbar (below a bar at the top, 2 px apart; over a bar at
+/* (the owner's photo) a maximised window where the page puts it (base_v24.html maxFit: #desk filled to its edges, 1.6.5; its edge and round
+   corners kept): #desk is the screen beside the taskbar (below a bar at the top, 2 px apart; over a bar at
    the bottom by 4 px; beside one at the left or the right, 4 px apart) */
 static int desk_top(void) { return TOPRES + (!strcmp(S.tb, "top") ? BARH + (int)lround(2 * Z) : 0); }
 static void max_geom(Client *c)
 {
 	int top = !strcmp(S.tb, "top"), dt = desk_top(), dh = tb_side() ? SH - TOPRES : top ? SH - dt : SH - TOPRES - BARH + (int)lround(4 * Z);
-	c->x = desk_left(); c->y = dt; c->cw = (int)lround(desk_w() - 6 * Z); c->ch = (int)lround(dh - 6 * Z) - (th_of(c) - BW);
+	int under = tb_side() || top ? 0 : (int)lround(4 * Z);   /* (what of #desk a bar at the bottom covers) */
+	c->x = desk_left(); c->y = dt; c->cw = desk_w() - 2 * BW; c->ch = dh - under - th_of(c) - BW;
 	if (NMON > 1) { int k = mon_k(c); c->cw += MON[k].w - SW; c->ch += MON[k].h - SH; }   /* (1.6.1 Part 1: its own monitor's desk) */
 }
 static void max_geom_ext(Client *c) { max_geom(c); }
