@@ -25,7 +25,11 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     /* what a person sees and can press of a window, in the screen's pixels */
     window.LOOK = W => { const r = e => { const x = e.getBoundingClientRect(); return {l: x.left, t: x.top, r: x.right, b: x.bottom} }, tb = W.el.querySelector('.tb'), hit = e => { const x = r(e), at = (px, py) => { const h = document.elementFromPoint(px, py); return !!h && (h === e || e.contains(h)) }; return at((x.l + x.r) / 2, (x.t + x.b) / 2) && at((x.l + x.r) / 2, x.t + 2) && at((x.l + x.r) / 2, x.b - 2) };
       const bn = document.getElementById('devlinkBanner'), bar = document.getElementById('bar'); return {win: r(W.el), tb: r(tb), btn: ['.mn', '.mx', '.cl'].map(s => hit(tb.querySelector(s))), bar: r(bar), start: hit(document.getElementById('start')), ban: bn && r(bn), end: !!bn && hit(bn.querySelector('.dle')), max: W.el.classList.contains('max'), css: [W.el.offsetLeft, W.el.offsetTop, W.el.offsetWidth, W.el.offsetHeight]} } });
-  const link = async on => { M.on = on; await q(() => devlPoll()); await wait(250) };
+  /* (the windows are fitted by a timer of the page's, 60 ms after the banner comes or goes (native25.js); on a busy machine it ran later than a fixed
+     250 ms. So it is waited for: the page's own fitWins has run since, 20 s at most; then what is looked at is judged as before) */
+  await q(() => { const f = fitWins; window.FITS = 0; window.fitWins = function (...a) { const r = f.apply(this, a); window.FITS++; return r } });
+  const link = async on => { const was = await q(() => document.documentElement.classList.contains('dlban')); M.on = on; const n = await q(() => window.FITS); await q(() => devlPoll());
+    if (was != on) await p.waitForFunction(n => window.FITS > n, n, {timeout: 20000, polling: 50}).catch(() => {}); await wait(250) };
   const apart = (a, c) => a.r <= c.l + 1 || a.l >= c.r - 1 || a.b <= c.t + 1 || a.t >= c.b - 1;
   for (const side of ['bottom', 'top', 'left', 'right']) for (const sc of [100, 125, 150]) {
     await link(false);
