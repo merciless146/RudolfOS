@@ -26,6 +26,8 @@ function rumStop(r){if(!r||!RUM.ON.delete(r))return;
 function rumTick(){const now=performance.now(),seen=rumSeen();for(const r of[...RUM.ON])if(!seen)rumStop(r);else if(now>r.end)RUM.ON.delete(r);
  if(!RUM.ON.size){clearInterval(RUM.iv);RUM.iv=0}}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)rumTick()});
+/* the lock screen and the screen saver stop it in the same moment, not at the next look a tenth of a second later (longer on a busy computer) */
+{const l=lockScreen,s=saverStart;lockScreen=function(){const r=l.apply(this,arguments);rumTick();return r};saverStart=function(){const r=s.apply(this,arguments);rumTick();return r}}
 addEventListener('pagehide',()=>{for(const r of[...RUM.ON])rumStop(r)});
 /* one running game: frame() after each of its frames, play() once the page has drawn, with who plays as whom (emuAssign's answer) */
 function rumGame(){const P=[];let S=[],W=[];   /* P: what rumbles for each player; S, W: the strongest asked in the frames since play() (several can run between two pictures: a short knock is not lost) */
