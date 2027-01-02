@@ -22,11 +22,11 @@ async function spXRels(rd,p){return offEls(await rd(p.replace(/([^/]+)$/,'_rels/
 const SP_LOST=[['cut',n=>`${n.toLocaleString('en-US')} cell${n>1?'s':''} after row 100,000 or column ZZ`],['chart',n=>n>1?n+' charts':'a chart'],['chlook',n=>(n>1?'part of the look of '+n+' charts':'part of the look of a chart')],['pivot',n=>(n>1?n+' pivot tables':'a pivot table')+' (the figures stay, as plain cells)'],['table',n=>(n>1?n+' tables':'a table')+' (the cells stay, as plain cells)'],
  ['picture',()=>'pictures and shapes'],['macro',()=>'macros'],['slicer',()=>'slicers'],['spark',()=>'small charts inside cells (sparklines)'],['control',()=>'buttons and other controls'],['embed',()=>'documents inside the workbook'],['data',()=>'connections to other data'],
  ['sheet',n=>n>1?n+' chart sheets':'a chart sheet'],['cdraw',l=>'in charts, '+[...l].join(', ')+' (the file keeps this)'],['cf',n=>n>1?n+' conditional formatting rules, or part of them':'a conditional formatting rule, or part of it'],['dv',n=>n>1?n+' data validation rules':'a data validation rule'],['filter',()=>'the condition of a filter (it becomes a list of values)'],['link',n=>n>1?'part of '+n+' links that cover many cells, or lead nowhere':'part of a link that covers many cells, or leads nowhere'],
- ['ext',()=>'links to other workbooks'],['lock',()=>'the protection against changes'],['group',()=>'groups of rows or columns that fold'],['thread',()=>'answers to comments as a conversation (they stay as one comment)'],['brk',()=>'page breaks set by hand'],['area',()=>'part of the print areas or repeated headings'],['scen',()=>'scenarios'],['name',()=>'names that mean something else on another sheet'],
+ ['ext',()=>'links to other workbooks'],['lock',()=>'the protection against changes'],['group',()=>'groups of rows or columns that fold'],['thread',()=>'answers to comments as a conversation (they stay as one comment)'],['brk',()=>'page breaks set by hand'],['area',()=>'part of the print areas or repeated headings'],['scen',()=>'scenarios'],['name',()=>'names that mean something else on another sheet'],['tcalc',()=>'the formula a table gives its new rows (the rows it has keep theirs, and a new row here gets it)'],
  ['looks',()=>'some formatting (such as turned text, coloured borders, or colours inside a cell\'s text)']];
 function spLostWords(L){return SP_LOST.filter(([k])=>L[k]).map(([k,f])=>({k,t:f(L[k])}))}
 /* what SpreadsheetPro itself has and an .xlsx written here does not hold yet */
-function spOwnLost(b){const o=[],d=b.sheets.reduce((a,s)=>a+s.dv.filter(spLongList).length,0);if(d)o.push('a list of allowed values longer than Excel takes (255 characters)');if(b.sheets.some(s=>spXLinksOut(s)>SP_LNMAX))o.push('more links on one sheet than Excel takes (65,530)');return o}
+function spOwnLost(b){const o=[],d=b.sheets.reduce((a,s)=>a+s.dv.filter(spLongList).length,0);if(d)o.push('a list of allowed values longer than Excel takes (255 characters)');if(b.sheets.some(s=>spXLinksOut(s)>SP_LNMAX))o.push('more links on one sheet than Excel takes (65,530)');if(b.sheets.some(s=>(s.tables||[]).some(t=>!sptHeads(s,t)||sptOdd(s,t))))o.push('a table with merged cells, or with a formula in it that fills several cells (its cells stay, as plain cells)');return o}
 const spLongList=d=>d.t=='list'&&!String(d.list).startsWith('=')&&String(d.list).replace(/"/g,'""').length>255;
 /* the parts of the package that belong to no single sheet */
 async function spXBookLost(z,rd,wb,L){const n=re=>z.file(re).length;const add=(k,v)=>{if(v)L[k]=(L[k]||0)+v};
@@ -37,6 +37,12 @@ async function spXBookLost(z,rd,wb,L){const n=re=>z.file(re).length;const add=(k
 /* links to other workbooks: the parts Excel keeps for them, whole. A formula names them by their place in the list ([1]) */
 async function spXExternal(z,rd,wb,target,L){const out=[];for(const e of offEls(offEl(wb,'externalReferences'),'externalReference')){const p=target[e.getAttributeNS(SP_NSR,'id')],f=p&&z.file(p);if(!f)return L.ext=1,[];const x=await f.async('string');if(x.length>8e6||!offEl(offXml(x),'externalLink'))return L.ext=1,[];
   out.push({x,r:(await spXRels(rd,p)).map(r=>[r.id,r.full,r.to,r.ext?1:0])})}return out}
+/* a filter read: {r0,c0,r1,c1,cr}, or null. C.free: the rows it hid, which are the filter's own from here on */
+function spXFilterIn(af,s,C){const g=af&&spParseRange(af.getAttribute('ref'));if(!g||g.r1>=SPR)return null;const cr={};const text=(r,c)=>{const k=s.cells.get(spK(r,c));if(!k)return'';const v=k.f!=null?C.saved(k):k.v;return v==null?'':SPE.fmtValue(v,k.st&&k.st.nf)};
+  for(const fc of offKids(af,'filterColumn')){const c=g.c0+(+fc.getAttribute('colId')||0);if(c>g.c1||!fc.children.length)continue;const fl=offKids(fc,'filters')[0];const vals=new Set(offKids(fl,'filter').map(e=>e.getAttribute('val')||''));if(spOn(fl,'blank'))vals.add('');if(!fl||offKids(fl,'dateGroupItem').length)C.L.filter=1;
+   /* the rows the file shows are the truth: what they hold is let through, however Excel wrote it */
+   for(let r=g.r0+1;r<=g.r1;r++)if(!s.hid[r])vals.add(text(r,c));cr[c]=[...vals]}
+  if(Object.keys(cr).length)for(let r=g.r0+1;r<=g.r1;r++)C.free.push(r);return{...g,cr}}
 /* ---- one sheet read: x its XML, s the sheet, C = {rd, p (its path), rels, theme, dxfs, L, off (days to add to dates), saved (cell → value in the file)} ---- */
 async function spXSheetIn(x,s,C){const root=x.documentElement,L=C.L,kid=n=>offKids(root,n)[0],add=(k,v)=>{L[k]=(L[k]||0)+(v||1)};
  if(kid('sheetProtection'))L.lock=1;if(offKids(kid('rowBreaks'),'brk').length||offKids(kid('colBreaks'),'brk').length)L.brk=1;if(kid('scenarios'))L.scen=1;spXLinksIn(offKids(kid('hyperlinks'),'hyperlink'),s,C.rels,L);if(offEl(kid('extLst'),'sparklineGroup'))L.spark=1;if(kid('picture'))L.picture=1;
@@ -51,11 +57,7 @@ async function spXSheetIn(x,s,C){const root=x.documentElement,L=C.L,kid=n=>offKi
  for(const e of offEls(kid('extLst'),'cfRule'))if(!known.has(e.getAttribute('id')||''))add('cf');
  s.cf=rules.map((r,i)=>[r,i]).sort((a,b)=>b[0][0]-a[0][0]||b[1]-a[1]).map(r=>r[0][1]);
  /* the filter: the sheet's own, or its first table's */
- const af=kid('autoFilter')||C.tableFilter,g=af&&spParseRange(af.getAttribute('ref'));if(g&&g.r1<SPR){const cr={};const text=(r,c)=>{const k=s.cells.get(spK(r,c));if(!k)return'';const v=k.f!=null?C.saved(k):k.v;return v==null?'':SPE.fmtValue(v,k.st&&k.st.nf)};
-  for(const fc of offKids(af,'filterColumn')){const c=g.c0+(+fc.getAttribute('colId')||0);if(c>g.c1||!fc.children.length)continue;const fl=offKids(fc,'filters')[0];const vals=new Set(offKids(fl,'filter').map(e=>e.getAttribute('val')||''));if(spOn(fl,'blank'))vals.add('');if(!fl||offKids(fl,'dateGroupItem').length)L.filter=1;
-   /* the rows the file shows are the truth: what they hold is let through, however Excel wrote it */
-   for(let r=g.r0+1;r<=g.r1;r++)if(!s.hid[r])vals.add(text(r,c));cr[c]=[...vals]}
-  if(Object.keys(cr).length)for(let r=g.r0+1;r<=g.r1;r++)delete s.hid[r];s.filter={...g,cr}}
+ s.filter=spXFilterIn(kid('autoFilter')||C.tableFilter,s,C);
  /* the page */
  const ps=kid('pageSetup'),po=kid('printOptions'),pm=kid('pageMargins'),hf=kid('headerFooter'),X={},P={},num=(n,a,lo,hi)=>{const v=n&&n.getAttribute(a);return v!=null&&v!==''&&+v>=lo&&+v<=hi?+v:undefined};
  const fit=spOn(offEl(kid('sheetPr'),'pageSetUpPr'),'fitToPage');
@@ -111,11 +113,12 @@ const SP_SCALE=['#f8696b','#ffeb84','#63be7b'],spHex=c=>/^#[0-9a-f]{6}$/i.test(c
 /* ---- filter, page, comments: written ---- */
 /* the rows a filter hides: {row: 1} */
 /* the last row a filter decides on: a row of totals right under the list (SUBTOTAL) is in the list's block but is never hidden, as in Excel */
-function spFilterEnd(s){const F=s.filter;if(F.r1>F.r0+1)for(let c=F.c0;c<=F.c1;c++)if(SPE.isTotal(s.cells.get(spK(F.r1,c))))return F.r1-1;return F.r1}
+function spFilterEnd(s,F=s.filter){if(F.name)return F.r1-(F.tot?1:0);/* (a table says itself whether it has totals) */if(F.r1>F.r0+1)for(let c=F.c0;c<=F.c1;c++)if(SPE.isTotal(s.cells.get(spK(F.r1,c))))return F.r1-1;return F.r1}
 /* every change worked out, then the rows each filter hides looked at again: when they differ, the totals of the rows in view follow */
 function spRecalc(b,changed){SPE.recalc(b,changed);let d=false;for(const s of b.sheets){const h=spFilterHides(s),o=s._fh||{},k=Object.keys(h);if(k.length!=Object.keys(o).length||k.some(r=>!o[r]))d=true;s._fh=h}if(d)SPE.recalc(b,[],true)}
-function spFilterHides(s){const F=s.filter,h={};if(!F)return h;const cs=Object.entries(F.cr||{}).filter(([,a])=>Array.isArray(a)).map(([c,a])=>[+c,new Set(a)]);if(cs.length)for(let r=F.r0+1,z=spFilterEnd(s);r<=z;r++)if(cs.some(([c,a])=>!a.has(spText(s.cells.get(spK(r,c))))))h[r]=1;return h}
-function spXFilterOut(s){const F=s.filter;if(!F)return'';const cs=Object.entries(F.cr||{}).filter(([c,a])=>Array.isArray(a)&&+c>=F.c0&&+c<=F.c1).sort((a,b)=>a[0]-b[0]);
+function spFilterHides(s){const h={};for(const F of spFiltersOf(s)){const cs=Object.entries(F.cr||{}).filter(([,a])=>Array.isArray(a)).map(([c,a])=>[+c,new Set(a)]);if(cs.length)for(let r=F.r0+1,z=spFilterEnd(s,F);r<=z;r++)if(cs.some(([c,a])=>!a.has(spText(s.cells.get(spK(r,c))))))h[r]=1}return h}
+const spXFilterOut=s=>s.filter?spXFilterXml(s.filter):'';
+function spXFilterXml(F){const cs=Object.entries(F.cr||{}).filter(([c,a])=>Array.isArray(a)&&+c>=F.c0&&+c<=F.c1).sort((a,b)=>a[0]-b[0]);
  return`<autoFilter ref="${spRangeStr(F)}">${cs.map(([c,a])=>`<filterColumn colId="${c-F.c0}"><filters${a.includes('')?' blank="1"':''}>${a.filter(v=>v!=='').map(v=>`<filter val="${offX(v)}"/>`).join('')}</filters></filterColumn>`).join('')}</autoFilter>`}
 const spFits=P=>!!(P.size||P.land||P.area||P.rep||P.fit)&&P.fit!==false;
 function spXPageOut(s){const P=s.print||{},X=P.x&&typeof P.x=='object'?P.x:{},n=(v,lo,hi)=>typeof v=='number'&&v>=lo&&v<=hi?v:null,fit=spFits(P);const m=SP_MARGINS.map(([k,d],i)=>`${k}="${n(Array.isArray(X.m)?X.m[i]:null,0,50)??d}"`).join(' ');

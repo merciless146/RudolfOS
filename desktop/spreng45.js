@@ -1089,7 +1089,7 @@ const VOL=new Set(['OFFSET','INDIRECT','RAND','RANDBETWEEN','RANDARRAY','NOW','T
   out+=r[0]=='\\'?r[1]:r[0];i+=r[0]=='\\'?2:1}
  return out}
 /* references moved when rows or columns are inserted or deleted (and when cells are copied) */
- function shiftFormula(f,fn,o){/* fn(r,c,absR,absC,sheet) -> [r,c] or null (#REF!). o.rg({r0,c0,r1,c1},sheet) -> the same or null: a range as one thing, so
+ function shiftFormula(f,fn,o){/* fn(r,c,absR,absC,sheet) -> [r,c] or null (#REF!). o.rg({r0,c0,r1,c1},sheet,[is its first row fixed ($), its last]) -> the same or null: a range as one thing, so
    one that loses its first or last row is shorter, not #REF!, and A:B and 1:3 move too. o.whole: fn is asked for A:B and 1:3 as well (copying) */
  /* a text in quotes is left alone, and the end of a range is on the sheet its start names: Sheet2!A1:A9 */
  const name=(dc,c,dr,r)=>(c==null?'':dc+colName(c))+(r==null?'':dr+(r+1)),rf=(o||{}).rg;let end=-1,on=null;
@@ -1097,7 +1097,7 @@ const VOL=new Set(['OFFSET','INDIRECT','RAND','RANDBETWEEN','RANDARRAY','NOW','T
   const own=sh?(pre==']'?pre:'')+sh.slice(0,-1).replace(/^'|'$/g,'').replace(/''/g,"'"):pre==':'&&at==end?on:null;end=at+all.length;on=own;const head=pre+(sh||'');
   const two=r2!=null||k1!=null||q1!=null,ab=r1!=null?[d1,d2,d3,d4]:k1!=null?[e1,'$',e2,'$']:['$',w1,'$',w2],A=r1!=null?[+r1-1,colNum(c1)]:k1!=null?[null,colNum(k1)]:[+q1-1,null],B=!two?null:r1!=null?[+r2-1,colNum(c2)]:k1!=null?[null,colNum(k2)]:[+q2-1,null];
   if(A[1]>=MAXC||B&&B[1]>=MAXC||A[0]>=MAXR&&A[0]!=null&&r1==null)return all;
-  if(two&&rf){const p=[A[0]??0,B[0]??MAXR-1],q=[A[1]??0,B[1]??MAXC-1],vr=p[0]>p[1],vq=q[0]>q[1];if(vr)p.reverse();if(vq)q.reverse();const g=rf({r0:p[0],r1:p[1],c0:q[0],c1:q[1]},own);if(!g)return head+'#REF!';const R=[g.r0,g.r1],C=[g.c0,g.c1];if(vr)R.reverse();if(vq)C.reverse();
+  if(two&&rf){const p=[A[0]??0,B[0]??MAXR-1],q=[A[1]??0,B[1]??MAXC-1],vr=p[0]>p[1],vq=q[0]>q[1];if(vr)p.reverse();if(vq)q.reverse();const g=rf({r0:p[0],r1:p[1],c0:q[0],c1:q[1]},own,[!!ab[vr?3:1],!!ab[vr?1:3]]);if(!g)return head+'#REF!';const R=[g.r0,g.r1],C=[g.c0,g.c1];if(vr)R.reverse();if(vq)C.reverse();
    return head+name(ab[0],k1!=null||r1!=null?C[0]:null,ab[1],k1!=null?null:R[0])+':'+name(ab[2],k1!=null||r1!=null?C[1]:null,ab[3],k1!=null?null:R[1])}
   if(r1==null&&!(o&&o.whole))return all;
   const mv=(P,dc,dr)=>{const x=fn(P[0]??0,P[1]??0,P[0]==null||!!dr,P[1]==null||!!dc,own);return x&&name(dc,P[1]==null?null:x[1],dr,P[0]==null?null:x[0])},x=mv(A,ab[0],ab[1]),y=two?mv(B,ab[2],ab[3]):'';

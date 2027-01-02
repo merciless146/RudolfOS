@@ -451,6 +451,9 @@ body.emu-borderless #bar{display:none!important}
 .sp-tpl{display:grid;grid-template-columns:repeat(3,130px);gap:8px}.sp-tpl button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px;border:1px solid #d1d5db;border-radius:8px;background:#fff;cursor:pointer;font-size:12px}.sp-tpl button span{font-size:30px}.sp-tpl button:hover{background:#eef2ff;border-color:#818cf8}
 .sp-fl{max-height:200px;overflow:auto;border:1px solid #e5e7eb;padding:4px;margin-top:6px;min-width:240px}.sp-fl label{display:block;white-space:nowrap}
 .sp .wp-sb .sp-agg{color:#374151}
+.spt-d{display:flex;flex-direction:column;gap:9px;min-width:340px}.spt-d .rg,.spt-d .nm{width:190px}.spt-w{display:inline-block;width:52px}.spt-b{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px}.spt-d .er{color:#b91c1c;min-height:1.2em}html.dark .spt-d .er{color:#fca5a5}   /* 1.6.5 (sptable165.js): SpreadsheetPro's tables */
+.spt-l{display:grid;grid-template-columns:repeat(7,44px);gap:7px}.spt-s{position:relative;display:block;width:44px;height:34px;cursor:pointer}.spt-s input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}.spt-s span{display:flex;flex-direction:column;width:100%;height:100%;box-sizing:border-box;border:1px solid;background:#fff;color:#111;pointer-events:none}.spt-s span i{flex:1;display:block}.spt-s .spt-0{align-items:center;justify-content:center;border:1px dashed #9ca3af;font-size:11px}
+.spt-s input:checked+span{outline:2px solid #1a73e8;outline-offset:2px}.spt-s input:focus-visible+span{outline:3px solid #e8710a;outline-offset:2px}html.dark .spt-s input:checked+span{outline-color:#8ab4f8}
 #menu li.offh{font-size:11px;font-weight:700;color:#6b7280;letter-spacing:.06em;text-transform:uppercase;padding-top:8px;cursor:default;pointer-events:none}
 #menu li.offi{padding-left:22px}
 /* PresentPro */

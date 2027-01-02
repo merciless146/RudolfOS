@@ -1,11 +1,11 @@
 name: The office apps' keys (1.6.5)
 # Word's, Excel's and PowerPoint's keys in WordPro, SpreadsheetPro and PresentPro, and Super+M (docs/plan-1.6.5.md Part 25): on the page in
-# Chromium (offkeys165_t.js; PresentPro's Find and Replace: ppfind165_t.js, its links: pplinks165_t.js, its formatting and Font window: ppformat165_t.js) and on the native desktop with an X keyboard (offkeys165_t.sh). Publishes nothing, no secrets.
+# Chromium (offkeys165_t.js; PresentPro's Find and Replace: ppfind165_t.js, its links: pplinks165_t.js, its formatting and Font window: ppformat165_t.js) and on the native desktop with an X keyboard (offkeys165_t.sh; SpreadsheetPro's tables in the page: sptable165_t.js, in sheetpage-check.yml). Publishes nothing, no secrets.
 on:
   workflow_dispatch:
   pull_request:
     types: [opened, synchronize, reopened, closed]
-    paths: ['desktop/base_v24.html', 'desktop/spro45.js', 'desktop/ppro45.js', 'desktop/pprof45.js', 'desktop/ppfind165.js', 'desktop/pplinks165.js', 'desktop/ppformat165.js', 'desktop/offlink165.js', 'desktop/keys56.js', 'desktop/shell25.js', 'iso/qt/shell2/offkeys165_t.js', 'iso/qt/shell2/ppfind165_t.js', 'iso/qt/shell2/pplinks165_t.js', 'iso/qt/shell2/pplinks_pptx.py', 'iso/qt/shell2/ppformat165_t.js', 'iso/qt/shell2/ppformat_pptx.py', 'iso/qt/host/offkeys165_t.sh', '.github/workflows/offkeys165-check.yml']
+    paths: ['desktop/base_v24.html', 'desktop/spro45.js', 'desktop/sptable165.js', 'desktop/ppro45.js', 'desktop/pprof45.js', 'desktop/ppfind165.js', 'desktop/pplinks165.js', 'desktop/ppformat165.js', 'desktop/offlink165.js', 'desktop/keys56.js', 'desktop/shell25.js', 'iso/qt/shell2/offkeys165_t.js', 'iso/qt/shell2/ppfind165_t.js', 'iso/qt/shell2/pplinks165_t.js', 'iso/qt/shell2/pplinks_pptx.py', 'iso/qt/shell2/ppformat165_t.js', 'iso/qt/shell2/ppformat_pptx.py', 'iso/qt/host/offkeys165_t.sh', '.github/workflows/offkeys165-check.yml']
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -29,4 +29,4 @@ jobs:
       - run: node iso/qt/shell2/ppformat165_t.js
       - run: |
           sh iso/qt/host/offkeys165_t.sh | tee native.txt
-          ! grep -q '^SKIP' native.txt && tail -1 native.txt | grep -q '^23/23 passed'
+          ! grep -q '^SKIP' native.txt && tail -1 native.txt | grep -q '^26/26 passed'
